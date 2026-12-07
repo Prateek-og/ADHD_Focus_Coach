@@ -23,3 +23,6 @@ backend/env/
 # Mobile
 mobile/.expo/
 mobile/node_modules/
+
+# Local dev logs
+backend/*.log

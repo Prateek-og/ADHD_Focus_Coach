@@ -92,3 +92,4 @@ websockets==17.1
 yarl==1.25.1
 rq>=2.0,<3.0
 clerk-backend-api>=1.0.0
+google-genai==3.7.0

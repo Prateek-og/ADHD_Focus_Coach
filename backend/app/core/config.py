@@ -13,7 +13,13 @@ class Settings(BaseSettings):
     AI_BREAKDOWN_DAILY_LIMIT: int = 10
     AI_RESPONSE_CACHE_TTL_SECONDS: int = 2592000
     AI_PROMPT_VERSION: str = "v2"
-    FRONTEND_URL: str="http://localhost:5500"
+    # Comma-separated list of browser origins allowed by CORS.
+    # Next.js dev server runs on port 3000 and is opened at either host name.
+    FRONTEND_URL: str = "http://localhost:3000,http://127.0.0.1:3000"
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.FRONTEND_URL.split(",") if o.strip()]
 
     model_config = SettingsConfigDict(
         env_file=".env",
