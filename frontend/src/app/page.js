@@ -2,7 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { useAuth, useUser } from '@clerk/nextjs';
-import { getMe, onboardUser, listChildren, createChild, updateChild, getNotifications,
+import { getMe, listChildren, createChild, updateChild, getNotifications,
          listTasks, getProgressSummary, getChildFeedback,
          createTask, updateTask, deleteTask, getTaskSteps, breakdownTask,
          startFocus, getFocusState, completeStep, handleStuck,
@@ -41,31 +41,10 @@ export default function FocusBuddyApp() {
     let sess = null;
     try { sess = JSON.parse(localStorage.getItem(SES)); } catch (e) {}
     if (!sess) {
-      // Try to sync with backend and create session
-      (async () => {
-        try {
-          // Try onboard (idempotent)
-          try { await onboardUser(getToken, 'CAREGIVER'); } catch(e) { if (!/HTTP (400|409)/.test(e.message)) throw e; }
-          const me = await getMe(getToken);
-          const userRole = String(me?.role || '').split('.').pop().toUpperCase();
-          sess = {
-            email: clerkUser?.primaryEmailAddress?.emailAddress || '',
-            name: clerkUser?.firstName || clerkUser?.username || 'User',
-            role: userRole === 'CAREGIVER' ? 'caregiver' : 'child',
-            userId: me?.id,
-            clerkUserId: me?.clerk_user_id,
-          };
-          localStorage.setItem(SES, JSON.stringify(sess));
-          // Reload to pick up session
-          window.location.reload();
-        } catch (e) {
-          console.error('Backend sync failed:', e.message);
-          // Fall back to local-only session for prototype
-          sess = { email: 'local@prototype', name: clerkUser?.firstName || 'User', role: 'child' };
-          localStorage.setItem(SES, JSON.stringify(sess));
-          window.location.reload();
-        }
-      })();
+      // Signed in with Clerk but not yet set up in this browser: /login does
+      // the backend registration (GET /auth/me, POST /auth/onboard) and shows
+      // any error. Never invent a local session here.
+      router.replace('/login');
       return;
     }
     // ============================================================

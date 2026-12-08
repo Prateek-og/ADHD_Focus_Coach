@@ -3,6 +3,7 @@
 import { SignIn, SignUp, useAuth, useSignIn, useUser } from "@clerk/nextjs";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useRef, Suspense } from "react";
+import { loginAction, AFTER_SIGN_UP_URL, AFTER_SIGN_IN_URL, SIGN_UP_URL, SIGN_IN_URL } from "@/lib/authFlow";
 import { onboardUser, getMe } from "@/lib/api";
 import { takePendingTicket } from "@/lib/accountSwitch";
 
@@ -11,15 +12,22 @@ function LoginContent({ defaultMode = "login" }) {
   const searchParams = useSearchParams();
   const urlMode = searchParams?.get("mode") || defaultMode;
 
-  const { isSignedIn, isLoaded, getToken } = useAuth();
+  const justSignedUp = searchParams?.get("done") === "1";
+  const { isSignedIn, isLoaded, getToken, signOut } = useAuth();
   const { user } = useUser();
   const [authMode, setAuthMode] = useState(urlMode === "signup" ? "signup" : "login");
-  const [signRole, setSignRole] = useState("caregiver"); // "caregiver" | "child"
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [syncing, setSyncing] = useState(false);
   const syncedRef = useRef(false);
   const { signIn } = useSignIn();
+  const action = loginAction({ isSignedIn, mode: authMode, justSignedUp });
+  const [signingOut, setSigningOut] = useState(false);
+
+  // Keep the tab in step with the URL (Clerk's "Sign in"/"Sign up" links change it).
+  useEffect(() => {
+    setAuthMode(urlMode === "signup" ? "signup" : "login");
+  }, [urlMode]);
   const ticketTriedRef = useRef(false);
 
   // Account switch on a shared device: the previous account stored a
@@ -50,18 +58,9 @@ function LoginContent({ defaultMode = "login" }) {
     })();
   }, [isLoaded, isSignedIn, signIn]);
 
-  // Clear broken Clerk hash loops (e.g. #/continue?redirect_url=...)
-  useEffect(() => {
-    if (typeof window !== "undefined" && window.location.hash) {
-      if (window.location.hash.includes("continue") || window.location.hash.includes("redirect_url")) {
-        window.history.replaceState(null, "", window.location.pathname);
-      }
-    }
-  }, []);
-
   // After Clerk sign-in completes, onboard and redirect
   useEffect(() => {
-    if (!isLoaded || !isSignedIn || syncedRef.current) return;
+    if (!isLoaded || action !== "sync" || syncedRef.current) return;
 
     async function syncWithBackend() {
       syncedRef.current = true;
@@ -70,9 +69,11 @@ function LoginContent({ defaultMode = "login" }) {
       setStatus("Syncing with backend…");
 
       try {
-        const role = signRole === "caregiver" ? "CAREGIVER" : "CHILD";
         // Existing accounts (including child accounts created by a caregiver)
-        // already have a role; only brand-new Clerk users need onboarding.
+        // already have a role; only brand-new Clerk users need onboarding, and
+        // public sign-up is for caregivers only (children get their login from
+        // a caregiver, see docs/caregiver-lock-options.md).
+        const role = "CAREGIVER";
         let me = null;
         try {
           me = await getMe(getToken);
@@ -100,8 +101,8 @@ function LoginContent({ defaultMode = "login" }) {
         // The Family Profile form is a one-time step shown only right after a
         // new caregiver account is created. Store a per-user flag so existing
         // accounts never see it again.
-        const wasSignup = authMode === "signup" || urlMode === "signup";
-        if (wasSignup && role === "CAREGIVER" && user?.id) {
+        const isNewCaregiver = justSignedUp && String(me?.role || "").toUpperCase().includes("CAREGIVER");
+        if (isNewCaregiver && user?.id) {
           localStorage.setItem(
             `focus-buddy-needs-onboarding:${user.id}`,
             JSON.stringify({ at: Date.now() })
@@ -120,11 +121,11 @@ function LoginContent({ defaultMode = "login" }) {
     }
 
     syncWithBackend();
-  }, [isLoaded, isSignedIn, getToken, user, signRole, authMode, urlMode, router]);
+  }, [isLoaded, action, getToken, user, justSignedUp, router]);
 
   // If already signed in and synced, redirect
   useEffect(() => {
-    if (isLoaded && isSignedIn && !syncing) {
+    if (isLoaded && action === "sync" && !syncing) {
       try {
         const sess = JSON.parse(localStorage.getItem("focus-buddy-session"));
         if (sess?.userId) {
@@ -132,7 +133,7 @@ function LoginContent({ defaultMode = "login" }) {
         }
       } catch {}
     }
-  }, [isLoaded, isSignedIn, syncing, router]);
+  }, [isLoaded, action, syncing, router]);
 
   if (!isLoaded) {
     return (
@@ -433,7 +434,7 @@ function LoginContent({ defaultMode = "login" }) {
                 if (typeof window !== "undefined" && window.location.hash) {
                   window.history.replaceState(null, "", window.location.pathname);
                 }
-                setAuthMode("login");
+                router.replace(SIGN_IN_URL);
               }}
               className={`toggle-tab ${authMode === "login" ? "active" : ""}`}
             >
@@ -444,7 +445,7 @@ function LoginContent({ defaultMode = "login" }) {
                 if (typeof window !== "undefined" && window.location.hash) {
                   window.history.replaceState(null, "", window.location.pathname);
                 }
-                setAuthMode("signup");
+                router.replace(SIGN_UP_URL);
               }}
               className={`toggle-tab ${authMode === "signup" ? "active" : ""}`}
             >
@@ -452,22 +453,10 @@ function LoginContent({ defaultMode = "login" }) {
             </button>
           </div>
 
-          {/* Role selector on signup */}
-          {authMode === "signup" && (
-            <div className="role-selector">
-              <span className="role-label">I am a:</span>
-              <button
-                onClick={() => setSignRole("caregiver")}
-                className={`role-tab ${signRole === "caregiver" ? "active" : ""}`}
-              >
-                Caregiver / Parent
-              </button>
-              <button
-                onClick={() => setSignRole("child")}
-                className={`role-tab ${signRole === "child" ? "active" : ""}`}
-              >
-                Child
-              </button>
+          {authMode === "signup" && action === "form" && (
+            <div className="auth-status">
+              New accounts are for parents and caregivers. Children get their own login
+              from their caregiver inside Focus Buddy.
             </div>
           )}
 
@@ -477,17 +466,40 @@ function LoginContent({ defaultMode = "login" }) {
 
           {/* Clerk Component */}
           <div className="clerk-container">
-            {authMode === "signup" ? (
+            {action === "notice" ? (
+              <div className="auth-status" id="signed-in-notice">
+                <p>
+                  You are signed in as{" "}
+                  <strong>{user?.username || user?.primaryEmailAddress?.emailAddress || "another account"}</strong>.
+                  Sign out first to create a new account.
+                </p>
+                <button
+                  className="toggle-tab active"
+                  id="signout-to-signup"
+                  disabled={signingOut}
+                  onClick={async () => {
+                    setSigningOut(true);
+                    try { localStorage.removeItem("focus-buddy-session"); } catch {}
+                    await signOut({ redirectUrl: SIGN_UP_URL });
+                  }}
+                >
+                  {signingOut ? "Signing out…" : "Sign out and create an account"}
+                </button>
+                <button className="toggle-tab" onClick={() => router.push("/")}>Back to the app</button>
+              </div>
+            ) : action === "form" && authMode === "signup" ? (
               <SignUp
                 routing="hash"
-                fallbackRedirectUrl="/"
+                signInUrl={SIGN_IN_URL}
+                forceRedirectUrl={AFTER_SIGN_UP_URL}
               />
-            ) : (
+            ) : action === "form" ? (
               <SignIn
                 routing="hash"
-                fallbackRedirectUrl="/"
+                signUpUrl={SIGN_UP_URL}
+                forceRedirectUrl={AFTER_SIGN_IN_URL}
               />
-            )}
+            ) : null}
           </div>
 
           <p className="auth-footer-note">
