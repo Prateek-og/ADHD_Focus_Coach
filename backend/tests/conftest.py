@@ -112,6 +112,10 @@ def mock_clerk_auth(monkeypatch):
         lambda clerk_user_id: f"user_of_{clerk_user_id}",
     )
     monkeypatch.setattr(
+        "app.core.clerk_tickets.create_sign_in_ticket",
+        lambda clerk_user_id: f"ticket_for_{clerk_user_id}",
+    )
+    monkeypatch.setattr(
         "app.api.child_routes._set_clerk_password",
         lambda clerk_user_id, password: f"user_of_{clerk_user_id}",
     )

@@ -1,9 +1,10 @@
 'use client';
 
-import { SignIn, SignUp, useAuth, useUser } from "@clerk/nextjs";
+import { SignIn, SignUp, useAuth, useSignIn, useUser } from "@clerk/nextjs";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useRef, Suspense } from "react";
 import { onboardUser, getMe } from "@/lib/api";
+import { takePendingTicket } from "@/lib/accountSwitch";
 
 function LoginContent({ defaultMode = "login" }) {
   const router = useRouter();
@@ -18,6 +19,36 @@ function LoginContent({ defaultMode = "login" }) {
   const [error, setError] = useState("");
   const [syncing, setSyncing] = useState(false);
   const syncedRef = useRef(false);
+  const { signIn } = useSignIn();
+  const ticketTriedRef = useRef(false);
+
+  // Account switch on a shared device: the previous account stored a
+  // single-use ticket from the backend and signed out. Sign in with it.
+  useEffect(() => {
+    if (!isLoaded || isSignedIn || !signIn || ticketTriedRef.current) return;
+    ticketTriedRef.current = true;
+    const pending = takePendingTicket(window.sessionStorage);
+    if (!pending) return;
+    (async () => {
+      setStatus("Switching account…");
+      const { error: ticketError } = await signIn.ticket({ ticket: pending.ticket });
+      if (ticketError) {
+        setStatus("");
+        setError(`Could not switch account: ${ticketError.message || ticketError.code || "unknown error"}`);
+        return;
+      }
+      if (signIn.status === "complete") {
+        const { error: finalizeError } = await signIn.finalize();
+        if (finalizeError) {
+          setStatus("");
+          setError(`Could not switch account: ${finalizeError.message || "unknown error"}`);
+        }
+      } else {
+        setStatus("");
+        setError(`Could not switch account (sign-in status: ${signIn.status}).`);
+      }
+    })();
+  }, [isLoaded, isSignedIn, signIn]);
 
   // Clear broken Clerk hash loops (e.g. #/continue?redirect_url=...)
   useEffect(() => {
@@ -40,13 +71,18 @@ function LoginContent({ defaultMode = "login" }) {
 
       try {
         const role = signRole === "caregiver" ? "CAREGIVER" : "CHILD";
+        // Existing accounts (including child accounts created by a caregiver)
+        // already have a role; only brand-new Clerk users need onboarding.
+        let me = null;
         try {
-          await onboardUser(getToken, role);
+          me = await getMe(getToken);
         } catch (e) {
-          if (!/HTTP (400|409)/.test(e.message)) throw e;
+          if (!/HTTP 403/.test(e.message)) throw e;
         }
-
-        const me = await getMe(getToken);
+        if (!me) {
+          await onboardUser(getToken, role);
+          me = await getMe(getToken);
+        }
         const userRole = String(me?.role || "")
           .split(".")
           .pop()

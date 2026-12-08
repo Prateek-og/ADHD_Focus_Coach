@@ -8,6 +8,7 @@ DELETE /children/{child_id} -> Caregiver owning child
 GET /children/{child_id}/export -> Caregiver owning child
 GET /children/{child_id}/login -> Caregiver owning child (username only)
 POST /children/{child_id}/reset-password -> Caregiver owning child (new password, shown once)
+POST /children/{child_id}/sign-in-ticket -> Caregiver owning child (switch device to the child)
 """
 from datetime import datetime, timezone
 import logging
@@ -20,6 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core import clerk_tickets
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import (
@@ -41,6 +43,7 @@ from app.schemas.child import (
     ChildLoginResponse,
     ChildPasswordReset,
     ChildPasswordResetResponse,
+    SignInTicketResponse,
 )
 
 router = APIRouter(prefix="/children", tags=["Children"])
@@ -341,6 +344,21 @@ def reset_child_password(
     )
     username = _set_clerk_password(_child_clerk_user_id(child, db), password)
     return ChildPasswordResetResponse(username=username, password=password)
+
+
+@router.post("/{child_id}/sign-in-ticket", response_model=SignInTicketResponse)
+def child_sign_in_ticket(
+    child_id: int,
+    db: Session = Depends(get_db),
+    caregiver: User = Depends(require_caregiver),
+) -> SignInTicketResponse:
+    """
+    Owning caregiver hands the device to the child: returns a 60-second,
+    single-use Clerk ticket that signs the browser in as the child's account.
+    """
+    child = verify_child_ownership(child_id, caregiver, db)
+    ticket = clerk_tickets.create_sign_in_ticket(_child_clerk_user_id(child, db))
+    return SignInTicketResponse(ticket=ticket)
 
 
 @router.get("/{child_id}/export", response_model=ChildExportResponse)

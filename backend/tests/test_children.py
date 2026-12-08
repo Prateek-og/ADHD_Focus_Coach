@@ -258,3 +258,31 @@ def test_reset_child_password_rejects_short_password(client: TestClient, caregiv
         headers=make_auth_header(caregiver.clerk_user_id),
     )
     assert response.status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# Switching the device to the child's own account (sign-in ticket)
+# ---------------------------------------------------------------------------
+
+def test_caregiver_gets_sign_in_ticket_for_own_child(client: TestClient, caregiver: User, child: Child, child_user: User):
+    response = client.post(f"/children/{child.id}/sign-in-ticket", headers=make_auth_header(caregiver.clerk_user_id))
+    assert response.status_code == 200
+    # The ticket is for the CHILD's Clerk account, never the caregiver's.
+    assert response.json() == {"ticket": f"ticket_for_{child_user.clerk_user_id}"}
+
+
+def test_sign_in_ticket_denied_for_other_caregiver(client: TestClient, caregiver2: User, child: Child):
+    response = client.post(f"/children/{child.id}/sign-in-ticket", headers=make_auth_header(caregiver2.clerk_user_id))
+    assert response.status_code == 404
+
+
+def test_sign_in_ticket_denied_for_child_role(client: TestClient, child_user: User, child: Child):
+    response = client.post(f"/children/{child.id}/sign-in-ticket", headers=make_auth_header(child_user.clerk_user_id))
+    assert response.status_code == 403
+
+
+def test_sign_in_ticket_for_child_without_login_is_404(client: TestClient, caregiver: User, db: Session):
+    orphan = Child(caregiver_id=caregiver.id, user_id=None, name="No Login", age=7, class_name="2")
+    db.add(orphan); db.commit(); db.refresh(orphan)
+    response = client.post(f"/children/{orphan.id}/sign-in-ticket", headers=make_auth_header(caregiver.clerk_user_id))
+    assert response.status_code == 404

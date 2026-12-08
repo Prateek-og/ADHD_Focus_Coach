@@ -122,6 +122,11 @@ export async function resetChildPassword(getToken, childId, password = null) {
   });
 }
 
+/** POST /children/:id/sign-in-ticket — caregiver hands the device to the child */
+export async function getChildSignInTicket(getToken, childId) {
+  return apiRequest(`/children/${childId}/sign-in-ticket`, { getToken, method: "POST" });
+}
+
 /** GET /children/:id/export — export all data for a child */
 export async function exportChild(getToken, childId) {
   return apiRequest(`/children/${childId}/export`, { getToken });

@@ -47,6 +47,12 @@ class ChildPasswordResetResponse(BaseModel):
     password: str
 
 
+class SignInTicketResponse(BaseModel):
+    """Single-use, short-lived Clerk sign-in ticket for switching accounts."""
+
+    ticket: str
+
+
 class ChildExportResponse(BaseModel):
     child: ChildResponse
     total_tasks: int

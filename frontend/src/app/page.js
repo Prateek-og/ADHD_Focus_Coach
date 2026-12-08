@@ -7,7 +7,8 @@ import { getMe, onboardUser, listChildren, createChild, updateChild, getNotifica
          createTask, updateTask, deleteTask, getTaskSteps, breakdownTask,
          startFocus, getFocusState, completeStep, handleStuck,
          takeBreak as apiTakeBreak, resumeFocus, letsGo, submitFeedback,
-         getChildLogin, resetChildPassword } from '@/lib/api';
+         getChildLogin, resetChildPassword, getChildSignInTicket } from '@/lib/api';
+import { savePendingTicket, uiRoleFor } from '@/lib/accountSwitch';
 import { generateChildPassword, makeChildUsername } from '@/lib/childLogin';
 import { COLLECTIBLES, ACCESSORIES, getCollectible, getAccessoryAnchor, isAccessoryAllowed, getAccessoryCost, isAccessoryUnlocked } from '@/lib/collectibles';
 
@@ -363,6 +364,16 @@ export default function FocusBuddyApp() {
                  {k:'progress',l:'Progress',i:'chart'},{k:'child',l:'Child',i:'user'}]
     };
     const say = t => { document.getElementById('live').textContent = t; };
+    // The UI mode follows the signed-in account (set by /login from GET /auth/me).
+    // There is no client-side "pretend to be the child" mode any more.
+    {
+      let sessRole = null;
+      try { sessRole = JSON.parse(localStorage.getItem(SES))?.role || null; } catch (e) {}
+      if (sessRole === 'child' || sessRole === 'caregiver') {
+        S.role = sessRole;
+        if (!NAV[S.role].some(n => n.k === S.screen)) S.screen = NAV[S.role][0].k;
+      }
+    }
 
     // ============================================================
     // DIALOG
@@ -897,12 +908,12 @@ export default function FocusBuddyApp() {
       if (roleToggle) {
         if (kid()) {
           roleToggle.innerHTML = `${icon('user', 20)} <span class="role-text">Child</span>`;
-          roleToggle.setAttribute('title', 'Switch to Caregiver');
-          roleToggle.setAttribute('aria-label', 'Switch to Caregiver');
+          roleToggle.setAttribute('title', 'Switch to a grown-up');
+          roleToggle.setAttribute('aria-label', 'Switch to a grown-up');
         } else {
           roleToggle.innerHTML = `${icon('home', 20)} <span class="role-text">Caregiver</span>`;
-          roleToggle.setAttribute('title', 'Switch to Child');
-          roleToggle.setAttribute('aria-label', 'Switch to Child');
+          roleToggle.setAttribute('title', 'Hand the device to your child');
+          roleToggle.setAttribute('aria-label', 'Hand the device to your child');
         }
       }
       
@@ -1604,12 +1615,48 @@ export default function FocusBuddyApp() {
     }
 
     const pc=(id,fn)=>{ const el=document.getElementById(id); if(el) el.onclick=fn; };
-    function toggleRole() {
-      if (kid()) {
-        setRoleAndBand('caregiver', S.band);
-      } else {
-        setRoleAndBand('child', S.band);
+    // Real account switching: the device signs out and signs in as the other
+    // account, so every API call carries that account's own token.
+    async function signOutTo(url) {
+      endSession();
+      try { localStorage.removeItem(SES); } catch (e) {}
+      try { await signOut(); } catch (e) { console.warn('Sign-out failed:', e?.message || e); }
+      router.replace(url);
+    }
+    async function handToChild(child) {
+      try {
+        const { ticket } = await getChildSignInTicket(getToken, child.id);
+        savePendingTicket(sessionStorage, ticket, 'child');
+        await signOutTo('/login');
+      } catch (err) {
+        console.error('Could not switch to the child account:', err.message);
+        openDialog(`<h2 id="dlg-title">Couldn't switch</h2><p>${esc(err.message)}</p>
+          <button class="btn block" id="sw-ok">OK</button>`, { focus: '#sw-ok' });
+        dlg.querySelector('#sw-ok').onclick = closeDialog;
       }
+    }
+    function switchToCaregiver() {
+      openDialog(`<h2 id="dlg-title">Switch to a grown-up?</h2>
+        <p>A grown-up will need to sign in with their own account.</p>
+        <button class="btn block" id="sw-go">Switch</button>
+        <button class="btn quiet block" id="sw-cancel">Stay here</button>`, { focus: '#sw-cancel' });
+      dlg.querySelector('#sw-cancel').onclick = closeDialog;
+      dlg.querySelector('#sw-go').onclick = () => { closeDialog(); signOutTo('/login'); };
+    }
+    function toggleRole() {
+      if (kid()) { switchToCaregiver(); return; }
+      const kids = (S.children && S.children.length) ? S.children
+        : (S.childId ? [{ id: S.childId, name: S.child.name }] : []);
+      if (!kids.length) { say('Add a child first'); showOnboardingModal(true); return; }
+      openDialog(`<h2 id="dlg-title">Hand the device to your child?</h2>
+        <p>This signs you out and signs in as your child. To come back, you'll sign in again.</p>
+        ${kids.map(c => `<button class="btn block" data-hand="${c.id}">Switch to ${esc(c.name)}</button>`).join('')}
+        <button class="btn quiet block" id="sw-cancel">Cancel</button>`, { focus: '#sw-cancel' });
+      dlg.querySelector('#sw-cancel').onclick = closeDialog;
+      dlg.querySelectorAll('[data-hand]').forEach(b => b.onclick = () => {
+        b.disabled = true; b.textContent = 'Switching…';
+        handToChild(kids.find(c => String(c.id) === b.dataset.hand));
+      });
     }
     function setRoleAndBand(r, b) {
         S.role = r; S.band = b; S.child.age = b==='young'?8:12; S.child.klass = b==='young'?'Class 3':'Class 7';
@@ -1762,12 +1809,18 @@ export default function FocusBuddyApp() {
           return null;
         });
         const backendRole = String(me?.role || '').split('.').pop().toUpperCase();
+        const accountRole = uiRoleFor(backendRole);
+        if (accountRole && S.role !== accountRole) {
+          S.role = accountRole;
+          S.screen = NAV[accountRole][0].k;
+          save(); render();
+        }
 
         // A child account cannot call the caregiver-only /children list. Don't
         // abort the whole hydration on that 403 — the task/progress endpoints
         // below still work for child tokens.
         let childList = [];
-        try {
+        if (backendRole === 'CAREGIVER') try {
           const children = await listChildren(getToken);
           childList = Array.isArray(children) ? children : children?.items || children?.children || [];
         } catch (err) {
@@ -1807,7 +1860,7 @@ export default function FocusBuddyApp() {
         // Hydrate the rest of the dashboard from backend APIs in parallel.
         const [summaryRes, feedbackRes, notesRes] = await Promise.allSettled([
           getProgressSummary(getToken, childId),
-          childId ? getChildFeedback(getToken, childId) : Promise.resolve([]),
+          childId && backendRole === 'CAREGIVER' ? getChildFeedback(getToken, childId) : Promise.resolve([]),
           getNotifications(getToken),
         ]);
 
