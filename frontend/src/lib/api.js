@@ -108,6 +108,20 @@ export async function deleteChild(getToken, childId) {
   });
 }
 
+/** GET /children/:id/login — caregiver sees the child's sign-in username */
+export async function getChildLogin(getToken, childId) {
+  return apiRequest(`/children/${childId}/login`, { getToken });
+}
+
+/** POST /children/:id/reset-password — new password, returned once */
+export async function resetChildPassword(getToken, childId, password = null) {
+  return apiRequest(`/children/${childId}/reset-password`, {
+    getToken,
+    method: "POST",
+    body: password ? { password } : undefined,
+  });
+}
+
 /** GET /children/:id/export — export all data for a child */
 export async function exportChild(getToken, childId) {
   return apiRequest(`/children/${childId}/export`, { getToken });

@@ -6,7 +6,9 @@ import { getMe, onboardUser, listChildren, createChild, updateChild, getNotifica
          listTasks, getProgressSummary, getChildFeedback,
          createTask, updateTask, deleteTask, getTaskSteps, breakdownTask,
          startFocus, getFocusState, completeStep, handleStuck,
-         takeBreak as apiTakeBreak, resumeFocus, letsGo, submitFeedback } from '@/lib/api';
+         takeBreak as apiTakeBreak, resumeFocus, letsGo, submitFeedback,
+         getChildLogin, resetChildPassword } from '@/lib/api';
+import { generateChildPassword, makeChildUsername } from '@/lib/childLogin';
 import { COLLECTIBLES, ACCESSORIES, getCollectible, getAccessoryAnchor, isAccessoryAllowed, getAccessoryCost, isAccessoryUnlocked } from '@/lib/collectibles';
 
 export default function FocusBuddyApp() {
@@ -1438,7 +1440,16 @@ export default function FocusBuddyApp() {
     function scChild(){
       return `
       <div class="child-profile">
-        <div class="row child-profile-header"><h1 class="push">Child profile</h1></div>
+        <div class="row child-profile-header"><h1 class="push">Child profile</h1>
+          ${(S.children||[]).length > 1 ? `<label class="sr" for="c-pick">Choose child</label>
+            <select id="c-pick">${S.children.map(c=>`<option value="${c.id}" ${String(c.id)===String(S.childId)?'selected':''}>${esc(c.name)}</option>`).join('')}</select>` : ''}
+          <button class="btn soft" data-a="addchild">Add child</button></div>
+        ${S.childId ? `<div class="glass-card stack">
+          <h3>Sign-in details for ${esc(S.child.name)}</h3>
+          <p>Username: <strong id="child-username">loading…</strong></p>
+          <p class="small muted">The password is never stored. If it's lost, reset it and you'll see the new one once.</p>
+          <button class="btn quiet" style="align-self:flex-start;" data-a="resetpw">Reset password</button>
+        </div>` : ''}
         <div class="glass-card stack">
           <div class="grid2">
             <div class="field"><label for="c-n">Name</label><input id="c-n" value="${esc(S.child.name)}"></div>
@@ -1510,6 +1521,37 @@ export default function FocusBuddyApp() {
       const act=a=>document.querySelector(`.page [data-a="${a}"]`);
       const bind=(a,fn)=>{const el=act(a); if(el) el.onclick=fn;};
       
+      bind('addchild', () => showOnboardingModal(true));
+      bind('resetpw', () => {
+        openDialog(`<h2 id="dlg-title">Reset ${esc(S.child.name)}'s password?</h2>
+          <p>${esc(S.child.name)} will be signed out on other devices and will need the new password.</p>
+          <div id="rp-err" class="small" style="display:none;color:#9f1239;"></div>
+          <button class="btn block" id="rp-go">Reset password</button>
+          <button class="btn quiet block" id="rp-cancel">Cancel</button>`, { focus: '#rp-cancel' });
+        dlg.querySelector('#rp-cancel').onclick = closeDialog;
+        dlg.querySelector('#rp-go').onclick = async () => {
+          const go = dlg.querySelector('#rp-go'); go.disabled = true; go.textContent = 'Resetting…';
+          try {
+            const res = await resetChildPassword(getToken, S.childId);
+            showChildCredentials(S.child.name, res.username, res.password);
+          } catch (err) {
+            go.disabled = false; go.textContent = 'Reset password';
+            const e = dlg.querySelector('#rp-err'); e.textContent = err.message; e.style.display = 'block';
+          }
+        };
+      });
+      const pickChild = document.getElementById('c-pick');
+      if (pickChild) pickChild.onchange = () => {
+        // Tasks, progress and feedback are loaded per child; reload to re-hydrate.
+        S.childId = +pickChild.value; save(); window.location.reload();
+      };
+      const unameEl = document.getElementById('child-username');
+      if (unameEl && S.childId) {
+        getChildLogin(getToken, S.childId)
+          .then(r => { unameEl.textContent = r.username || '(none)'; })
+          .catch(err => { unameEl.textContent = 'unavailable'; console.warn('Could not load child login:', err.message); });
+      }
+
       bind('login-child', () => { setRoleAndBand('child', 'young'); });
       bind('login-caregiver', () => { setRoleAndBand('caregiver', 'young'); });
       bind('new',()=>taskForm(null));
@@ -1579,13 +1621,27 @@ export default function FocusBuddyApp() {
     window.toggleRole = toggleRole;
     window.goBack = goBack;
 
+    // Shown once after creating a child or resetting its password.
+    function showChildCredentials(name, username, password, after = null) {
+      openDialog(`
+        <h2 id="dlg-title">${esc(name)}'s sign-in details</h2>
+        <p>Write these down now. The password won't be shown again. You can reset it from the Child screen.</p>
+        <div class="glass-card stack" style="font-size:1.1rem;">
+          <div>Username: <strong id="cred-username">${esc(username)}</strong></div>
+          <div>Password: <strong id="cred-password">${esc(password)}</strong></div>
+        </div>
+        <button class="btn block" id="cred-ok">I've saved these</button>`, { focus: '#cred-ok', onclose: after });
+      dlg.dataset.locked = '1';
+      dlg.querySelector('#cred-ok').onclick = closeDialog;
+    }
+
     function showOnboardingModal(force = false) {
       const caregiverName = clerkUser?.fullName || clerkUser?.firstName || 'Caregiver';
       openDialog(`
         <div style="text-align:center; margin-bottom:16px;">
           ${BUDDY('happy')}
-          <h2 style="font-size:1.5rem; font-weight:800; margin:12px 0 6px; color:var(--text-main, #f8fafc);">Set up your Family Profile</h2>
-          <p class="muted" style="margin:0; font-size:0.95rem; color:var(--text-muted, #94a3b8);">Enter details for Caregiver and Child to get started.</p>
+          <h2 style="font-size:1.5rem; font-weight:800; margin:12px 0 6px; color:var(--text-main, #f8fafc);">${force ? 'Add a child' : 'Set up your Family Profile'}</h2>
+          <p class="muted" style="margin:0; font-size:0.95rem; color:var(--text-muted, #94a3b8);">${force ? 'Each child gets their own sign-in.' : 'Enter details for Caregiver and Child to get started.'}</p>
         </div>
 
         <form id="ob-form" style="display:flex; flex-direction:column; gap:12px; text-align:left;">
@@ -1653,9 +1709,8 @@ export default function FocusBuddyApp() {
           if (errDiv) errDiv.style.display = 'none';
 
           try {
-            const cleanName = childName.toLowerCase().replace(/[^a-z0-9]/g, '');
-            const username = `${cleanName || 'child'}_${Math.floor(1000 + Math.random() * 9000)}`;
-            const password = `ChildPass#2026!_${Math.random().toString(36).substring(2, 7)}`;
+            const username = makeChildUsername(childName);
+            const password = generateChildPassword();
 
             const created = await createChild(getToken, {
               name: childName,
@@ -1673,10 +1728,12 @@ export default function FocusBuddyApp() {
             S.child.description = desc || '';
             S.role = 'caregiver';
             S.screen = 'home';
+            if (created?.id) S.children = [...(S.children || []), { id: created.id, name: childName }];
             save();
             try { localStorage.removeItem(`focus-buddy-needs-onboarding:${clerkUser?.id || ''}`); } catch (e) {}
-            closeDialog();
-            render();
+            // Show the login once: the password is not stored anywhere. Reload
+            // afterwards so tasks and progress hydrate for the new child.
+            showChildCredentials(childName, username, password, () => window.location.reload());
             say(`Profile saved for ${childName}!`);
           } catch (err) {
             submitBtn.disabled = false;
@@ -1722,6 +1779,7 @@ export default function FocusBuddyApp() {
 
         // Prefer the profile the user is currently editing; only fall back to
         // the first child when no id has been stored yet.
+        S.children = childList.map(c => ({ id: c.id, name: c.name || 'Child' }));
         const first = childList.find(c => String(c.id) === String(S.childId)) || childList[0] || null;
         let childId = first?.id || null;
         if (first) {

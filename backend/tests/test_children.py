@@ -191,3 +191,70 @@ def test_export_child_data(client: TestClient, caregiver: User, child: Child, db
     assert export_data["child"]["name"] == child.name
     assert export_data["total_tasks"] == 1
     assert export_data["completed_tasks"] == 1
+
+
+# ---------------------------------------------------------------------------
+# Child login details (caregiver can see username and reset the password)
+# ---------------------------------------------------------------------------
+
+def test_caregiver_sees_child_username(client: TestClient, caregiver: User, child: Child, child_user: User):
+    response = client.get(f"/children/{child.id}/login", headers=make_auth_header(caregiver.clerk_user_id))
+    assert response.status_code == 200
+    assert response.json() == {"username": f"user_of_{child_user.clerk_user_id}"}
+
+
+def test_child_login_hidden_from_other_caregiver_and_child(
+    client: TestClient, caregiver2: User, child_user: User, child: Child
+):
+    other = client.get(f"/children/{child.id}/login", headers=make_auth_header(caregiver2.clerk_user_id))
+    assert other.status_code == 404
+    as_child = client.get(f"/children/{child.id}/login", headers=make_auth_header(child_user.clerk_user_id))
+    assert as_child.status_code == 403
+
+
+def test_reset_child_password_generates_readable_password(
+    client: TestClient, caregiver: User, child: Child, child_user: User, monkeypatch
+):
+    seen = {}
+
+    def fake_set(clerk_user_id, password):
+        seen["id"], seen["password"] = clerk_user_id, password
+        return "kid_login"
+
+    monkeypatch.setattr("app.api.child_routes._set_clerk_password", fake_set)
+    response = client.post(f"/children/{child.id}/reset-password", headers=make_auth_header(caregiver.clerk_user_id))
+    assert response.status_code == 200
+    body = response.json()
+    assert body["username"] == "kid_login"
+    assert body["password"] == seen["password"]
+    assert seen["id"] == child_user.clerk_user_id
+    import re
+    assert re.fullmatch(r"[A-Z][a-z]+-[A-Z][a-z]+-\d{4}", body["password"])
+    assert len(body["password"]) >= 15
+
+
+def test_reset_child_password_uses_caregiver_choice(client: TestClient, caregiver: User, child: Child, monkeypatch):
+    monkeypatch.setattr("app.api.child_routes._set_clerk_password", lambda cid, pw: "kid_login")
+    response = client.post(
+        f"/children/{child.id}/reset-password",
+        json={"password": "my-chosen-pass-9"},
+        headers=make_auth_header(caregiver.clerk_user_id),
+    )
+    assert response.status_code == 200
+    assert response.json()["password"] == "my-chosen-pass-9"
+
+
+def test_reset_child_password_forbidden_for_other_caregiver(
+    client: TestClient, caregiver2: User, child: Child
+):
+    response = client.post(f"/children/{child.id}/reset-password", headers=make_auth_header(caregiver2.clerk_user_id))
+    assert response.status_code == 404
+
+
+def test_reset_child_password_rejects_short_password(client: TestClient, caregiver: User, child: Child):
+    response = client.post(
+        f"/children/{child.id}/reset-password",
+        json={"password": "short"},
+        headers=make_auth_header(caregiver.clerk_user_id),
+    )
+    assert response.status_code == 422

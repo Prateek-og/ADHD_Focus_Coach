@@ -6,10 +6,13 @@ GET /children/{child_id} -> Caregiver owning child OR child themselves
 PATCH /children/{child_id} -> Caregiver owning child
 DELETE /children/{child_id} -> Caregiver owning child
 GET /children/{child_id}/export -> Caregiver owning child
+GET /children/{child_id}/login -> Caregiver owning child (username only)
+POST /children/{child_id}/reset-password -> Caregiver owning child (new password, shown once)
 """
 from datetime import datetime, timezone
 import logging
 import re
+import secrets
 
 from clerk_backend_api import Clerk
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -35,6 +38,9 @@ from app.schemas.child import (
     ChildUpdate,
     ChildResponse,
     ChildExportResponse,
+    ChildLoginResponse,
+    ChildPasswordReset,
+    ChildPasswordResetResponse,
 )
 
 router = APIRouter(prefix="/children", tags=["Children"])
@@ -79,6 +85,68 @@ def _create_clerk_user(username: str, password: str, name: str) -> str:
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Could not create the child authentication account",
         ) from exc
+
+def _get_clerk_username(clerk_user_id: str) -> str:
+    """Return the Clerk username of a child account."""
+    if not settings.CLERK_SECRET_KEY:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication provider is not configured",
+        )
+    try:
+        with Clerk(bearer_auth=settings.CLERK_SECRET_KEY) as clerk:
+            user = clerk.users.get(user_id=clerk_user_id)
+        return user.username or ""
+    except Exception as exc:
+        logger.warning("Clerk user lookup failed: %s", type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not load the child's login details",
+        ) from exc
+
+
+def _set_clerk_password(clerk_user_id: str, password: str) -> str:
+    """Set a new password on a child account, sign it out elsewhere, return the username."""
+    if not settings.CLERK_SECRET_KEY:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication provider is not configured",
+        )
+    try:
+        with Clerk(bearer_auth=settings.CLERK_SECRET_KEY) as clerk:
+            user = clerk.users.update(
+                user_id=clerk_user_id,
+                password=password,
+                sign_out_of_other_sessions=True,
+            )
+        return user.username or ""
+    except Exception as exc:
+        if getattr(exc, "status_code", None) == 422:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Clerk rejected that password. Try a longer or less common one.",
+            ) from exc
+        logger.warning("Clerk password reset failed: %s", type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not reset the child's password",
+        ) from exc
+
+
+# Short, readable words so a caregiver can read the password out to a child.
+_PASSWORD_WORDS = (
+    "apple", "banana", "cloud", "dolphin", "eagle", "forest", "garden", "honey",
+    "island", "jungle", "kitten", "lemon", "mango", "number", "orange", "panda",
+    "pencil", "planet", "rabbit", "river", "rocket", "silver", "sunny", "tiger",
+    "turtle", "violet", "water", "yellow", "zebra", "puzzle", "candle", "button",
+)
+
+
+def generate_child_password() -> str:
+    """Readable random password, e.g. 'Tiger-Mango-4821' (always >= 15 chars)."""
+    first, second = (secrets.choice(_PASSWORD_WORDS).capitalize() for _ in range(2))
+    return f"{first}-{second}-{secrets.randbelow(9000) + 1000}"
+
 
 def _delete_clerk_user(clerk_user_id: str) -> None:
     """Best-effort cleanup if local database creation fails."""
@@ -231,6 +299,48 @@ def delete_child(
     child.deleted_at = datetime.now(timezone.utc)
     db.commit()
     return None
+
+
+def _child_clerk_user_id(child: Child, db: Session) -> str:
+    login_user = db.get(User, child.user_id) if child.user_id else None
+    if login_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="This child profile has no login account",
+        )
+    return login_user.clerk_user_id
+
+
+@router.get("/{child_id}/login", response_model=ChildLoginResponse)
+def get_child_login(
+    child_id: int,
+    db: Session = Depends(get_db),
+    caregiver: User = Depends(require_caregiver),
+) -> ChildLoginResponse:
+    """Owning caregiver sees the child's sign-in username (never the password)."""
+    child = verify_child_ownership(child_id, caregiver, db)
+    return ChildLoginResponse(username=_get_clerk_username(_child_clerk_user_id(child, db)))
+
+
+@router.post("/{child_id}/reset-password", response_model=ChildPasswordResetResponse)
+def reset_child_password(
+    child_id: int,
+    data: ChildPasswordReset | None = None,
+    db: Session = Depends(get_db),
+    caregiver: User = Depends(require_caregiver),
+) -> ChildPasswordResetResponse:
+    """
+    Owning caregiver sets a new password for the child's account.
+    The password is returned once in this response and is never stored by us.
+    """
+    child = verify_child_ownership(child_id, caregiver, db)
+    password = (
+        data.password.get_secret_value()
+        if data is not None and data.password is not None
+        else generate_child_password()
+    )
+    username = _set_clerk_password(_child_clerk_user_id(child, db), password)
+    return ChildPasswordResetResponse(username=username, password=password)
 
 
 @router.get("/{child_id}/export", response_model=ChildExportResponse)

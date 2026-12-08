@@ -28,6 +28,25 @@ class ChildResponse(BaseModel):
     description: str | None = None
 
 
+class ChildLoginResponse(BaseModel):
+    """The child's sign-in username. Passwords are never stored or returned here."""
+
+    username: str
+
+
+class ChildPasswordReset(BaseModel):
+    """Optional caregiver-chosen password; omitted means the server generates one."""
+
+    password: SecretStr | None = Field(default=None, min_length=8, max_length=72)
+
+
+class ChildPasswordResetResponse(BaseModel):
+    """Returned once, right after the reset. The password is not retrievable later."""
+
+    username: str
+    password: str
+
+
 class ChildExportResponse(BaseModel):
     child: ChildResponse
     total_tasks: int

@@ -107,6 +107,14 @@ def mock_clerk_auth(monkeypatch):
         lambda username, password, name: f"clerk_created_{uuid.uuid4().hex[:10]}",
     )
     monkeypatch.setattr("app.api.child_routes._delete_clerk_user", lambda clerk_user_id: None)
+    monkeypatch.setattr(
+        "app.api.child_routes._get_clerk_username",
+        lambda clerk_user_id: f"user_of_{clerk_user_id}",
+    )
+    monkeypatch.setattr(
+        "app.api.child_routes._set_clerk_password",
+        lambda clerk_user_id, password: f"user_of_{clerk_user_id}",
+    )
 
 
 # ---------------------------------------------------------------------------
