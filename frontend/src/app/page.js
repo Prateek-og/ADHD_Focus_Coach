@@ -7,7 +7,8 @@ import { getMe, onboardUser, listChildren, createChild, updateChild, getNotifica
          createTask, updateTask, deleteTask, getTaskSteps, breakdownTask,
          startFocus, getFocusState, completeStep, handleStuck,
          takeBreak as apiTakeBreak, resumeFocus, letsGo, submitFeedback,
-         getChildLogin, resetChildPassword, getChildSignInTicket } from '@/lib/api';
+         getChildLogin, resetChildPassword, getChildSignInTicket,
+         getCaregiverPinStatus, setCaregiverPin, removeCaregiverPin, caregiverUnlock } from '@/lib/api';
 import { savePendingTicket, uiRoleFor } from '@/lib/accountSwitch';
 import { generateChildPassword, makeChildUsername } from '@/lib/childLogin';
 import { COLLECTIBLES, ACCESSORIES, getCollectible, getAccessoryAnchor, isAccessoryAllowed, getAccessoryCost, isAccessoryUnlocked } from '@/lib/collectibles';
@@ -1462,6 +1463,15 @@ export default function FocusBuddyApp() {
           <button class="btn quiet" style="align-self:flex-start;" data-a="resetpw">Reset password</button>
         </div>` : ''}
         <div class="glass-card stack">
+          <h3>Caregiver PIN</h3>
+          <p class="small muted">Optional. On a shared device, lets you switch back from your child's account with a PIN instead of your password. Your child can never open caregiver screens while signed in as themselves.</p>
+          <p>Status: <strong id="pin-status">checking…</strong></p>
+          <div class="row wrap">
+            <button class="btn quiet" data-a="setpin">Set or change PIN</button>
+            <button class="btn quiet" data-a="rmpin">Remove PIN</button>
+          </div>
+        </div>
+        <div class="glass-card stack">
           <div class="grid2">
             <div class="field"><label for="c-n">Name</label><input id="c-n" value="${esc(S.child.name)}"></div>
             <div class="field"><label for="c-a">Age</label><input id="c-a" type="number" min="5" max="16" value="${S.child.age}"></div>
@@ -1551,6 +1561,36 @@ export default function FocusBuddyApp() {
           }
         };
       });
+      const pinStatusEl = document.getElementById('pin-status');
+      if (pinStatusEl) {
+        getCaregiverPinStatus(getToken)
+          .then(r => { pinStatusEl.textContent = r.is_set ? 'On' : 'Off'; })
+          .catch(err => { pinStatusEl.textContent = 'unavailable'; console.warn('Could not load PIN status:', err.message); });
+      }
+      bind('setpin', () => {
+        openDialog(`<h2 id="dlg-title">Set caregiver PIN</h2>
+          <div class="field"><label for="pin-new">New PIN (4–6 digits)</label>
+            <input id="pin-new" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6"></div>
+          <div class="field"><label for="pin-again">Type it again</label>
+            <input id="pin-again" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6"></div>
+          <div id="pin-err" class="small" style="display:none;color:#9f1239;"></div>
+          <button class="btn block" id="pin-save">Save PIN</button>
+          <button class="btn quiet block" id="pin-cancel">Cancel</button>`, { focus: '#pin-new' });
+        dlg.querySelector('#pin-cancel').onclick = closeDialog;
+        dlg.querySelector('#pin-save').onclick = async () => {
+          const a = dlg.querySelector('#pin-new').value, b = dlg.querySelector('#pin-again').value;
+          const errEl = dlg.querySelector('#pin-err');
+          const fail = m => { errEl.textContent = m; errEl.style.display = 'block'; };
+          if (!/^[0-9]{4,6}$/.test(a)) return fail('Use 4 to 6 digits.');
+          if (a !== b) return fail("The two PINs don't match.");
+          try { await setCaregiverPin(getToken, a); closeDialog(); render(); say('PIN saved'); }
+          catch (err) { fail(err.message); }
+        };
+      });
+      bind('rmpin', async () => {
+        try { await removeCaregiverPin(getToken); render(); say('PIN removed'); }
+        catch (err) { console.error('Could not remove PIN:', err.message); say('Could not remove PIN'); }
+      });
       const pickChild = document.getElementById('c-pick');
       if (pickChild) pickChild.onchange = () => {
         // Tasks, progress and feedback are loaded per child; reload to re-hydrate.
@@ -1637,11 +1677,30 @@ export default function FocusBuddyApp() {
     }
     function switchToCaregiver() {
       openDialog(`<h2 id="dlg-title">Switch to a grown-up?</h2>
-        <p>A grown-up will need to sign in with their own account.</p>
-        <button class="btn block" id="sw-go">Switch</button>
-        <button class="btn quiet block" id="sw-cancel">Stay here</button>`, { focus: '#sw-cancel' });
+        <div class="field"><label for="sw-pin">Caregiver PIN</label>
+          <input id="sw-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6"></div>
+        <div id="sw-err" class="small" style="display:none;color:#9f1239;"></div>
+        <button class="btn block" id="sw-unlock">Unlock</button>
+        <button class="btn quiet block" id="sw-password">Sign in with password instead</button>
+        <button class="btn quiet block" id="sw-cancel">Stay here</button>`, { focus: '#sw-pin' });
       dlg.querySelector('#sw-cancel').onclick = closeDialog;
-      dlg.querySelector('#sw-go').onclick = () => { closeDialog(); signOutTo('/login'); };
+      dlg.querySelector('#sw-password').onclick = () => { closeDialog(); signOutTo('/login'); };
+      dlg.querySelector('#sw-unlock').onclick = async () => {
+        const btn = dlg.querySelector('#sw-unlock'), errEl = dlg.querySelector('#sw-err');
+        const pin = dlg.querySelector('#sw-pin').value;
+        btn.disabled = true; btn.textContent = 'Checking…'; errEl.style.display = 'none';
+        try {
+          const { ticket } = await caregiverUnlock(getToken, pin);
+          savePendingTicket(sessionStorage, ticket, 'caregiver');
+          closeDialog();
+          await signOutTo('/login');
+        } catch (err) {
+          btn.disabled = false; btn.textContent = 'Unlock';
+          errEl.textContent = err.message.replace(/^HTTP [0-9]+: /, '');
+          errEl.style.display = 'block';
+          dlg.querySelector('#sw-pin').value = '';
+        }
+      };
     }
     function toggleRole() {
       if (kid()) { switchToCaregiver(); return; }

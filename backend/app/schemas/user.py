@@ -24,3 +24,23 @@ class UserResponse(BaseModel):
     clerk_user_id: str
     role: UserRole
     created_at: datetime
+
+
+class CaregiverPinSet(BaseModel):
+    """4-6 digit PIN used only to switch back from a child's session."""
+
+    pin: str
+
+
+class CaregiverPinStatus(BaseModel):
+    is_set: bool
+
+
+class CaregiverUnlockRequest(BaseModel):
+    pin: str
+
+
+class CaregiverUnlockResponse(BaseModel):
+    """Single-use, 60-second Clerk ticket that signs the device in as the caregiver."""
+
+    ticket: str

@@ -4,6 +4,8 @@ Authentication routes.
 
 POST /auth/onboard -> Create the application user after Clerk authentication.
 GET  /auth/me      -> Return the current application user.
+GET/PUT/DELETE /auth/caregiver-pin -> Caregiver manages an optional switch-back PIN.
+POST /auth/caregiver-unlock -> From a child session: PIN -> caregiver sign-in ticket.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -11,10 +13,25 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core import clerk_tickets
+from app.core import pin as pin_policy
 from app.core.database import get_db
-from app.core.security import get_clerk_identity, get_current_user
+from app.core.security import (
+    get_clerk_identity,
+    get_current_user,
+    require_caregiver,
+    require_child_role,
+)
+from app.models.child import Child
 from app.models.user import User
-from app.schemas.user import UserOnboardRequest, UserResponse
+from app.schemas.user import (
+    CaregiverPinSet,
+    CaregiverPinStatus,
+    CaregiverUnlockRequest,
+    CaregiverUnlockResponse,
+    UserOnboardRequest,
+    UserResponse,
+)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -91,3 +108,88 @@ def get_me(current_user: User = Depends(get_current_user)):
         "clerk_user_id": current_user.clerk_user_id,
         "role": str(current_user.role),
     }
+
+# ---------------------------------------------------------------------------
+# Optional caregiver PIN (switching back from a child's session)
+#
+# Separate logins stay the security boundary: a child's token can never call
+# caregiver endpoints. The PIN only lets the caregiver get back to their own
+# account on a shared device without typing their password. Without a PIN set,
+# the caregiver signs in normally.
+# ---------------------------------------------------------------------------
+
+
+@router.get("/caregiver-pin", response_model=CaregiverPinStatus)
+def get_caregiver_pin_status(caregiver: User = Depends(require_caregiver)) -> CaregiverPinStatus:
+    return CaregiverPinStatus(is_set=caregiver.caregiver_pin_hash is not None)
+
+
+@router.put("/caregiver-pin", response_model=CaregiverPinStatus)
+def set_caregiver_pin(
+    data: CaregiverPinSet,
+    db: Session = Depends(get_db),
+    caregiver: User = Depends(require_caregiver),
+) -> CaregiverPinStatus:
+    if not pin_policy.is_valid_pin(data.pin):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="PIN must be 4 to 6 digits.",
+        )
+    caregiver.caregiver_pin_hash = pin_policy.hash_pin(data.pin)
+    caregiver.pin_failed_attempts = 0
+    caregiver.pin_locked_until = None
+    db.commit()
+    return CaregiverPinStatus(is_set=True)
+
+
+@router.delete("/caregiver-pin", response_model=CaregiverPinStatus)
+def remove_caregiver_pin(
+    db: Session = Depends(get_db),
+    caregiver: User = Depends(require_caregiver),
+) -> CaregiverPinStatus:
+    caregiver.caregiver_pin_hash = None
+    caregiver.pin_failed_attempts = 0
+    caregiver.pin_locked_until = None
+    db.commit()
+    return CaregiverPinStatus(is_set=False)
+
+
+@router.post("/caregiver-unlock", response_model=CaregiverUnlockResponse)
+def caregiver_unlock(
+    data: CaregiverUnlockRequest,
+    db: Session = Depends(get_db),
+    child_user: User = Depends(require_child_role),
+) -> CaregiverUnlockResponse:
+    """From a child's session: the caregiver's PIN returns a caregiver sign-in ticket."""
+    child = db.execute(
+        select(Child).where(Child.user_id == child_user.id, Child.is_deleted.is_(False))
+    ).scalar_one_or_none()
+    caregiver = db.get(User, child.caregiver_id) if child else None
+    if caregiver is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Caregiver not found")
+    if caregiver.caregiver_pin_hash is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="No caregiver PIN is set. Sign in with the caregiver password instead.",
+        )
+
+    wait = pin_policy.locked_seconds_left(caregiver.pin_locked_until)
+    if wait:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many wrong PINs. Try again in {(wait + 59) // 60} minutes or sign in with the password.",
+            headers={"Retry-After": str(wait)},
+        )
+
+    if not pin_policy.verify_pin(data.pin, caregiver.caregiver_pin_hash):
+        caregiver.pin_failed_attempts = (caregiver.pin_failed_attempts or 0) + 1
+        if caregiver.pin_failed_attempts >= pin_policy.MAX_ATTEMPTS:
+            caregiver.pin_failed_attempts = 0
+            caregiver.pin_locked_until = pin_policy.lockout_until()
+        db.commit()
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Wrong PIN.")
+
+    caregiver.pin_failed_attempts = 0
+    caregiver.pin_locked_until = None
+    db.commit()
+    return CaregiverUnlockResponse(ticket=clerk_tickets.create_sign_in_ticket(caregiver.clerk_user_id))

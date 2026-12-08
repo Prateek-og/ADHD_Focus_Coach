@@ -70,6 +70,28 @@ export async function getMe(getToken) {
   return apiRequest("/auth/me", { getToken });
 }
 
+// ─── Caregiver PIN (optional, for switching back on a shared device) ──
+
+/** GET /auth/caregiver-pin — {is_set} */
+export async function getCaregiverPinStatus(getToken) {
+  return apiRequest("/auth/caregiver-pin", { getToken });
+}
+
+/** PUT /auth/caregiver-pin — set or change the PIN (4–6 digits) */
+export async function setCaregiverPin(getToken, pin) {
+  return apiRequest("/auth/caregiver-pin", { getToken, method: "PUT", body: { pin } });
+}
+
+/** DELETE /auth/caregiver-pin — remove the PIN */
+export async function removeCaregiverPin(getToken) {
+  return apiRequest("/auth/caregiver-pin", { getToken, method: "DELETE" });
+}
+
+/** POST /auth/caregiver-unlock — from a child session: PIN -> caregiver sign-in ticket */
+export async function caregiverUnlock(getToken, pin) {
+  return apiRequest("/auth/caregiver-unlock", { getToken, method: "POST", body: { pin } });
+}
+
 // ─── Child endpoints ─────────────────────────────────────────
 
 /** POST /children — caregiver creates a child profile + Clerk account */
