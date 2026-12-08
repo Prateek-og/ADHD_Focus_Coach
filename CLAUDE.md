@@ -1,0 +1,152 @@
+# Focus Buddy / ADHD Focus Coach
+
+A focus coach for children with ADHD. A caregiver creates a child profile and
+tasks. The child works through each task as small steps with a buddy avatar,
+can say "I'm stuck" to get the current step simplified or split, earns points
+and streaks, and gives short feedback after each task. AI breaks tasks into
+micro-steps and adapts stuck steps.
+
+## Non-negotiable rule: English and formal Hindi only
+
+The shipped app supports **exactly two languages: English, and formal/standard
+Hindi in Devanagari script.**
+
+- **No Hinglish and no romanized Hindi anywhere.** That covers UI strings, AI
+  prompts, AI responses shown to users, buddy messages, notifications and
+  fallback text. "Chalo! Ek step karo!" is not allowed; write "चलो! एक कदम करो!"
+  or an English string instead.
+- Every user-facing AI call must state the target language, and Hindi outputs
+  must be checked for Latin letters (reject and retry, never show).
+- Fallback and template text needs both English and Hindi versions.
+- The frontend currently has about 49 Hinglish strings (in `app/focus/[taskId]/page.js`,
+  `app/page.js`, `app/child/page.js`, `app/progress/page.js` and `app/tasks/page.js`).
+  They must be replaced, not added to.
+
+## Tech stack
+
+| Layer | Tech | Where |
+|---|---|---|
+| Web app | Next.js 16 (App Router), React 19, Tailwind 4, Clerk (`@clerk/nextjs`), Rive | `frontend/` (see `frontend/AGENTS.md`: Next 16 has breaking changes) |
+| API | FastAPI, SQLAlchemy 2, Alembic, Pydantic v2 | `backend/app/` |
+| DB | PostgreSQL (team: Supabase; local: see below). Postgres-only SQL is used (`INSERT … ON CONFLICT`), so **SQLite won't work** outside tests. | |
+| Cache / queue | Redis + RQ (cache, idempotency, rate limits, notification queue) | `app/core/redis.py`, `app/workers/` |
+| Auth | Clerk. Backend checks JWTs against Clerk JWKS. `User.role` is CAREGIVER or CHILD. Children get their own Clerk username/password account. | `app/core/security.py` |
+| AI | `AIProvider` abstraction: `ollama` (default) or `openai` (**actually Gemini**). NeMo Guardrails, hard-wired to Gemini. | `app/ai/`, `app/guardrails/` |
+| Mobile | Expo / React Native shell (not wired to the API) | `mobile/` |
+
+Request flow: browser → `NEXT_PUBLIC_API_URL` (FastAPI :8001) with a Clerk
+Bearer token → Clerk JWKS verification → Postgres; Redis optional; AI calls go
+through guardrails (Gemini), then the provider (Ollama or Gemini).
+
+## Run locally (Windows, PowerShell)
+
+Prerequisites: Python **3.12** (`requirements_win.txt` is a 3.12 freeze and won't
+install on 3.11), Node 20+.
+
+```powershell
+# Database: local Postgres 16 from the pgserver wheel (EnterpriseDB downloads were blocked here).
+$pgbin = "$env:LOCALAPPDATA\focusbuddy-pg\venv\Lib\site-packages\pgserver\pginstall\bin"
+& "$pgbin\pg_ctl.exe" -D "$env:LOCALAPPDATA\focusbuddy-pg\data" -l "$env:LOCALAPPDATA\focusbuddy-pg\postgres.log" -o "-p 5432 -c listen_addresses=127.0.0.1" start
+# (run it in its own terminal or from Git Bash with "&", because pg_ctl can hold a PowerShell pipe open)
+
+# Backend (terminal 1). Always start from backend/, because Settings reads ./.env
+cd backend
+py -3.12 -m venv .venv                       # first time only
+.\.venv\Scripts\python.exe -m pip install -r requirements_win.txt   # first time only
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8001
+# check: http://127.0.0.1:8001/  and  http://127.0.0.1:8001/docs
+
+# Frontend (terminal 2)
+cd frontend
+npm install                                  # first time only
+npm run dev                                  # http://localhost:3000
+
+# Tests
+cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 62 passed (README's "16 passed" is stale)
+```
+
+Don't run `npm run build` while `npm run dev` is running (they share `.next`).
+
+## Environment variables
+
+`backend/.env` (gitignored; template `backend/.env.example`):
+
+| Var | Required | Notes |
+|---|---|---|
+| `DATABASE_URL` | yes | `postgresql+psycopg://…`. Local: `focusbuddy` role/db on 127.0.0.1:5432. **Never point local dev at the shared Supabase.** |
+| `REDIS_URL` | yes (must parse) | `app/workers/queue.py` builds a client at import time, so an empty value crashes startup. Locally `redis://127.0.0.1:6379/0` with nothing listening: features fail open, notification scheduling logs a traceback. |
+| `CLERK_SECRET_KEY` | yes | Dev instance `sk_test_…`. Used to create child accounts. |
+| `CLERK_JWKS_URL` | yes | `https://<instance>.clerk.accounts.dev/.well-known/jwks.json`. App refuses to import without it. |
+| `AI_PROVIDER` | no | `ollama` (default) or `openai` (= Gemini). |
+| `OLLAMA_MODEL` | no | default `qwen2.5:7b`. |
+| `OPENAI_API_KEY` | no | Actually the **Gemini** key (provider + guardrails). |
+| `OPENAI_MODEL` | no | Unused (Gemini model is hard-coded). |
+| `FRONTEND_URL` | no | Comma-separated CORS origins. Default `http://localhost:3000,http://127.0.0.1:3000`. |
+| `AI_BREAKDOWN_DAILY_LIMIT`, `AI_PROMPT_VERSION`, `AI_RESPONSE_CACHE_TTL_SECONDS` | no | |
+| `PG_SUPERUSER_PASSWORD` | local only | Password of the local `postgres` superuser (ignored by the app). |
+
+`frontend/.env.local` (gitignored): `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`,
+`CLERK_SECRET_KEY`, `NEXT_PUBLIC_API_URL=http://127.0.0.1:8001`.
+
+## Decisions
+
+- **AI provider:** open, see `docs/ai-provider-decision.md`. Gemini's API terms
+  forbid use in services "directed towards or … likely to be accessed by"
+  under-18s. That's flagged for the owner's decision; don't build new Gemini
+  dependencies. The local Hindi quality test hasn't been run yet (the machine ran
+  out of memory); use `backend/scripts/hindi_eval.py` when it is.
+- **Caregiver lock:** see `docs/caregiver-lock-options.md`. Recommended:
+  separate child and caregiver logins (what the backend already enforces),
+  optionally with a caregiver PIN that switches the Clerk session on shared
+  devices. To be implemented in Phase 2.
+
+## Working rules
+
+- Branch per phase (`rebuild/phase-N-…`). Don't commit to `main` directly, and don't push or deploy unless asked.
+- Don't touch the shared Supabase / Upstash data from local work.
+- Don't invent credentials. Ask.
+- Schema changes go through Alembic only. Run `alembic check` after model changes.
+
+## Known issues (found in Phase 0, 2026-12-08)
+
+Auth / child mode
+1. Frontend "child mode" is a localStorage toggle that keeps sending the
+   **caregiver's** token, so the child focus endpoints return `403 Child access required`
+   and the UI silently runs "locally": step completion, points and progress are never saved.
+   Works correctly when signed in as the child's own Clerk account.
+2. The Family Profile form creates the child's Clerk username and password **randomly and
+   never shows them**, so no one can ever sign in as that child.
+3. There's no UI for an existing caregiver to add a child. The form only opens within
+   10 minutes of an in-app sign-up.
+4. After sign-in, the login page always onboards as CAREGIVER, so a child gets a
+   `409` on `/auth/onboard`. A child is also offered the "I am a Caregiver" choice
+   and the UI calls caregiver-only endpoints (`/children`, `/children/{id}/feedback`, which return 403).
+5. Child Clerk accounts have no email, so Clerk new-device verification could lock a child out.
+
+AI
+6. "I'm stuck" returns `503 Safety validation is unavailable`: guardrails call
+   Gemini, with no key configured. UI hides it with a local split.
+7. Guardrails are hard-wired to Gemini even when `AI_PROVIDER=ollama`.
+8. `AI_PROVIDER=openai` is Gemini; `OPENAI_MODEL` is ignored.
+9. The web task form never calls `/tasks/{id}/breakdown`. It saves 3 hard-coded
+   generic steps, yet the child UI says "Buddy split this into 3 small steps".
+10. No prompt has language control; there's no feedback-based buddy-comment prompt;
+    the breakdown fallback is English-only.
+
+Data / UI
+11. Dashboard and task list show **prototype seed data** ("Tidy your room",
+    "Finish maths worksheet", "3 finished this week") alongside real backend data.
+12. `GET /progress/summary` returns 404 for a caregiver with no child (console error on first load).
+13. Task saves fall back to "saved locally" when the backend call fails, so failures are silent.
+14. About 49 Hinglish UI strings (see the language rule above).
+
+Setup / repo
+15. `requirements_win.txt` needs Python ≥ 3.12 (README says 3.11+). `google-genai` was missing (now pinned).
+16. The Alembic chain on a fresh DB lacked 10 model columns (fixed by migration `e1a2b3c4d5f6`).
+    Legacy `feedback.task_step_id` is still in the DB but not the model, so `alembic check`
+    reports it. Dropping it on Supabase needs a decision.
+17. README/RUNBOOK say "16 passed, 1 skipped". Actual: 62 passed.
+18. Redis isn't really optional: see `REDIS_URL` above.
+19. A stray `C:\Users\akans\package-lock.json` makes Next warn about the workspace root.
+20. `npm install` reports 11 audit findings (2 critical) in existing dependencies.
