@@ -21,8 +21,7 @@ from app.models.task_step import TaskStep, TaskStepStatus
 from app.models.child import Child
 from app.models.child_ai_context import ChildAIContext
 from app.ai.provider import AIProvider
-from app.ai.openai_provider import OpenAIProvider
-from app.ai.ollama_provider import OllamaProvider
+from app.core.errors import unavailable_detail
 from app.ai.prompts import (
     BREAKDOWN_SYSTEM_PROMPT,
     BREAKDOWN_USER_PROMPT,
@@ -42,12 +41,14 @@ logger = logging.getLogger(__name__)
 
 
 def get_ai_provider() -> AIProvider:
-    """Instantiate the configured AI provider."""
-    provider = settings.AI_PROVIDER.lower()
+    """Instantiate the configured AI provider (see Settings.ai_provider)."""
+    provider = settings.ai_provider
     if provider == "ollama":
+        from app.ai.ollama_provider import OllamaProvider
         return OllamaProvider()
-    if provider == "openai":
-        return OpenAIProvider()
+    if provider == "gemini":
+        from app.ai.openai_provider import GeminiProvider
+        return GeminiProvider()
     raise ValueError(f"Unsupported AI provider: {provider}")
 
 
@@ -64,11 +65,8 @@ class AIService:
             "description": " ".join((description or "").lower().split()),
             "age": age,
             "preferences": " ".join((preferences or "").lower().split()),
-            "provider": settings.AI_PROVIDER,
-            "model": (
-                settings.OLLAMA_MODEL if settings.AI_PROVIDER.lower() == "ollama"
-                else settings.OPENAI_MODEL
-            ),
+            "provider": settings.ai_provider,
+            "model": settings.ai_model,
             "prompt_version": settings.AI_PROMPT_VERSION,
         }
         raw = json.dumps(payload, sort_keys=True, ensure_ascii=False)
@@ -351,7 +349,7 @@ class AIService:
                 )
                 raise HTTPException(
                     status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                    detail="AI refinement failed after retry. Check the backend logs.",
+                    detail=unavailable_detail("AI refinement failed after retry.", retry_error),
                 ) from retry_error
         GuardrailsService.check_output(step.description)
         step.adaptation_count += 1  # legacy per-step metric only
@@ -438,7 +436,7 @@ class AIService:
                 )
                 raise HTTPException(
                     status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                    detail="AI decomposition failed after retry. Check the backend logs.",
+                    detail=unavailable_detail("AI decomposition failed after retry.", retry_error),
                 ) from retry_error
         GuardrailsService.check_output(
             "\n".join(item.description for item in decomposed_items)

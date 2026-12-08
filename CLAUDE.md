@@ -31,12 +31,12 @@ Hindi in Devanagari script.**
 | DB | PostgreSQL (team: Supabase; local: see below). Postgres-only SQL is used (`INSERT … ON CONFLICT`), so **SQLite won't work** outside tests. | |
 | Cache / queue | Redis + RQ (cache, idempotency, rate limits, notification queue) | `app/core/redis.py`, `app/workers/` |
 | Auth | Clerk. Backend checks JWTs against Clerk JWKS. `User.role` is CAREGIVER or CHILD. Children get their own Clerk username/password account. | `app/core/security.py` |
-| AI | `AIProvider` abstraction: `ollama` (default) or `openai` (**actually Gemini**). NeMo Guardrails, hard-wired to Gemini. | `app/ai/`, `app/guardrails/` |
+| AI | `AIProvider` abstraction: `ollama` (default) or `gemini`. NeMo Guardrails self-check rails; the judge model follows `AI_PROVIDER` (set in code, not `config.yml`). | `app/ai/`, `app/guardrails/` |
 | Mobile | Expo / React Native shell (not wired to the API) | `mobile/` |
 
 Request flow: browser → `NEXT_PUBLIC_API_URL` (FastAPI :8001) with a Clerk
 Bearer token → Clerk JWKS verification → Postgres; Redis optional; AI calls go
-through guardrails (Gemini), then the provider (Ollama or Gemini).
+through guardrails, then the provider. Both use the same `AI_PROVIDER` (Ollama or Gemini).
 
 ## Run locally (Windows, PowerShell)
 
@@ -78,10 +78,10 @@ Don't run `npm run build` while `npm run dev` is running (they share `.next`).
 | `REDIS_URL` | yes (must parse) | `app/workers/queue.py` builds a client at import time, so an empty value crashes startup. Locally `redis://127.0.0.1:6379/0` with nothing listening: features fail open, notification scheduling logs a traceback. |
 | `CLERK_SECRET_KEY` | yes | Dev instance `sk_test_…`. Used to create child accounts. |
 | `CLERK_JWKS_URL` | yes | `https://<instance>.clerk.accounts.dev/.well-known/jwks.json`. App refuses to import without it. |
-| `AI_PROVIDER` | no | `ollama` (default) or `openai` (= Gemini). |
-| `OLLAMA_MODEL` | no | default `qwen2.5:7b`. |
-| `OPENAI_API_KEY` | no | Actually the **Gemini** key (provider + guardrails). |
-| `OPENAI_MODEL` | no | Unused (Gemini model is hard-coded). |
+| `AI_PROVIDER` | no | `ollama` (default) or `gemini` (`openai` = legacy alias for gemini). **Generation and the guardrails safety check both follow it**, so with `ollama` nothing goes to Google. |
+| `OLLAMA_MODEL` / `OLLAMA_BASE_URL` | no | default `qwen2.5:7b` / `http://127.0.0.1:11434`. |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` | only for gemini | `OPENAI_API_KEY` is still read as a fallback key for old `.env` files. `OPENAI_MODEL` is unused. |
+| `APP_ENV` | no | `development` (default) puts the real cause into AI/safety 503 errors; set `production` for generic messages. |
 | `FRONTEND_URL` | no | Comma-separated CORS origins. Default `http://localhost:3000,http://127.0.0.1:3000`. |
 | `AI_BREAKDOWN_DAILY_LIMIT`, `AI_PROMPT_VERSION`, `AI_RESPONSE_CACHE_TTL_SECONDS` | no | |
 | `PG_SUPERUSER_PASSWORD` | local only | Password of the local `postgres` superuser (ignored by the app). |

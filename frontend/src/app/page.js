@@ -10,6 +10,7 @@ import { getMe, onboardUser, listChildren, createChild, updateChild, getNotifica
          getChildLogin, resetChildPassword, getChildSignInTicket,
          getCaregiverPinStatus, setCaregiverPin, removeCaregiverPin, caregiverUnlock } from '@/lib/api';
 import { savePendingTicket, uiRoleFor } from '@/lib/accountSwitch';
+import { isDev, backendErrorMessage } from '@/lib/devErrors';
 import { generateChildPassword, makeChildUsername } from '@/lib/childLogin';
 import { COLLECTIBLES, ACCESSORIES, getCollectible, getAccessoryAnchor, isAccessoryAllowed, getAccessoryCost, isAccessoryUnlocked } from '@/lib/collectibles';
 
@@ -641,6 +642,16 @@ export default function FocusBuddyApp() {
             say(res?.message || 'Buddy adjusted the step.');
           } catch(err) {
             closeDialog();
+            if (isDev()) {
+              // Show the real failure (e.g. AI provider or safety check down)
+              // instead of faking an AI answer with a local split.
+              console.error('Stuck help failed on the backend:', err.message);
+              openDialog(`<h2 id="dlg-title">Buddy couldn't help (dev)</h2>
+                <p class="small">${esc(backendErrorMessage(err))}</p>
+                <button class="btn block" id="stuck-err-ok">OK</button>`, { focus: '#stuck-err-ok' });
+              dlg.querySelector('#stuck-err-ok').onclick = closeDialog;
+              return;
+            }
             console.warn('Could not adapt step on backend; using local fallback:', err.message);
             r==='big' ? decompose() : refine();
           }

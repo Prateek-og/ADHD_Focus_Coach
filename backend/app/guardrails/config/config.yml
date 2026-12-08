@@ -1,10 +1,6 @@
-models:
-  - type: main
-    engine: openai
-    model: gemini-3.1-flash-lite
-    parameters:
-      base_url: https://generativelanguage.googleapis.com/v1beta/openai/
-      temperature: 0
+# The judge model is NOT configured here: guardrails_service.build_rails_config()
+# sets it from AI_PROVIDER (local Ollama, or Gemini only when explicitly chosen),
+# so the safety check never sends text somewhere the generation would not.
 
 rails:
   input:

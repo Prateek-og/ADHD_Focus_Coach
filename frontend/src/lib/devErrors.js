@@ -1,0 +1,14 @@
+/**
+ * In development, backend failures must be visible instead of being papered
+ * over with local fallbacks that look like the real thing.
+ */
+
+export function isDev(env = process.env.NODE_ENV) {
+  return env !== 'production';
+}
+
+/** "HTTP 503: Safety validation is unavailable. [...]" -> the readable part. */
+export function backendErrorMessage(err) {
+  const text = String(err?.message ?? err ?? 'Unknown error');
+  return text.replace(/^HTTP [0-9]+: /, '');
+}
