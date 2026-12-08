@@ -53,6 +53,7 @@ class TaskService:
         # task startable even when the AI provider is unavailable; callers that
         # omit them can still use POST /tasks/{id}/breakdown.
         if data.steps:
+            task.steps_source = "manual"
             for index, step_data in enumerate(data.steps, start=1):
                 db.add(
                     TaskStep(

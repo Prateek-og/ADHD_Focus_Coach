@@ -192,6 +192,7 @@ class AIService:
         mark("Input guardrails and prompt construction")
 
         breakdown_data: AITaskBreakdown | None = None
+        steps_source = "ai"
 
         if cached_template:
             breakdown_data = validate_breakdown_output(cached_template)
@@ -216,6 +217,7 @@ class AIService:
                         "AI breakdown retry failed: %s. Using deterministic fallback.",
                         retry_error,
                     )
+                    steps_source = "fallback"
                     breakdown_data = AITaskBreakdown(
                         steps=[
                             AITaskStep(
@@ -232,12 +234,14 @@ class AIService:
                             ),
                         ]
                     )
-            # Cache only the reusable template, never TaskStep IDs.
-            store_ai_response_cache(
-                cache_key,
-                breakdown_data.model_dump(),
-                ttl=settings.AI_RESPONSE_CACHE_TTL_SECONDS,
-            )
+            # Cache only real AI output (never the generic fallback, which
+            # would otherwise be served as "AI" for 30 days), and never IDs.
+            if steps_source == "ai":
+                store_ai_response_cache(
+                    cache_key,
+                    breakdown_data.model_dump(),
+                    ttl=settings.AI_RESPONSE_CACHE_TTL_SECONDS,
+                )
             mark("AI response cache store")
 
         GuardrailsService.check_output(
@@ -261,6 +265,7 @@ class AIService:
         # Set task current_step_position to 1 if not set
         if task.current_step_position is None:
             task.current_step_position = 1
+        task.steps_source = steps_source
 
         db.commit()
         mark("Database commit")

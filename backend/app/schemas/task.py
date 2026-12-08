@@ -134,6 +134,7 @@ class TaskResponse(BaseModel):
     current_step_position: int | None
     focus_state: FocusState
     last_activity_at: datetime | None
+    steps_source: str | None = None
 
 
 class TaskWithStepsResponse(TaskResponse):

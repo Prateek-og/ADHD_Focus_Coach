@@ -8,9 +8,10 @@ import { getMe, onboardUser, listChildren, createChild, updateChild, getNotifica
          startFocus, getFocusState, completeStep, handleStuck,
          takeBreak as apiTakeBreak, resumeFocus, letsGo, submitFeedback,
          getChildLogin, resetChildPassword, getChildSignInTicket,
-         getCaregiverPinStatus, setCaregiverPin, removeCaregiverPin, caregiverUnlock } from '@/lib/api';
+         getCaregiverPinStatus, setCaregiverPin, removeCaregiverPin, caregiverUnlock, getTask } from '@/lib/api';
 import { savePendingTicket, uiRoleFor } from '@/lib/accountSwitch';
 import { isDev, backendErrorMessage } from '@/lib/devErrors';
+import { stepsIntro, stepsChip } from '@/lib/steps';
 import { generateChildPassword, makeChildUsername } from '@/lib/childLogin';
 import { COLLECTIBLES, ACCESSORIES, getCollectible, getAccessoryAnchor, isAccessoryAllowed, getAccessoryCost, isAccessoryUnlocked } from '@/lib/collectibles';
 
@@ -318,7 +319,7 @@ export default function FocusBuddyApp() {
     const applyBackendSteps = (t, steps) => {
       const mapped = (steps || []).map(mapStep);
       t.backendSteps = steps || [];
-      t.steps = mapped.length ? mapped : [{t:'Get started',m:5}];
+      t.steps = mapped; // never invent a placeholder step
       t.stepsLoaded = true;
       return mapped;
     };
@@ -420,13 +421,10 @@ export default function FocusBuddyApp() {
             applyBackendSteps(t, steps);
           }
           if(!steps.length){
-            // Only a caregiver can generate the initial breakdown. If the
-            // signed-in account is a child, this fails and we fall back to the
-            // local prototype steps below.
-            steps = await breakdownTask(getToken, t.backendId);
-            applyBackendSteps(t, steps);
+            // Steps are made by the caregiver (AI breakdown). Don't invent any.
+            say(stepsIntro(t.stepsSource, 0));
+            return;
           }
-          if(!steps.length) throw new Error('Task has no steps');
 
           // Reconcile the prototype focus screen with the authoritative FSM.
           let state = null;
@@ -472,13 +470,22 @@ export default function FocusBuddyApp() {
           backend = true;
           say('Focus session synced.');
         } catch(err) {
-          console.warn('Could not start backend focus session; using local steps:', err.message);
-          say('Working locally for this session.');
+          console.error('Could not start the focus session:', err.message);
+          if (isDev()) {
+            openDialog(`<h2 id="dlg-title">Couldn't start (dev)</h2><p class="small">${esc(backendErrorMessage(err))}</p>
+              <button class="btn block" id="start-err-ok">OK</button>`, { focus: '#start-err-ok' });
+            dlg.querySelector('#start-err-ok').onclick = closeDialog;
+          } else {
+            say("Couldn't start right now. Please try again.");
+          }
+          return;
         }
       }
 
       if(!items){
-        const source = (t.steps && t.steps.length) ? t.steps : [{t:'Get started',m:5}];
+        // Local-only (never synced) task. Use its own steps; never invent one.
+        const source = t.steps || [];
+        if(!source.length){ say(stepsIntro(null, 0)); return; }
         const w=1/source.length;
         items=source.map((s,i)=>({id:'s'+i,text:s.t,min:s.m,weight:w}));
         progress=0;
@@ -1034,7 +1041,7 @@ export default function FocusBuddyApp() {
           </div>
           <div class="focus-main">
             <h1>${esc(t.title)}</h1>
-            <p class="muted" style="font-size:1.15rem; margin-bottom: 20px;">Buddy split this into ${session.items.length} small steps.</p>
+            <p class="muted" style="font-size:1.15rem; margin-bottom: 20px;">${esc(stepsIntro(t.stepsSource, session.items.length))}</p>
             <div class="stack flex-1" style="width:100%;max-width:420px; overflow-y:auto; margin-bottom: 20px;">
               ${session.items.map((s,i)=>`<div class="rowitem">
                 <span class="chip brand">${i+1}</span><span class="push" style="font-weight:700;">${esc(s.text)}</span>
@@ -1237,7 +1244,7 @@ export default function FocusBuddyApp() {
               <div class="meta">
                 <div class="t">${esc(t.title)}</div>
                 <div class="s">${t.at} • ${t.minutes} min • ${esc(t.recur)} • ${esc(t.priority)} priority${t.reward?` • ${esc(t.reward)}`:''}</div>
-                <div class="s" style="margin-top:8px;"><span class="chip">${t.steps.length} steps</span>${t.desc?` <span style="margin-left:8px;">${esc(t.desc)}</span>`:''}</div>
+                <div class="s" style="margin-top:8px;"><span class="chip">${esc(stepsChip(t.stepsSource, t.steps.length))}</span>${t.backendId && !t.steps.length ? ` <button class="btn sm soft" data-mksteps="${t.id}">Make steps with AI</button>` : ''}${t.desc?` <span style="margin-left:8px;">${esc(t.desc)}</span>`:''}</div>
               </div>
               <div class="row" style="gap:12px;">
                 <button class="iconbtn" style="min-width:40px;min-height:40px" data-edit="${t.id}">${icon('edit',18)}</button>
@@ -1249,6 +1256,26 @@ export default function FocusBuddyApp() {
            <p style="margin:16px 0 0;">Add the first routine.</p><p class="small muted" style="margin-top:8px;">Add a task</p></div>`}
       </div>`;
     }
+    // Ask the backend AI to break a task into steps. Never invents steps locally.
+    async function makeStepsWithAI(taskBackendId){
+      try {
+        const steps = await breakdownTask(getToken, taskBackendId, `create-${taskBackendId}`);
+        let source = null;
+        try { source = (await getTask(getToken, taskBackendId))?.steps_source || null; } catch(e) {}
+        return { steps: steps || [], source, error: null };
+      } catch (err) {
+        console.error('AI breakdown failed:', err.message);
+        return { steps: [], source: null, error: backendErrorMessage(err) };
+      }
+    }
+    function showStepsError(reason){
+      openDialog(`<h2 id="dlg-title">Task saved, but no steps yet</h2>
+        <p>Buddy couldn't make the steps right now. Use "Make steps with AI" on the task to try again.</p>
+        ${isDev() ? `<p class="small">${esc(reason)}</p>` : ''}
+        <button class="btn block" id="steps-err-ok">OK</button>`, { focus: '#steps-err-ok' });
+      dlg.querySelector('#steps-err-ok').onclick = closeDialog;
+    }
+
     function taskForm(t){
       const d=t||{title:'',desc:'',minutes:10,at:'17:00',priority:'Normal',recur:'Daily',reward:''};
       const html = `
@@ -1293,11 +1320,6 @@ export default function FocusBuddyApp() {
           recurrence: rec.recur,
           reward_points: rewardPoints(rec.reward),
         };
-        const manualSteps = [
-          {description:'Get everything you need', estimated_minutes:2},
-          {description:`Work on ${rec.title}`, estimated_minutes:Math.max(2, rec.minutes-4)},
-          {description:'Check your work and tidy up', estimated_minutes:2},
-        ];
         if(btn){ btn.disabled=true; btn.textContent='Saving…'; }
         try{
           if(t){
@@ -1305,7 +1327,7 @@ export default function FocusBuddyApp() {
             if(t.backendId) await updateTask(getToken, t.backendId, backendBody);
             save(); render(); say('Task saved');
           } else {
-            let created=null, backendSteps=[];
+            let created=null, backendSteps=[], stepsSource=null, breakdownError=null;
             let childId=S.childId;
             if(!childId){
               try{
@@ -1317,22 +1339,15 @@ export default function FocusBuddyApp() {
             }
             if(childId){
               try{
-                created=await createTask(getToken,{
-                  child_id:childId, ...backendBody, steps:manualSteps,
-                });
-                try{
-                  backendSteps=await getTaskSteps(getToken, created.id);
-                }catch(e){
-                  console.warn('Could not load task steps:', e.message);
-                }
+                created=await createTask(getToken,{ child_id:childId, ...backendBody });
+                const made = await makeStepsWithAI(created.id);
+                backendSteps = made.steps; stepsSource = made.source; breakdownError = made.error;
               }catch(e){
                 console.warn('Could not save task to backend:', e.message);
                 created=null;
               }
             }
-            const localSteps = backendSteps.length
-              ? backendSteps.map(mapStep)
-              : manualSteps.map(s=>({t:s.description,m:s.estimated_minutes}));
+            const localSteps = backendSteps.map(mapStep);
             S.tasks.push({
               id: created?.id ?? nextLocalId(),
               backendId: created?.id ?? null,
@@ -1343,11 +1358,13 @@ export default function FocusBuddyApp() {
               currentStepPosition: created?.current_step_position ?? null,
               ...rec, done:false,
               steps: localSteps,
+              stepsSource,
               backendSteps: backendSteps.length ? backendSteps : [],
               stepsLoaded: true,
             });
             save(); render();
             say(created ? 'Task added' : 'Task saved locally (backend sync unavailable)');
+            if (created && breakdownError) showStepsError(breakdownError);
           }
         }catch(err){
           console.warn('Task save failed:', err.message);
@@ -1547,6 +1564,14 @@ export default function FocusBuddyApp() {
           save(); closeDialog(); render();
           say(synced?'Task deleted':'Task deleted locally (backend sync unavailable)');
         };
+      });
+      on('[data-mksteps]',b=>b.onclick=async()=>{
+        const t=S.tasks.find(x=>String(x.id)===b.dataset.mksteps); if(!t?.backendId) return;
+        b.disabled=true; b.textContent='Making steps…';
+        const made = await makeStepsWithAI(t.backendId);
+        if (made.error) { b.disabled=false; b.textContent='Make steps with AI'; showStepsError(made.error); return; }
+        t.backendSteps = made.steps; t.steps = made.steps.map(mapStep); t.stepsSource = made.source;
+        save(); render(); say('Steps ready');
       });
       on('[data-rmpref]',b=>b.onclick=()=>{ S.prefs=S.prefs.filter(p=>p!==b.dataset.rmpref); save(); render(); });
 
@@ -1970,7 +1995,8 @@ export default function FocusBuddyApp() {
                 status: t.status,
                 focusState: t.focus_state,
                 currentStepPosition: t.current_step_position,
-                steps: steps.length ? steps : [{ t: 'Get started', m: 5 }],
+                steps,
+                stepsSource: t.steps_source || null,
                 backendSteps: rawSteps,
                 stepsLoaded: true,
               };

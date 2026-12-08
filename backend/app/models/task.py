@@ -80,6 +80,12 @@ class Task(Base):
         nullable=True,
     )
 
+    # Where the current steps came from: "ai" (model output, possibly from the
+    # AI response cache), "fallback" (generic template after AI failure) or
+    # "manual" (supplied by the client). None until the task has steps.
+    # The UI only credits the buddy/AI when this is "ai".
+    steps_source: Mapped[str | None] = mapped_column(String(16), nullable=True)
+
     focus_state: Mapped[FocusState] = mapped_column(
         Enum(FocusState),
         default=FocusState.INITIATED,
