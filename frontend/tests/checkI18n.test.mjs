@@ -57,3 +57,9 @@ for (const [name, code] of Object.entries(fine)) {
     assert.deepEqual(checkSource(code), []);
   });
 }
+
+test('innerHTML with only markup is fine; innerHTML with text is not', () => {
+  assert.deepEqual(checkSource('el.innerHTML = `<span class="badge">${n}</span>`;'), []);
+  assert.ok(checkSource('el.innerHTML = `<span>Child</span>`;').length > 0);
+  assert.ok(checkSource("say(`<b>Saved</b>`);").length > 0);
+});

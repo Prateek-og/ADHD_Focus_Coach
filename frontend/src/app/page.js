@@ -13,12 +13,14 @@ import { savePendingTicket, uiRoleFor } from '@/lib/accountSwitch';
 import { isDev, backendErrorMessage } from '@/lib/devErrors';
 import { stepsIntro, stepsChip } from '@/lib/steps';
 import { generateChildPassword, makeChildUsername } from '@/lib/childLogin';
+import { t as tx, useT, getLanguage, setLanguage, onLanguageChange, LANGUAGES, dateLocale } from '@/i18n';
 import { COLLECTIBLES, ACCESSORIES, getCollectible, getAccessoryAnchor, isAccessoryAllowed, getAccessoryCost, isAccessoryUnlocked } from '@/lib/collectibles';
 
 export default function FocusBuddyApp() {
   const router = useRouter();
   const { isSignedIn, isLoaded, getToken, signOut } = useAuth();
   const { user: clerkUser } = useUser();
+  const tr = useT();
   // Clerk refreshes tokens periodically, which can change hook identities and
   // otherwise re-run this effect. Re-initialising would discard the in-memory
   // focus session and fire every hydration request again, so guard by user.
@@ -106,7 +108,7 @@ export default function FocusBuddyApp() {
       return '';
     };
     const BUDDY = (mood='idle') => `
-    <svg class="buddy dog ${mood}" viewBox="0 0 120 120" role="img" aria-label="Buddy the Dog">
+    <svg class="buddy dog ${mood}" viewBox="0 0 120 120" role="img" aria-label="${esc(tx('focus.buddyAlt'))}">
       <ellipse cx="60" cy="112" rx="35" ry="6" fill="currentColor" opacity="0.1" />
       <g class="dog-body">
         <!-- Ears -->
@@ -166,7 +168,7 @@ export default function FocusBuddyApp() {
       return `
       <div class="avatar-stage ${size}" style="position:relative; width:${dim}px; height:${dim}px; ${size==='large'?'transform:scale(1.5); margin:auto;':''}">
         ${isRive
-          ? `<div data-collectible style="position:absolute; inset:0; z-index:1;" aria-label="${esc(chosen.name)}"></div>`
+          ? `<div data-collectible style="position:absolute; inset:0; z-index:1;" aria-label="${esc(tx(chosen.nameKey))}"></div>`
           : BUDDY(mood)}
         ${isAccessoryAllowed(chosen.id, S.accessory) && isAccessoryUnlocked(S.accessory, S.points)
           ? accessoryOverlay(S.accessory, isRive ? getAccessoryAnchor(chosen.id, S.accessory) : null, dim, shiftX)
@@ -229,15 +231,16 @@ export default function FocusBuddyApp() {
     const todayKey=(o=0)=>{const d=new Date();d.setDate(d.getDate()-o);return d.toISOString().slice(0,10);};
 
     // Only real data from the backend is shown. No sample tasks, updates,
-    // feedback or counts.
-    const DATA_VERSION = 3;
+    // feedback or counts. v4: answers, priorities and repeats are codes
+    // (text comes from the locale files), not English labels.
+    const DATA_VERSION = 4;
     function seed(){
       return {
         dataVersion: DATA_VERSION,
-        role:'child', screen:'login', band:'young', fast:true,
+        role:'child', screen:null, band:'young', fast:true,
         collectible:'none', accessory:'none',
         childId:null,
-        child:{name:'', age:8, klass:'', description:''},
+        child:{name:'', age:8, klass:'', description:'', language:'en'},
         prefs:[],
         points:0,
         tasks:[],
@@ -249,8 +252,8 @@ export default function FocusBuddyApp() {
       };
     }
     let S = load() || seed();
-    // Saves from older prototype versions still hold the sample tasks,
-    // updates and counts: drop that data, keep only the avatar choices.
+    // Older saves hold sample data or English labels: drop that data and
+    // keep only the avatar choices. Tasks and the rest reload from the backend.
     if(S.dataVersion !== DATA_VERSION){
       const keep = {collectible:S.collectible, accessory:S.accessory, childId:S.childId,
                     marketTab:S.marketTab, fast:S.fast};
@@ -271,7 +274,7 @@ export default function FocusBuddyApp() {
     // BACKEND SYNC HELPERS
     // ============================================================
     const isBackendTask = t => Boolean(t && t.backendId);
-    const priorityValue = p => ({Low:1, Normal:2, High:3}[p] || 2);
+    const priorityValue = p => ({LOW:1, NORMAL:2, HIGH:3}[p] || 2);
     const scheduledISO = at => {
       if(!at) return null;
       const [h,m] = String(at).split(':').map(Number);
@@ -298,16 +301,14 @@ export default function FocusBuddyApp() {
       t.stepsLoaded = true;
       return mapped;
     };
+    // acc holds answer codes (see FB below).
     const feedbackPayload = acc => {
       const payload = {};
-      const difficulty = {'Easy':'SUPER_EASY','Okay':'JUST_OKAY',
-        'A little hard':'A_LITTLE_DIFFICULT','Very hard':'VERY_DIFFICULT'};
-      const helped = {'Small steps':'SMALL_STEPS','Encouragement':'ENCOURAGEMENT',
-        'The timer':'TIMER'};
-      const hardest = {'Yes':'GETTING_STARTED','No':'NOTHING_DIFFICULT'};
-      if(difficulty[acc.feel]) payload.task_difficulty = difficulty[acc.feel];
-      if(helped[acc.helped]) payload.helped_by = helped[acc.helped];
-      if(hardest[acc.hard]) payload.hardest_part = hardest[acc.hard];
+      if(acc.feel) payload.task_difficulty = acc.feel;
+      if(acc.helped && acc.helped !== 'OTHER') payload.helped_by = acc.helped;
+      // "Was any step difficult?" yes/no -> the closest hardest_part answer.
+      if(acc.hard === 'YES') payload.hardest_part = 'GETTING_STARTED';
+      if(acc.hard === 'NO') payload.hardest_part = 'NOTHING_DIFFICULT';
       return payload;
     };
     const rebuildSessionItems = (t, steps, state) => {
@@ -336,10 +337,10 @@ export default function FocusBuddyApp() {
       return session.items;
     };
 
+    // Labels come from nav.<k> in the locale files.
     const NAV = {
-      child:[{k:'me',l:'Me',i:'user'},{k:'today',l:'Today',i:'sun'},{k:'focus',l:'Focus',i:'target'},{k:'market',l:'Market',i:'gift'}],
-      caregiver:[{k:'home',l:'Home',i:'home'},{k:'tasks',l:'Tasks',i:'list'},
-                 {k:'progress',l:'Progress',i:'chart'},{k:'child',l:'Child',i:'user'}]
+      child:[{k:'me',i:'user'},{k:'today',i:'sun'},{k:'focus',i:'target'},{k:'market',i:'gift'}],
+      caregiver:[{k:'home',i:'home'},{k:'tasks',i:'list'},{k:'progress',i:'chart'},{k:'child',i:'user'}]
     };
     const say = t => { document.getElementById('live').textContent = t; };
     // The UI mode follows the signed-in account (set by /login from GET /auth/me).
@@ -369,8 +370,8 @@ export default function FocusBuddyApp() {
     }
     // Something didn't save: say so plainly (nothing is kept "locally").
     function showSaveError(message){
-      openDialog(`<h2 id="dlg-title">Not saved</h2><p>${esc(message)}</p>
-        <button class="btn block" id="save-err-ok">OK</button>`, { focus: '#save-err-ok' });
+      openDialog(`<h2 id="dlg-title">${tx('dash.notSaved')}</h2><p>${esc(message)}</p>
+        <button class="btn block" id="save-err-ok">${tx('common.ok')}</button>`, { focus: '#save-err-ok' });
       dlg.querySelector('#save-err-ok').onclick = closeDialog;
     }
     function closeDialog(){
@@ -403,7 +404,7 @@ export default function FocusBuddyApp() {
           }
           if(!steps.length){
             // Steps are made by the caregiver (AI breakdown). Don't invent any.
-            say(stepsIntro(t.stepsSource, 0));
+            say(stepsIntro(tx, t.stepsSource, 0));
             return;
           }
 
@@ -412,7 +413,7 @@ export default function FocusBuddyApp() {
           try { state = await getFocusState(getToken, t.backendId); } catch(err) { /* try start below */ }
           if(state){
             if(stepStatus({status:state.task_status}) === 'COMPLETED' || state.focus_state === 'COMPLETED'){
-              t.done = true; save(); render(); say('This task is already finished.'); return;
+              t.done = true; save(); render(); say(tx('dash.alreadyDone')); return;
             }
             if(state.focus_state === 'INITIATED'){
               await startFocus(getToken, t.backendId);
@@ -431,7 +432,7 @@ export default function FocusBuddyApp() {
 
           const unfinished = unfinishedSteps(steps);
           if(!unfinished.length){
-            t.done = true; save(); render(); say('This task is already finished.'); return;
+            t.done = true; save(); render(); say(tx('dash.alreadyDone')); return;
           }
           const total = steps.length || unfinished.length;
           const done = Math.max(0, total - unfinished.length);
@@ -449,15 +450,15 @@ export default function FocusBuddyApp() {
           }));
           progress = Math.min(1, done/total);
           backend = true;
-          say('Focus session synced.');
+          say(tx('dash.synced'));
         } catch(err) {
           console.error('Could not start the focus session:', err.message);
           if (isDev()) {
-            openDialog(`<h2 id="dlg-title">Couldn't start (dev)</h2><p class="small">${esc(backendErrorMessage(err))}</p>
-              <button class="btn block" id="start-err-ok">OK</button>`, { focus: '#start-err-ok' });
+            openDialog(`<h2 id="dlg-title">${tx('dash.dev.startFailed')}</h2><p class="small">${esc(backendErrorMessage(err))}</p>
+              <button class="btn block" id="start-err-ok">${tx('common.ok')}</button>`, { focus: '#start-err-ok' });
             dlg.querySelector('#start-err-ok').onclick = closeDialog;
           } else {
-            say("Couldn't start right now. Please try again.");
+            say(tx('dash.startFailed'));
           }
           return;
         }
@@ -466,7 +467,7 @@ export default function FocusBuddyApp() {
       if(!items){
         // Local-only (never synced) task. Use its own steps; never invent one.
         const source = t.steps || [];
-        if(!source.length){ say(stepsIntro(null, 0)); return; }
+        if(!source.length){ say(stepsIntro(tx, null, 0)); return; }
         const w=1/source.length;
         items=source.map((s,i)=>({id:'s'+i,text:s.t,min:s.m,weight:w}));
         progress=0;
@@ -487,7 +488,7 @@ export default function FocusBuddyApp() {
       session.tick=setInterval(()=>{
         if(session.fsm!=='ACTIVE') return;
         session.left--;
-        if(session.left<=0 && !session.overtime){ session.overtime=true; paintRing(); say('Timer finished. No rush.'); }
+        if(session.left<=0 && !session.overtime){ session.overtime=true; paintRing(); say(tx('dash.timerDone')); }
         paintRing();
       },1000);
       touch(); render();
@@ -516,19 +517,19 @@ export default function FocusBuddyApp() {
         }
       };
       openDialog(`
-        <h2 id="dlg-title">${kid()?'Still there?':'Checking in'}</h2>
+        <h2 id="dlg-title">${tx(kid()?'dash.idle.kidTitle':'dash.idle.adultTitle')}</h2>
         <div style="margin:20px 0;">${AVATAR_STAGE('wait')}</div>
-        <p class="muted" style="font-size:1.1rem; margin-bottom:24px;">${kid()?'No rush. Tap when you want to carry on.':'No interaction for a while. Resume whenever you are ready.'}</p>
+        <p class="muted" style="font-size:1.1rem; margin-bottom:24px;">${tx(kid()?'dash.idle.kidBody':'dash.idle.adultBody')}</p>
         <div class="actions">
-          <button class="btn lg block" data-a="resume">${kid()?"I'm back!":'Resume'}</button>
-          <button class="btn quiet block" data-a="break">Take a break</button>
+          <button class="btn lg block" data-a="resume">${tx(kid()?'dash.idle.kidResume':'dash.idle.adultResume')}</button>
+          <button class="btn quiet block" data-a="break">${tx('dash.takeBreak')}</button>
         </div>`, {onclose:()=>{ if(session&&session.fsm==='INACTIVE') resume(); }});
       dlg.querySelector('[data-a="resume"]').onclick=()=>{ resume(); closeDialog(); };
       dlg.querySelector('[data-a="break"]').onclick=()=>{ closeDialog(); takeBreak(); };
     }
     function takeBreak(){
       if(!session) return;
-      session.fsm='BREAK'; clearTimeout(session.idle); render(); say('On a break.');
+      session.fsm='BREAK'; clearTimeout(session.idle); render(); say(tx('dash.onBreak'));
       if(session.backend){
         apiTakeBreak(getToken, session.backendId).catch(err => {
           console.warn('Could not save break to backend:', err.message);
@@ -564,7 +565,7 @@ export default function FocusBuddyApp() {
         } catch(err) {
           console.error('Could not save step completion:', err.message);
           session.busy=false;
-          showSaveError("That step wasn't saved. Check the connection and press Step done again.");
+          showSaveError(tx('dash.stepNotSaved'));
           return;
         }
       }
@@ -583,22 +584,22 @@ export default function FocusBuddyApp() {
       const t=S.tasks.find(x=>x.id===session.taskId);
       endSession();
       go('today');
-      say(t?`${t.title} saved for later. You can start it fresh anytime.`:'Task saved for later.');
+      say(t ? tx('dash.deferred', {title:t.title}) : tx('dash.deferredPlain'));
     }
     function askStuck(){
       openDialog(`
-        <h2 id="dlg-title">${kid()?"What's tricky?":'What is blocking you?'}</h2>
+        <h2 id="dlg-title">${tx(kid()?'dash.stuck.kidTitle':'dash.stuck.adultTitle')}</h2>
         <div class="opts" style="margin: 16px 0;">
           <button class="opt" data-r="big">
             <span style="background:var(--primary-wash); color:var(--primary-dark); padding:12px; border-radius:12px;">${icon('list',24)}</span>
-            It's too big
+            ${tx('dash.stuck.big')}
           </button>
           <button class="opt" data-r="unclear">
             <span style="background:var(--primary-wash); color:var(--primary-dark); padding:12px; border-radius:12px;">${icon('help',24)}</span>
-            I don't understand it
+            ${tx('dash.stuck.unclear')}
           </button>
         </div>
-        <button class="btn quiet block" data-a="close">Never mind</button>`);
+        <button class="btn quiet block" data-a="close">${tx('dash.stuck.never')}</button>`);
       dlg.querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{
         const r=b.dataset.r; session.stuck.push(r); closeDialog();
         const current=session.items[0];
@@ -606,7 +607,7 @@ export default function FocusBuddyApp() {
           openDialog(`
             <div style="padding:40px 0; display:flex; flex-direction:column; align-items:center; gap:32px;">
               ${AVATAR_STAGE('spin')}
-              <h2 id="dlg-title">Buddy is thinking...</h2>
+              <h2 id="dlg-title">${tx('focus.stuck.thinking')}</h2>
             </div>`);
           dlg.dataset.locked = '1';
           try {
@@ -617,7 +618,7 @@ export default function FocusBuddyApp() {
             closeDialog();
             if(res?.outcome === 'BREAK'){
               session.fsm='BREAK'; render();
-              say(res.message || 'Taking a short break.');
+              say(tx('dash.takingBreak')); // res.message is English API text
               return;
             }
             const steps = await getTaskSteps(getToken, session.backendId);
@@ -627,21 +628,21 @@ export default function FocusBuddyApp() {
             if(t) applyBackendSteps(t, steps);
             rebuildSessionItems(t, steps, state);
             beginStep();
-            say(res?.message || 'Buddy adjusted the step.');
+            say(tx('dash.stepChanged'));
           } catch(err) {
             closeDialog();
             if (isDev()) {
               // Show the real failure (e.g. AI provider or safety check down)
               // instead of faking an AI answer with a local split.
               console.error('Stuck help failed on the backend:', err.message);
-              openDialog(`<h2 id="dlg-title">Buddy couldn't help (dev)</h2>
+              openDialog(`<h2 id="dlg-title">${tx('dash.dev.stuckFailed')}</h2>
                 <p class="small">${esc(backendErrorMessage(err))}</p>
-                <button class="btn block" id="stuck-err-ok">OK</button>`, { focus: '#stuck-err-ok' });
+                <button class="btn block" id="stuck-err-ok">${tx('common.ok')}</button>`, { focus: '#stuck-err-ok' });
               dlg.querySelector('#stuck-err-ok').onclick = closeDialog;
               return;
             }
             console.error('Stuck help failed:', err.message);
-            showSaveError("Buddy couldn't change the step right now. Try again, or take a break.");
+            showSaveError(tx('dash.stuckFailed'));
           }
         }
       });
@@ -655,7 +656,7 @@ export default function FocusBuddyApp() {
       if(t){
         t.done=true; t.status='COMPLETED'; t.focusState='COMPLETED';
         const k=todayKey(); S.done[k]=(S.done[k]||0)+1;
-        S.notes.unshift({id:Date.now(),type:'CAREGIVER_UPDATE', msg:`${S.child.name} finished ${t.title}.`, when:'Just now',read:false});
+        S.notes.unshift({id:Date.now(),type:'CAREGIVER_UPDATE', key:'dash.note.finished', vars:{name:S.child.name, title:t.title}, when:'', read:false});
       }
       addPoints(40);
       save(); render(); if(t) celebrate(t);
@@ -672,28 +673,31 @@ export default function FocusBuddyApp() {
       openDialog(`
         <div class="burst">${bits}</div>
         <div style="margin:20px 0;">${AVATAR_STAGE('cheer')}</div>
-        <h2 id="dlg-title" style="font-size:2.5rem; color:var(--primary-dark)">${kid()?'You did it!':'Task complete'}</h2>
-        <p class="muted" style="font-size:1.2rem">${task.title} — every step finished.${task.reward?`<br><strong style="color:var(--text-main)">Reward earned: ${esc(task.reward)}</strong>`:''}</p>
+        <h2 id="dlg-title" style="font-size:2.5rem; color:var(--primary-dark)">${tx(kid()?'dash.celebrate.kidTitle':'focus.completed.title')}</h2>
+        <p class="muted" style="font-size:1.2rem">${esc(tx('dash.celebrate.body', {title:task.title}))}${task.reward?`<br><strong style="color:var(--text-main)">${esc(tx('dash.celebrate.reward', {reward: tx('common.points', {n:task.reward})}))}</strong>`:''}</p>
         <div class="row" style="justify-content:center; margin-bottom:24px;">
-          <span class="chip brand">+50 points</span>
-          <span class="chip warn">${icon('flame',16)} ${streak()} day streak</span>
+          <span class="chip brand">${tx('dash.celebrate.points', {n:50})}</span>
+          <span class="chip warn">${icon('flame',16)} ${tx('dash.streakDays', {n:streak()})}</span>
         </div>
-        <button class="btn lg block" data-a="fb">${kid()?'Tell Buddy how it went':'Give feedback'}</button>`,
+        <button class="btn lg block" data-a="fb">${tx(kid()?'dash.celebrate.kidFeedback':'dash.celebrate.adultFeedback')}</button>`,
         {onclose:()=>{ endSession(); go('today'); }});
       dlg.querySelector('[data-a="fb"]').onclick=()=>{ onClose=null; askFeedback(task); };
     }
 
+    // Answers are codes; the text comes from the locale files.
     const FB=[
-      {k:'feel',q:'How did that feel?',a:['Easy','Okay','A little hard','Very hard']},
-      {k:'helped',q:'What helped?',a:['Small steps','Encouragement','The timer','Something else']},
-      {k:'hard',q:'Was any step difficult?',a:['Yes','No']}
+      {k:'feel', qKey:'dash.fb.feel', a:['SUPER_EASY','JUST_OKAY','A_LITTLE_DIFFICULT','VERY_DIFFICULT'],
+       label:c=>tx(`feedback.task_difficulty.${c}`)},
+      {k:'helped', qKey:'feedbackQ.helped_by', a:['SMALL_STEPS','ENCOURAGEMENT','TIMER','OTHER'],
+       label:c=>c==='OTHER' ? tx('dash.fb.other') : tx(`feedback.helped_by.${c}`)},
+      {k:'hard', qKey:'dash.fb.hard', a:['YES','NO'], label:c=>tx(c==='YES'?'common.yes':'common.no')},
     ];
     function askFeedback(task, i=0, acc={}){
       const q=FB[i];
       openDialog(`
-        <p class="lbl">Question ${i+1} of 3</p>
-        <h2 id="dlg-title" style="margin-bottom:24px;">${q.q}</h2>
-        <div class="opts">${q.a.map(a=>`<button class="opt" data-v="${esc(a)}">${esc(a)}</button>`).join('')}</div>`,
+        <p class="lbl">${tx('dash.fb.question', {n:i+1, total:FB.length})}</p>
+        <h2 id="dlg-title" style="margin-bottom:24px;">${esc(tx(q.qKey))}</h2>
+        <div class="opts">${q.a.map(a=>`<button class="opt" data-v="${a}">${esc(q.label(a))}</button>`).join('')}</div>`,
         {onclose:()=>{ endSession(); go('today'); }});
       dlg.dataset.locked='1';
       dlg.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{
@@ -711,16 +715,16 @@ export default function FocusBuddyApp() {
           }
           openDialog(`
             <div style="margin:20px 0;">${AVATAR_STAGE('cheer')}</div>
-            <h2 id="dlg-title">Thanks!</h2>
-            <p class="muted" style="margin-bottom:24px;">Buddy will remember that.</p>
-            <button class="btn lg block" data-a="ok">Done</button>`,
+            <h2 id="dlg-title">${tx('dash.fb.thanks')}</h2>
+            <p class="muted" style="margin-bottom:24px;">${tx('dash.fb.remember')}</p>
+            <button class="btn lg block" data-a="ok">${tx('common.done')}</button>`,
             {onclose:()=>{ endSession(); go('today'); }});
           dlg.querySelector('[data-a="ok"]').onclick=closeDialog;
         }
       });
     }
     function learnPrefs(){
-      const c={}; S.feedback.forEach(f=>{ if(f.helped&&f.helped!=='Something else') c[f.helped]=(c[f.helped]||0)+1; });
+      const c={}; S.feedback.forEach(f=>{ if(f.helped&&f.helped!=='OTHER') c[f.helped]=(c[f.helped]||0)+1; });
       const top=Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,3).map(e=>e[0]);
       if(top.length) S.prefs=top;
     }
@@ -734,7 +738,7 @@ export default function FocusBuddyApp() {
       // Refresh immediately so newly affordable accessories lose their lock
       // in the Market without needing a page reload.
       render();
-      if(newlyUnlocked.length) say(`${newlyUnlocked.map(a=>a.name).join(', ')} unlocked!`);
+      if(newlyUnlocked.length) say(tx('dash.unlocked', {names:newlyUnlocked.map(a=>tx(a.nameKey)).join(', ')}));
     }
 
     // ============================================================
@@ -751,7 +755,14 @@ export default function FocusBuddyApp() {
     const unread=()=>S.notes.filter(n=>!n.read).length;
     const kid=()=>S.role==='child';
     const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-    const BADGES=[{n:'First step',p:50,i:'check'},{n:'3 day streak',p:150,i:'flame'}, {n:'Ten tasks',p:300,i:'star'},{n:'Helper',p:500,i:'gift'}];
+    const BADGES=[{n:'dash.badge.firstStep',p:50,i:'check'},{n:'dash.badge.streak3',p:150,i:'flame'},
+                  {n:'dash.badge.tenTasks',p:300,i:'star'},{n:'dash.badge.helper',p:500,i:'gift'}];
+    const langOptions = sel => LANGUAGES.map(l =>
+      `<option value="${l}" ${l===sel?'selected':''}>${esc(tx(`language.${l}`))}</option>`).join('');
+    // Old saves and older tasks stored repeats as English words.
+    const RECUR_CODES = {'Daily':'DAILY','Weekdays':'WEEKDAYS','Weekly':'WEEKLY','3x a week':'THRICE_WEEKLY'}; // i18n-ignore
+    const recurCode = r => RECUR_CODES[r] || String(r || 'DAILY').toUpperCase();
+    const noteText = n => n.key ? tx(n.key, n.vars) : (n.msg || '');
 
     async function showNotificationsModal() {
       S.notes.forEach(n => { n.read = true; });
@@ -768,7 +779,7 @@ export default function FocusBuddyApp() {
         ? backendNotes.map(n => ({
             id: n.id,
             msg: n.message,
-            when: n.scheduled_at ? new Date(n.scheduled_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recent',
+            when: n.scheduled_at ? new Date(n.scheduled_at).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' }) : tx('dash.notes.recent'),
             type: n.type,
             read: true
           }))
@@ -778,17 +789,17 @@ export default function FocusBuddyApp() {
         <div style="text-align:left; max-width:420px; width:100%;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
             <h2 style="font-size:1.4rem; font-weight:800; margin:0; display:flex; align-items:center; gap:8px;">
-              <span>🔔</span> Notifications
+              <span>🔔</span> ${tx('dash.notifications')}
             </h2>
-            <button id="notif-close-x" class="btn sm quiet" style="font-size:0.85rem; padding:4px 10px;">✕ Close</button>
+            <button id="notif-close-x" class="btn sm quiet" style="font-size:0.85rem; padding:4px 10px;">${tx('dash.notes.close')}</button>
           </div>
 
           <div style="max-height:360px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding-right:4px;">
             ${allNotes.length === 0 ? `
               <div style="text-align:center; padding:32px 16px; color:var(--text-muted, #94a3b8);">
                 <div style="font-size:2rem; margin-bottom:8px;">🔕</div>
-                <div style="font-weight:700; color:var(--text-main, #ffffff);">No notifications yet</div>
-                <div style="font-size:0.85rem; margin-top:4px;">When tasks are scheduled or completed, updates will show up here.</div>
+                <div style="font-weight:700; color:var(--text-main, #ffffff);">${tx('dash.notes.empty')}</div>
+                <div style="font-size:0.85rem; margin-top:4px;">${tx('dash.notes.emptyBody')}</div>
               </div>
             ` : allNotes.map(n => `
               <div style="padding:14px 16px; border-radius:16px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); display:flex; gap:12px; align-items:flex-start;">
@@ -796,8 +807,8 @@ export default function FocusBuddyApp() {
                   ${n.type === 'TASK_REMINDER' ? '⏰' : n.type === 'CAREGIVER_UPDATE' ? '🎉' : '🔔'}
                 </span>
                 <div style="flex:1;">
-                  <div style="font-size:0.95rem; font-weight:700; color:var(--text-main, #ffffff); line-height:1.4;">${esc(n.msg)}</div>
-                  <div style="font-size:0.75rem; color:var(--text-muted, #94a3b8); font-weight:600; margin-top:4px;">${n.when}</div>
+                  <div style="font-size:0.95rem; font-weight:700; color:var(--text-main, #ffffff); line-height:1.4;">${esc(noteText(n))}</div>
+                  <div style="font-size:0.75rem; color:var(--text-muted, #94a3b8); font-weight:600; margin-top:4px;">${esc(n.when || tx('dash.justNow'))}</div>
                 </div>
               </div>
             `).join('')}
@@ -805,7 +816,7 @@ export default function FocusBuddyApp() {
 
           <div style="margin-top:20px; display:flex; justify-content:flex-end;">
             <button id="notif-close-btn" class="btn block" style="background:#6366f1; color:white; border:none; padding:12px 20px; border-radius:12px; font-weight:700; cursor:pointer;">
-              Done
+              ${tx('common.done')}
             </button>
           </div>
         </div>
@@ -844,12 +855,6 @@ export default function FocusBuddyApp() {
       const tabs = document.getElementById('tabs');
       const bodyEl = document.querySelector('.body');
 
-      if(S.screen === 'login') {
-          appbar.style.display = 'none'; side.style.display = 'none'; tabs.style.display = 'none';
-          bodyEl.style.gridTemplateColumns = '1fr';
-          document.getElementById('screen').innerHTML = scLogin();
-          wire(); return;
-      }
       
       appbar.style.display = 'flex';
       if(window.innerWidth >= 900) { 
@@ -863,27 +868,27 @@ export default function FocusBuddyApp() {
       const nav=NAV[S.role]; if(!nav.some(n=>n.k===S.screen)) S.screen=nav[0].k;
 
       const navHtml=nav.map(n=>`<button class="tab" data-go="${n.k}" ${S.screen===n.k?'aria-current="page"':''}>
-        <span class="ic">${icon(n.i,24)}</span><span style="margin-top:4px">${n.l}</span></button>`).join('');
-      side.innerHTML=`<p class="navlbl">${kid()?'Your app':'Caregiver'}</p>${navHtml}`;
+        <span class="ic">${icon(n.i,24)}</span><span style="margin-top:4px">${tx(`nav.${n.k}`)}</span></button>`).join('');
+      side.innerHTML=`<p class="navlbl">${tx(kid()?'dash.nav.kid':'dash.nav.caregiver')}</p>${navHtml}`;
       tabs.innerHTML=navHtml;
       tabs.style.gridTemplateColumns=`repeat(${nav.length},1fr)`;
 
       document.getElementById('ab-avatar').innerHTML = kid()
         ? `<span class="ab-av" style="display:flex;align-items:center;justify-content:center;background:#312e81;border-radius:50%;width:48px;height:48px;overflow:hidden;">${AVATAR_STAGE('idle','small')}</span>`
         : `<span style="width:48px;height:48px;border-radius:50%;background:#312e81;color:#a5b4fc;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(49,46,129,0.3)">${icon('user',24)}</span>`;
-      document.getElementById('ab-title').textContent = kid() ? `Hi ${S.child.name}!` : 'Focus Coach';
-      document.getElementById('ab-sub').textContent = kid() ? (nav.find(n=>n.k===S.screen)||{}).l : `${S.child.name} · ${S.child.klass}`;
+      document.getElementById('ab-title').textContent = kid() ? tx('dash.hiName', {name:S.child.name}) : tx('dash.coachTitle');
+      document.getElementById('ab-sub').textContent = kid() ? tx(`nav.${S.screen}`) : [S.child.name, S.child.klass].filter(Boolean).join(' · ');
 
       const roleToggle = document.getElementById('role-toggle');
       if (roleToggle) {
         if (kid()) {
-          roleToggle.innerHTML = `${icon('user', 20)} <span class="role-text">Child</span>`;
-          roleToggle.setAttribute('title', 'Switch to a grown-up');
-          roleToggle.setAttribute('aria-label', 'Switch to a grown-up');
+          roleToggle.innerHTML = `${icon('user', 20)} <span class="role-text">${tx('dash.role.child')}</span>`;
+          roleToggle.setAttribute('title', tx('dash.role.toGrownUp'));
+          roleToggle.setAttribute('aria-label', tx('dash.role.toGrownUp'));
         } else {
-          roleToggle.innerHTML = `${icon('home', 20)} <span class="role-text">Caregiver</span>`;
-          roleToggle.setAttribute('title', 'Hand the device to your child');
-          roleToggle.setAttribute('aria-label', 'Hand the device to your child');
+          roleToggle.innerHTML = `${icon('home', 20)} <span class="role-text">${tx('dash.role.caregiver')}</span>`;
+          roleToggle.setAttribute('title', tx('dash.role.toChild'));
+          roleToggle.setAttribute('aria-label', tx('dash.role.toChild'));
         }
       }
       
@@ -904,12 +909,10 @@ export default function FocusBuddyApp() {
       }
 
       document.getElementById('screen').innerHTML = ({
-        login:scLogin, today:scToday, focus:scFocus, me:scMe, market:scMarket,
+        today:scToday, focus:scFocus, me:scMe, market:scMarket,
         home:scHome, tasks:scTasks, progress:scProgress, child:scChild
       })[S.screen]();
 
-      // Child profile is designed to fit the viewport — no page scrolling.
-      if(S.screen === 'child' && mainEl) mainEl.classList.add('no-scroll');
 
       document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
       document.querySelectorAll('[data-real]').forEach(b=>b.onclick=()=>router.push(b.dataset.real));
@@ -918,46 +921,29 @@ export default function FocusBuddyApp() {
       if(S.screen==='focus'&&session&&session.fsm!=='INITIATED') paintRing();
     }
 
-    /* ---------- LOGIN ---------- */
-    function scLogin(){
-      return `
-      <div class="focus-wrap" style="padding-top:var(--s10); min-height: 85vh; justify-content: center;">
-        <div style="transform: scale(1.3); margin-bottom: 24px;">
-            ${BUDDY('idle')}
-        </div>
-        <h1 style="font-size: 3.5rem; margin-bottom: 12px; background: linear-gradient(135deg, var(--primary), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.05));">Focus Buddy</h1>
-        <p class="muted" style="max-width:340px; font-size: 1.25rem; font-weight: 700; color:var(--text-main);">Your personal coaching dog for getting things done.</p>
-        <div class="glass-card stack" style="margin-top:var(--s8); width: 100%; max-width: 400px; text-align: center;">
-          <p class="lbl" style="margin-bottom:var(--s2); font-size: 0.9rem;">Who is using the app?</p>
-          <button class="btn lg block" data-a="login-child">I am a Child</button>
-          <button class="btn quiet lg block" data-a="login-caregiver">I am a Caregiver</button>
-        </div>
-      </div>`;
-    }
-
     /* ---------- CHILD: Today ---------- */
     function scToday(){
       const left=S.tasks.filter(t=>!t.done);
       return `
       <div class="today-layout">
         <div class="glass-card full-height-card hero">
-          <h2 style="align-self:flex-start; width:100%; text-align:left;">Avatar</h2>
+          <h2 style="align-self:flex-start; width:100%; text-align:left;">${tx('dash.avatar')}</h2>
           ${AVATAR_STAGE(left.length?'idle':'cheer')}
           <div style="text-align:center; margin-top:103px;">
-             <h3>${left.length?`${left.length} things to do`:'All done today!'}</h3>
+             <h3>${left.length ? tx('dash.today.left', {n:left.length}) : tx('dash.today.allDone')}</h3>
           </div>
         </div>
         <div class="glass-card full-height-card">
-          <h2>Todays task</h2>
+          <h2>${tx('dash.today.title')}</h2>
           <div class="tasklist flex-1" style="margin-top:20px;">
             ${S.tasks.map(t=>`
               <div class="task">
                 <span class="icon ${t.done?'done':''}">${icon(t.done?'check':'target',28)}</span>
                 <div class="meta">
                   <div class="t">${esc(t.title)}</div>
-                  <div class="s">${t.minutes} min</div>
+                  <div class="s">${tx('common.minutesShort', {n:t.minutes})}</div>
                 </div>
-                ${t.done?'<span class="chip ok">Done!</span>':`<button class="btn" data-start="${t.id}">Start</button>`}
+                ${t.done?`<span class="chip ok">${tx('dash.doneChip')}</span>`:`<button class="btn" data-start="${t.id}">${tx('dash.start')}</button>`}
               </div>`).join('')}
           </div>
         </div>
@@ -969,9 +955,9 @@ export default function FocusBuddyApp() {
       if(!session){
         const left=S.tasks.filter(t=>!t.done);
         return `<div class="focus-layout" style="display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding-bottom:25vh;">
-          <h2>Nothing running</h2>
-          <p style="font-size:1.15rem; margin:16px 0 24px;">${left.length?'Choose a mission from Today to start.':'Everything is finished for today.'}</p>
-          <button class="btn" data-go="today">Go to Today</button>
+          <h2>${tx('dash.focus.nothing')}</h2>
+          <p style="font-size:1.15rem; margin:16px 0 24px;">${tx(left.length?'dash.focus.choose':'dash.focus.allFinished')}</p>
+          <button class="btn" data-go="today">${tx('dash.focus.goToday')}</button>
         </div>`;
       }
       const t=S.tasks.find(x=>x.id===session.taskId);
@@ -979,28 +965,27 @@ export default function FocusBuddyApp() {
       if(session.fsm==='COMPLETED' || !session.items.length){
         return `<div class="focus-layout" style="display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding-bottom:25vh;">
           ${AVATAR_STAGE('cheer')}
-          <h2>${esc(t.title)} is finished</h2>
-          <p style="font-size:1.15rem; margin:16px 0 24px;">Every step done.</p>
-          <button class="btn" data-go="today">Back to Today</button></div>`;
+          <h2>${esc(tx('dash.focus.finished', {title:t.title}))}</h2>
+          <p style="font-size:1.15rem; margin:16px 0 24px;">${tx('dash.focus.everyStep')}</p>
+          <button class="btn" data-go="today">${tx('dash.focus.backToday')}</button></div>`;
       }
       if(session.fsm==='INITIATED'){
         return `<div class="focus-layout">
           <div class="glass-card full-height-card hero">
-            <h2 style="align-self:flex-start; width:100%; text-align:left;">Avatar</h2>
-            <p class="small muted" style="position:absolute; top:20px; right:20px; max-width:120px; text-align:right;">Avatar can be removed and minimised</p>
+            <h2 style="align-self:flex-start; width:100%; text-align:left;">${tx('dash.avatar')}</h2>
             ${AVATAR_STAGE('idle')}
           </div>
           <div class="focus-main">
             <h1>${esc(t.title)}</h1>
-            <p class="muted" style="font-size:1.15rem; margin-bottom: 20px;">${esc(stepsIntro(t.stepsSource, session.items.length))}</p>
+            <p class="muted" style="font-size:1.15rem; margin-bottom: 20px;">${esc(stepsIntro(tx, t.stepsSource, session.items.length))}</p>
             <div class="stack flex-1" style="width:100%;max-width:420px; overflow-y:auto; margin-bottom: 20px;">
               ${session.items.map((s,i)=>`<div class="rowitem">
                 <span class="chip brand">${i+1}</span><span class="push" style="font-weight:700;">${esc(s.text)}</span>
-                <span class="small muted tnum">${s.min}m</span></div>`).join('')}
+                <span class="small muted tnum">${tx('common.minutesLetter', {n:s.min})}</span></div>`).join('')}
             </div>
             <div class="actions">
-              <button class="btn lg block" data-a="begin">Let's go</button>
-              <button class="btn quiet block" data-a="quit">Not now</button>
+              <button class="btn lg block" data-a="begin">${tx('dash.focus.letsGo')}</button>
+              <button class="btn quiet block" data-a="quit">${tx('dash.focus.notNow')}</button>
             </div>
           </div>
         </div>`;
@@ -1008,40 +993,39 @@ export default function FocusBuddyApp() {
       if(session.fsm==='BREAK'){
         return `<div class="focus-layout">
           <div class="glass-card full-height-card hero">
-            <h2 style="align-self:flex-start; width:100%; text-align:left;">Avatar</h2>
+            <h2 style="align-self:flex-start; width:100%; text-align:left;">${tx('dash.avatar')}</h2>
             ${AVATAR_STAGE('wait')}
           </div>
           <div class="focus-main">
-            <h1>Break time</h1>
-            <p class="muted" style="font-size:1.15rem; margin-bottom: 20px;">Your step is saved. Come back when you are ready.</p>
+            <h1>${tx('dash.focus.breakTitle')}</h1>
+            <p class="muted" style="font-size:1.15rem; margin-bottom: 20px;">${tx('dash.focus.breakBody')}</p>
             <div class="card flat" style="width:100%;max-width:420px; margin-bottom: 20px;">
-              <p class="lbl">Waiting for you</p><p style="font-size:1.2rem; font-weight:700;">${esc(session.items[0].text)}</p>
+              <p class="lbl">${tx('dash.focus.waiting')}</p><p style="font-size:1.2rem; font-weight:700;">${esc(session.items[0].text)}</p>
             </div>
-            <div class="actions"><button class="btn lg block" data-a="resume">I'm ready</button></div>
+            <div class="actions"><button class="btn lg block" data-a="resume">${tx('dash.focus.ready')}</button></div>
           </div>
         </div>`;
       }
       const doneCount=Math.round(session.progress*100);
       return `<div class="focus-layout">
         <div class="glass-card full-height-card hero">
-          <h2 style="align-self:flex-start; width:100%; text-align:left;">Avatar</h2>
-          <p class="small muted" style="position:absolute; top:20px; right:20px; max-width:120px; text-align:right;">Avatar can be removed and minimised</p>
+          <h2 style="align-self:flex-start; width:100%; text-align:left;">${tx('dash.avatar')}</h2>
           ${AVATAR_STAGE('idle')}
         </div>
         <div class="focus-main">
           <div class="ring" id="ring" style="margin:auto; transform: scale(1.2);">
             <svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="52"/><circle class="prog" id="prog" cx="60" cy="60" r="52"/></svg>
-            <span class="inner"><span class="time tnum" id="tleft">0:00</span><span class="cap" id="tcap">left</span></span>
+            <span class="inner"><span class="time tnum" id="tleft">0:00</span><span class="cap" id="tcap">${tx('dash.focus.timeLeft')}</span></span>
           </div>
           <div class="focus-prog">
-            <div style="text-align:center; margin-bottom:8px; font-weight:bold;">Progress bar of the tasks</div>
+            <div style="text-align:center; margin-bottom:8px; font-weight:bold;">${tx('dash.focus.progress')}</div>
             <p class="step-text" style="text-align:center; margin-bottom:12px; font-size:1.2rem;">${esc(session.items[0].text)}</p>
             <div class="bar"><i style="width:${doneCount}%"></i></div>
             <div class="actions" style="margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-               <button class="btn" data-a="done">${icon('check',24)} Step done</button>
-               <button class="btn quiet" data-a="stuck">I'm stuck</button>
-               <button class="btn quiet" data-a="break">${icon('pause',20)} Break</button>
-               <button class="btn soft" data-a="defer">Later</button>
+               <button class="btn" data-a="done">${icon('check',24)} ${tx('dash.focus.stepDone')}</button>
+               <button class="btn quiet" data-a="stuck">${tx('dash.focus.stuck')}</button>
+               <button class="btn quiet" data-a="break">${icon('pause',20)} ${tx('dash.focus.break')}</button>
+               <button class="btn soft" data-a="defer">${tx('dash.focus.later')}</button>
             </div>
           </div>
         </div>
@@ -1057,8 +1041,8 @@ export default function FocusBuddyApp() {
       c.style.strokeDasharray=C; c.style.strokeDashoffset=C*(1-frac);
       const s=Math.abs(session.left);
       t.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
-      if(session.overtime){ ring.classList.add('over'); cap.textContent='no rush'; }
-      else{ ring.classList.remove('over'); cap.textContent='left'; }
+      if(session.overtime){ ring.classList.add('over'); cap.textContent=tx('dash.focus.noRush'); }
+      else{ ring.classList.remove('over'); cap.textContent=tx('dash.focus.timeLeft'); }
       const buddy = document.querySelector('.focus-layout .buddy');
       if (buddy) {
           if (session.overtime) buddy.setAttribute('class', 'buddy dog wait');
@@ -1073,28 +1057,42 @@ export default function FocusBuddyApp() {
       <div class="me-layout">
         <div class="glass-card hero full-height-card">
           <div style="position:absolute; top: 20px; right: 20px; font-size: 1.2rem; font-weight: bold;">${esc(S.child.name)}</div>
-          <h2 style="align-self:flex-start; width:100%; text-align:left;">Avatar</h2>
+          <h2 style="align-self:flex-start; width:100%; text-align:left;">${tx('dash.avatar')}</h2>
           ${AVATAR_STAGE('idle')}
         </div>
         <div class="glass-card streak-card">
-          <h2>Week streak</h2>
+          <h2>${tx('dash.me.streak')}</h2>
           <div class="stats" style="margin-top: 10px;">
-            <div class="stat"><div class="v tnum">${streak()}</div><div class="k">Day streak</div></div>
+            <div class="stat"><div class="v tnum">${streak()}</div><div class="k">${tx('dash.me.dayStreak')}</div></div>
           </div>
         </div>
         <div class="glass-card rewards-card full-height-card">
-          <h2 style="text-align:center;">Rewards</h2>
+          <h2 style="text-align:center;">${tx('dash.me.rewards')}</h2>
           <div class="badges flex-1" style="margin-top: 20px; display:flex; flex-direction:column; gap:10px;">
             ${BADGES.map(b=>`<div class="badge-t ${S.points>=b.p?'':'locked'}" style="width:100%; flex-direction:row; padding:10px; justify-content:flex-start;">
               <span class="m" style="width:40px;height:40px;flex:none;">${icon(b.i,20)}</span>
-              <span class="n" style="flex:1;text-align:left;padding-left:10px;">${b.n}</span>
-              <span class="small muted tnum">${b.p} pts</span></div>`).join('')}
+              <span class="n" style="flex:1;text-align:left;padding-left:10px;">${tx(b.n)}</span>
+              <span class="small muted tnum">${tx('common.points', {n:b.p})}</span></div>`).join('')}
           </div>
         </div>
       </div>`;
     }
 
     /* ---------- CHILD: Market ---------- */
+    function marketNote(tab, buddy){
+      if(tab === 'buddies') return tx('dash.market.pickBuddy');
+      const name = tx(buddy.nameKey);
+      if(buddy.allowedAccessories && buddy.allowedAccessories.length === 0) return tx('dash.market.noAccessories', {name});
+      const limit = buddy.id === 'robo' ? tx('dash.market.noGlasses', {name})
+        : buddy.id === 'sobo' ? tx('dash.market.noCap', {name}) : '';
+      const costs = tx('dash.market.costs', {
+        cap: tx('accessory.cap.name'), bow: tx('accessory.bow.name'),
+        glasses: tx('accessory.glasses.name'), g: getAccessoryCost('glasses'),
+        scarf: tx('accessory.scarf.name'), s: getAccessoryCost('scarf'),
+        points: S.points,
+      });
+      return limit ? `${limit} ${costs}` : costs;
+    }
     function scMarket(){
       const tab = S.marketTab || 'buddies';
       const chosenBuddy = getCollectible(S.collectible);
@@ -1105,8 +1103,8 @@ export default function FocusBuddyApp() {
       <div class="market-layout">
         <div class="glass-card full-height-card">
           <div class="row" style="border-bottom: 2px solid var(--border); padding-bottom: 10px; margin-bottom: 20px;">
-            <h3 class="push mtab" data-mtab="buddies" style="cursor:pointer; border-right: 2px solid var(--border); text-align:center; ${tab==='buddies'?'color:var(--text-main); font-weight:800;':'color:var(--text-muted); font-weight:600;'}">Buddies</h3>
-            <h3 class="push mtab" data-mtab="accessories" style="cursor:pointer; text-align:center; ${tab==='accessories'?'color:var(--text-main); font-weight:800;':'color:var(--text-muted); font-weight:600;'}">Accessories</h3>
+            <h3 class="push mtab" data-mtab="buddies" style="cursor:pointer; border-right: 2px solid var(--border); text-align:center; ${tab==='buddies'?'color:var(--text-main); font-weight:800;':'color:var(--text-muted); font-weight:600;'}">${tx('dash.market.buddies')}</h3>
+            <h3 class="push mtab" data-mtab="accessories" style="cursor:pointer; text-align:center; ${tab==='accessories'?'color:var(--text-main); font-weight:800;':'color:var(--text-muted); font-weight:600;'}">${tx('dash.market.accessories')}</h3>
           </div>
           <div class="grid2 flex-1" style="grid-template-columns: repeat(3, 1fr); align-content: start;">
              ${gridItems.map(item=>{
@@ -1115,26 +1113,22 @@ export default function FocusBuddyApp() {
                const cost = tab === 'accessories' ? getAccessoryCost(item.id) : 0;
                const locked = tab === 'accessories' && !isAccessoryUnlocked(item.id, S.points);
                const earned = tab === 'accessories' && cost > 0 && !locked;
-               return `<button ${attr}="${item.id}" title="${esc(item.description)}${locked?` — unlock at ${cost} pts`:''}"
+               const description = tx(item.descriptionKey);
+               const hint = locked ? tx('dash.market.unlockAt', {description, n:cost}) : description;
+               return `<button ${attr}="${item.id}" title="${esc(hint)}"
                  style="aspect-ratio:1; background:${active?'var(--primary)':'var(--sunken)'}; color:${active?'#fff':'var(--text-muted)'}; border:2px solid ${active?'var(--primary-dark)':'var(--border)'}; border-radius:16px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; cursor:pointer; ${locked?'opacity:0.55; filter:grayscale(70%);':''}">
                  <span style="font-size:1.8rem;">${item.icon}</span>
-                 <span style="font-weight:bold; font-size:0.85rem;">${esc(item.name)}</span>
-                 ${locked ? `<span class="small tnum" style="font-size:0.72rem;">🔒 ${cost} pts</span>`
-                   : earned ? `<span class="small tnum" style="font-size:0.72rem;">✓ Unlocked</span>` : ''}
+                 <span style="font-weight:bold; font-size:0.85rem;">${esc(tx(item.nameKey))}</span>
+                 ${locked ? `<span class="small tnum" style="font-size:0.72rem;">${tx('dash.market.locked', {n:cost})}</span>`
+                   : earned ? `<span class="small tnum" style="font-size:0.72rem;">${tx('dash.market.unlocked')}</span>` : ''}
                </button>`;
              }).join('')}
           </div>
-          <p class="small muted" style="margin-top:12px;">
-            ${tab === 'buddies'
-              ? 'Pick a buddy to replace Buddy as your avatar. Rive files download only when selected.'
-              : chosenBuddy.allowedAccessories && chosenBuddy.allowedAccessories.length === 0
-                ? `${chosenBuddy.name} ke saath koi accessory nahi lagti — uska apna look hi theek hai.`
-                : `${chosenBuddy.id === 'robo' ? 'Robo par glasses nahi lagte. ' : chosenBuddy.id === 'sobo' ? 'Sobo par hat nahi lagta. ' : ''}Cap aur Bow free hain. Glasses 200, Scarf 300 pts pe unlock hote hain. Aapke paas ${S.points} pts hain.`}
-          </p>
+          <p class="small muted" style="margin-top:12px;">${esc(marketNote(tab, chosenBuddy))}</p>
         </div>
         <div class="glass-card full-height-card hero" style="position:relative;">
-          <div class="chip brand market-points">Points: ${S.points}</div>
-          <h2 style="align-self:flex-start; width:100%; text-align:left;">Avatar</h2>
+          <div class="chip brand market-points">${tx('dash.market.points', {n:S.points})}</div>
+          <h2 style="align-self:flex-start; width:100%; text-align:left;">${tx('dash.avatar')}</h2>
           ${AVATAR_STAGE('idle')}
         </div>
       </div>`;
@@ -1150,32 +1144,32 @@ export default function FocusBuddyApp() {
       return `
       <div class="home-layout" style="padding: 0 40px;">
         <div class="home-header" style="margin-bottom: var(--s10); min-height: var(--tap);">
-          <h1 class="push">Today</h1>
-          <button class="btn sm quiet" data-real="/tasks">Tasks</button>
-          <button class="btn sm quiet" data-real="/progress">Full report</button>
+          <h1 class="push">${tx('nav.today')}</h1>
+          <button class="btn sm quiet" data-real="/tasks">${tx('nav.tasks')}</button>
+          <button class="btn sm quiet" data-real="/progress">${tx('dash.home.fullReport')}</button>
         </div>
-        <div class="stat"><div class="v tnum">${streak()}</div><div class="k">Day streak</div></div>
-        <div class="stat"><div class="v tnum">${S.summary ? S.summary.tasks_completed : '–'}</div><div class="k">Tasks finished</div></div>
-        <div class="stat"><div class="v tnum">${S.tasks.length-done}</div><div class="k">Still to do</div></div>
+        <div class="stat"><div class="v tnum">${streak()}</div><div class="k">${tx('dash.home.dayStreak')}</div></div>
+        <div class="stat"><div class="v tnum">${S.summary ? S.summary.tasks_completed : '–'}</div><div class="k">${tx('dash.home.tasksFinished')}</div></div>
+        <div class="stat"><div class="v tnum">${S.tasks.length-done}</div><div class="k">${tx('dash.home.stillToDo')}</div></div>
         <div class="glass-card home-card home-card-wide" style="margin-top: var(--s6);">
-          <div class="row" style="margin-bottom:var(--s6);flex:none;"><h2 class="push">Today's tasks</h2>
-            <button class="btn sm soft" data-go="tasks">Manage</button></div>
+          <div class="row" style="margin-bottom:var(--s6);flex:none;"><h2 class="push">${tx('dash.home.todaysTasks')}</h2>
+            <button class="btn sm soft" data-go="tasks">${tx('dash.home.manage')}</button></div>
           <div class="card-body">
             ${S.tasks.map(t=>`<div class="rowitem" style="padding:16px; margin-bottom:var(--s3);">
-              <span class="chip ${t.done?'ok':''}">${t.at}</span>
+              <span class="chip ${t.done?'ok':''}">${esc(t.at)}</span>
               <span class="push" style="font-weight:700;">${esc(t.title)}</span>
-              ${t.done?'<span class="chip ok">Done</span>':`<span class="chip">${esc(t.priority)}</span>`}
+              ${t.done?`<span class="chip ok">${tx('common.done')}</span>`:`<span class="chip">${tx(`priority.${t.priority}`)}</span>`}
             </div>`).join('')}
           </div>
         </div>
         <div class="glass-card home-card" style="margin-top: var(--s6);">
-          <div class="row" style="margin-bottom:var(--s6);flex:none;"><h2 class="push">Recent updates</h2>
-            ${unread()?`<button class="btn sm quiet" data-a="readall">Mark all read</button>`:''}</div>
+          <div class="row" style="margin-bottom:var(--s6);flex:none;"><h2 class="push">${tx('dash.home.updates')}</h2>
+            ${unread()?`<button class="btn sm quiet" data-a="readall">${tx('dash.home.markRead')}</button>`:''}</div>
           <div class="card-body">
             ${S.notes.slice(0,4).map(n=>`<div class="note ${n.read?'read':''}">
               <span class="dot"></span>
-              <div><div style="font-weight:700; margin-bottom:4px;">${esc(n.msg)}</div>
-              <div class="small muted">${esc(n.type.replace(/_/g,' ').toLowerCase())} · ${esc(n.when)}</div></div>
+              <div><div style="font-weight:700; margin-bottom:4px;">${esc(noteText(n))}</div>
+              <div class="small muted">${esc(tx(`notify.${n.type}`))} · ${esc(n.when || tx('dash.justNow'))}</div></div>
             </div>`).join('')}
           </div>
         </div>
@@ -1186,25 +1180,27 @@ export default function FocusBuddyApp() {
     function scTasks(){
       return `
       <div style="padding: 0 40px;">
-        <div class="row" style="margin-bottom: var(--s10);"><h1 class="push">Tasks</h1>
-          <button class="btn" data-a="new">${icon('plus',20)} New Task</button></div>
+        <div class="row" style="margin-bottom: var(--s10);"><h1 class="push">${tx('nav.tasks')}</h1>
+          <button class="btn" data-a="new">${icon('plus',20)} ${tx('dash.tasks.new')}</button></div>
         <div id="task-form-container" style="margin-bottom: 24px;"></div>
         <div class="tasklist">
-          ${S.tasks.map((t,i)=>`
+          ${S.tasks.map(t=>`
             <div class="task">
               <div class="meta">
                 <div class="t">${esc(t.title)}</div>
-                <div class="s">${t.at} • ${t.minutes} min • ${esc(t.recur)} • ${esc(t.priority)} priority${t.reward?` • ${esc(t.reward)}`:''}</div>
-                <div class="s" style="margin-top:8px;"><span class="chip">${esc(stepsChip(t.stepsSource, t.steps.length))}</span>${t.backendId && !t.steps.length ? ` <button class="btn sm soft" data-mksteps="${t.id}">Make steps with AI</button>` : ''}${t.desc?` <span style="margin-left:8px;">${esc(t.desc)}</span>`:''}</div>
+                <div class="s">${[esc(t.at), tx('common.minutesShort', {n:t.minutes}), tx(`recurrence.${recurCode(t.recur)}`),
+                  tx('dash.tasks.priority', {p: tx(`priority.${t.priority}`)}),
+                  t.reward ? tx('common.points', {n:t.reward}) : ''].filter(Boolean).join(' • ')}</div>
+                <div class="s" style="margin-top:8px;"><span class="chip">${esc(stepsChip(tx, t.stepsSource, t.steps.length))}</span>${t.backendId && !t.steps.length ? ` <button class="btn sm soft" data-mksteps="${t.id}">${tx('dash.tasks.makeSteps')}</button>` : ''}${t.desc?` <span style="margin-left:8px;">${esc(t.desc)}</span>`:''}</div>
               </div>
               <div class="row" style="gap:12px;">
-                <button class="iconbtn" style="min-width:40px;min-height:40px" data-edit="${t.id}">${icon('edit',18)}</button>
-                <button class="iconbtn" style="min-width:40px;min-height:40px;color:var(--bad);" data-del="${t.id}">${icon('trash',18)}</button>
+                <button class="iconbtn" style="min-width:40px;min-height:40px" data-edit="${t.id}" aria-label="${tx('dash.tasks.edit')}">${icon('edit',18)}</button>
+                <button class="iconbtn" style="min-width:40px;min-height:40px;color:var(--bad);" data-del="${t.id}" aria-label="${tx('common.delete')}">${icon('trash',18)}</button>
               </div>
             </div>`).join('')}
         </div>
-        ${S.tasks.length?'':`<div class="empty">${icon('list',48)}<h2 style="margin-top:16px;">No tasks yet</h2>
-           <p style="margin:16px 0 0;">Add the first routine.</p><p class="small muted" style="margin-top:8px;">Add a task</p></div>`}
+        ${S.tasks.length?'':`<div class="empty">${icon('list',48)}<h2 style="margin-top:16px;">${tx('dash.tasks.empty')}</h2>
+           <p style="margin:16px 0 0;">${tx('dash.tasks.emptyBody')}</p></div>`}
       </div>`;
     }
     // Ask the backend AI to break a task into steps. Never invents steps locally.
@@ -1220,34 +1216,34 @@ export default function FocusBuddyApp() {
       }
     }
     function showStepsError(reason){
-      openDialog(`<h2 id="dlg-title">Task saved, but no steps yet</h2>
-        <p>Buddy couldn't make the steps right now. Use "Make steps with AI" on the task to try again.</p>
+      openDialog(`<h2 id="dlg-title">${tx('dash.tasks.noStepsTitle')}</h2>
+        <p>${tx('dash.tasks.noStepsBody')}</p>
         ${isDev() ? `<p class="small">${esc(reason)}</p>` : ''}
-        <button class="btn block" id="steps-err-ok">OK</button>`, { focus: '#steps-err-ok' });
+        <button class="btn block" id="steps-err-ok">${tx('common.ok')}</button>`, { focus: '#steps-err-ok' });
       dlg.querySelector('#steps-err-ok').onclick = closeDialog;
     }
 
     function taskForm(t){
-      const d=t||{title:'',desc:'',minutes:10,at:'17:00',priority:'Normal',recur:'Daily',reward:''};
+      const d=t||{title:'',desc:'',minutes:10,at:'17:00',priority:'NORMAL',recur:'DAILY',reward:''};
       const html = `
         <div class="glass-card stack" style="text-align:left; border: 2px solid var(--primary); padding: var(--s6);">
-          <h2 style="margin-bottom: 8px;">${t?'Edit task':'New task'}</h2>
+          <h2 style="margin-bottom: 8px;">${tx(t?'dash.tasks.edit':'dash.tasks.new')}</h2>
           <div class="grid2">
-            <div class="field"><label for="f-t">Title</label><input id="f-t" value="${esc(d.title)}" placeholder="e.g. Tidy your room"></div>
-            <div class="field"><label for="f-d">Description</label><input id="f-d" value="${esc(d.desc)}" placeholder="Optional details"></div>
+            <div class="field"><label for="f-t">${tx('dash.form.title')}</label><input id="f-t" value="${esc(d.title)}" placeholder="${esc(tx('dash.form.titlePlaceholder'))}"></div>
+            <div class="field"><label for="f-d">${tx('dash.form.description')}</label><input id="f-d" value="${esc(d.desc)}" placeholder="${esc(tx('dash.form.descriptionPlaceholder'))}"></div>
           </div>
           <div class="grid2">
-            <div class="field"><label for="f-at">Start time</label><input id="f-at" type="time" value="${d.at}"></div>
-            <div class="field"><label for="f-m">Minutes</label><input id="f-m" type="number" min="1" max="90" value="${d.minutes}"></div>
-            <div class="field"><label for="f-p">Priority</label><select id="f-p">
-              ${['Low','Normal','High'].map(p=>`<option ${p===d.priority?'selected':''}>${p}</option>`).join('')}</select></div>
-            <div class="field"><label for="f-r">Repeats</label><select id="f-r">
-              ${['Daily','Weekdays','Weekly','3x a week'].map(p=>`<option ${p===d.recur?'selected':''}>${p}</option>`).join('')}</select></div>
+            <div class="field"><label for="f-at">${tx('dash.form.startTime')}</label><input id="f-at" type="time" value="${d.at}"></div>
+            <div class="field"><label for="f-m">${tx('dash.form.minutes')}</label><input id="f-m" type="number" min="1" max="90" value="${d.minutes}"></div>
+            <div class="field"><label for="f-p">${tx('dash.form.priority')}</label><select id="f-p">
+              ${['LOW','NORMAL','HIGH'].map(p=>`<option value="${p}" ${p===d.priority?'selected':''}>${tx(`priority.${p}`)}</option>`).join('')}</select></div>
+            <div class="field"><label for="f-r">${tx('dash.form.repeats')}</label><select id="f-r">
+              ${['DAILY','WEEKDAYS','WEEKLY','THRICE_WEEKLY'].map(r=>`<option value="${r}" ${r===recurCode(d.recur)?'selected':''}>${tx(`recurrence.${r}`)}</option>`).join('')}</select></div>
           </div>
-          <div class="field"><label for="f-rw">Reward (optional)</label><input id="f-rw" value="${esc(d.reward)}" placeholder="e.g. 10 min game time"></div>
+          <div class="field"><label for="f-rw">${tx('dash.form.reward')}</label><input id="f-rw" type="number" min="0" max="100" value="${esc(d.reward)}"></div>
           <div style="display:flex; justify-content:flex-end; gap:16px; margin-top:24px;">
-            <button class="btn quiet" id="inline-cancel">Cancel</button>
-            <button class="btn" id="inline-save">Save task</button>
+            <button class="btn quiet" id="inline-cancel">${tx('common.cancel')}</button>
+            <button class="btn" id="inline-save">${tx('dash.form.save')}</button>
           </div>
         </div>`;
       const container = document.getElementById('task-form-container');
@@ -1271,12 +1267,12 @@ export default function FocusBuddyApp() {
           recurrence: rec.recur,
           reward_points: rewardPoints(rec.reward),
         };
-        if(btn){ btn.disabled=true; btn.textContent='Saving…'; }
+        if(btn){ btn.disabled=true; btn.textContent=tx('common.saving'); }
         try{
           if(t){
             await updateTask(getToken, t.backendId, backendBody);
             Object.assign(t, rec);
-            save(); render(); say('Task saved');
+            save(); render(); say(tx('dash.task.saved'));
           } else {
             let created=null, backendSteps=[], stepsSource=null, breakdownError=null;
             let childId=S.childId;
@@ -1289,7 +1285,7 @@ export default function FocusBuddyApp() {
               }catch(e){ /* handled below */ }
             }
             if(!childId){
-              showSaveError('Add a child first, then create tasks for them.');
+              showSaveError(tx('dash.task.needChild'));
               return;
             }
             // Throws on failure: handled below, nothing is kept locally.
@@ -1311,14 +1307,14 @@ export default function FocusBuddyApp() {
               stepsLoaded: true,
             });
             save(); render();
-            say('Task added');
+            say(tx('dash.task.added'));
             if (breakdownError) showStepsError(breakdownError);
           }
         }catch(err){
           console.error('Task save failed:', err.message);
-          showSaveError("The task couldn't be saved. Nothing was changed. Please try again.");
+          showSaveError(tx('dash.task.saveFailed'));
         }finally{
-          if(btn && btn.isConnected){ btn.disabled=false; btn.textContent='Save task'; }
+          if(btn && btn.isConnected){ btn.disabled=false; btn.textContent=tx('dash.form.save'); }
         }
       };
     }
@@ -1326,15 +1322,25 @@ export default function FocusBuddyApp() {
     /* ---------- CAREGIVER: Progress ---------- */
     function scProgress(){
       const sum=S.summary;
+      if(!S.childId){
+        // A caregiver without a child: nothing to report yet.
+        return `
+        <div style="padding: 0 40px;">
+          <h1 style="margin-bottom: var(--s10);">${tx('nav.progress')}</h1>
+          <div class="empty">${icon('user',48)}<h2 style="margin-top:16px;">${tx('progress.empty.title')}</h2>
+            <p style="margin:16px 0;">${tx('progress.empty.body')}</p>
+            <button class="btn" data-a="addchild">${tx('progress.empty.action')}</button></div>
+        </div>`;
+      }
       return `
       <div style="padding: 0 40px; padding-bottom: 40px;">
-        <div class="row" style="margin-bottom: var(--s10); min-height: var(--tap);"><h1 class="push">Progress</h1>
-          <button class="btn sm soft" data-real="/progress">Full report</button></div>
+        <div class="row" style="margin-bottom: var(--s10); min-height: var(--tap);"><h1 class="push">${tx('nav.progress')}</h1>
+          <button class="btn sm soft" data-real="/progress">${tx('dash.home.fullReport')}</button></div>
         ${sum ? `<div class="stats" style="margin-bottom: 24px;">
-          <div class="stat"><div class="v tnum">${sum.tasks_completed}</div><div class="k">Tasks finished</div></div>
-          <div class="stat"><div class="v tnum">${sum.current_streak}</div><div class="k">Day streak</div></div>
-          <div class="stat"><div class="v tnum">${sum.longest_streak}</div><div class="k">Longest streak</div></div>
-        </div>` : `<div class="empty"><p>No progress yet.</p></div>`}
+          <div class="stat"><div class="v tnum">${sum.tasks_completed}</div><div class="k">${tx('dash.home.tasksFinished')}</div></div>
+          <div class="stat"><div class="v tnum">${sum.current_streak}</div><div class="k">${tx('dash.home.dayStreak')}</div></div>
+          <div class="stat"><div class="v tnum">${sum.longest_streak}</div><div class="k">${tx('dash.home.longestStreak')}</div></div>
+        </div>` : `<div class="empty"><p>${tx('dash.home.noProgress')}</p></div>`}
       </div>`;
     }
 
@@ -1342,42 +1348,48 @@ export default function FocusBuddyApp() {
     function scChild(){
       return `
       <div class="child-profile">
-        <div class="row child-profile-header"><h1 class="push">Child profile</h1>
-          ${(S.children||[]).length > 1 ? `<label class="sr" for="c-pick">Choose child</label>
+        <div class="row child-profile-header"><h1 class="push">${tx('dash.child.title')}</h1>
+          ${(S.children||[]).length > 1 ? `<label class="sr" for="c-pick">${tx('dash.child.choose')}</label>
             <select id="c-pick">${S.children.map(c=>`<option value="${c.id}" ${String(c.id)===String(S.childId)?'selected':''}>${esc(c.name)}</option>`).join('')}</select>` : ''}
-          <button class="btn soft" data-a="addchild">Add child</button></div>
+          <button class="btn soft" data-a="addchild">${tx('dash.child.add')}</button></div>
+        <div class="glass-card stack">
+          <h3>${tx('dash.myLang.title')}</h3>
+          <p class="small muted">${tx('dash.myLang.body')}</p>
+          <select id="my-lang" style="align-self:flex-start;" aria-label="${tx('dash.myLang.title')}">${langOptions(getLanguage())}</select>
+        </div>
         ${S.childId ? `<div class="glass-card stack">
-          <h3>Sign-in details for ${esc(S.child.name)}</h3>
-          <p>Username: <strong id="child-username">loading…</strong></p>
-          <p class="small muted">The password is never stored. If it's lost, reset it and you'll see the new one once.</p>
-          <button class="btn quiet" style="align-self:flex-start;" data-a="resetpw">Reset password</button>
+          <h3>${esc(tx('dash.child.signIn', {name:S.child.name}))}</h3>
+          <p>${tx('dash.child.username')}: <strong id="child-username">${tx('common.loading')}</strong></p>
+          <p class="small muted">${tx('dash.child.passwordNote')}</p>
+          <button class="btn quiet" style="align-self:flex-start;" data-a="resetpw">${tx('dash.child.resetPassword')}</button>
         </div>` : ''}
         <div class="glass-card stack">
-          <h3>Caregiver PIN</h3>
-          <p class="small muted">Optional. On a shared device, lets you switch back from your child's account with a PIN instead of your password. Your child can never open caregiver screens while signed in as themselves.</p>
-          <p>Status: <strong id="pin-status">checking…</strong></p>
+          <h3>${tx('dash.pin.title')}</h3>
+          <p class="small muted">${tx('dash.pin.body')}</p>
+          <p>${tx('dash.pin.status')} <strong id="pin-status">${tx('dash.pin.checking')}</strong></p>
           <div class="row wrap">
-            <button class="btn quiet" data-a="setpin">Set or change PIN</button>
-            <button class="btn quiet" data-a="rmpin">Remove PIN</button>
+            <button class="btn quiet" data-a="setpin">${tx('dash.pin.setOrChange')}</button>
+            <button class="btn quiet" data-a="rmpin">${tx('dash.pin.remove')}</button>
           </div>
         </div>
-        <div class="glass-card stack">
+        ${S.childId ? `<div class="glass-card stack">
           <div class="grid2">
-            <div class="field"><label for="c-n">Name</label><input id="c-n" value="${esc(S.child.name)}"></div>
-            <div class="field"><label for="c-a">Age</label><input id="c-a" type="number" min="5" max="16" value="${S.child.age}"></div>
-            <div class="field"><label for="c-c">Class</label><input id="c-c" value="${esc(S.child.klass)}"></div>
+            <div class="field"><label for="c-n">${tx('dash.child.name')}</label><input id="c-n" value="${esc(S.child.name)}"></div>
+            <div class="field"><label for="c-a">${tx('dash.child.age')}</label><input id="c-a" type="number" min="5" max="16" value="${S.child.age}"></div>
+            <div class="field"><label for="c-c">${tx('dash.child.class')}</label><input id="c-c" value="${esc(S.child.klass)}"></div>
+            <div class="field"><label for="c-lang">${tx('dash.child.language')}</label><select id="c-lang">${langOptions(S.child.language || 'en')}</select></div>
           </div>
-          <div class="field"><label for="c-d">What should the coach know?</label>
+          <div class="field"><label for="c-d">${tx('dash.child.coachKnow')}</label>
             <textarea id="c-d">${esc(S.child.description)}</textarea></div>
-          <button class="btn" style="align-self:flex-start;" data-a="savechild">Save profile</button>
+          <button class="btn" style="align-self:flex-start;" data-a="savechild">${tx('dash.child.save')}</button>
         </div>
         <div class="glass-card stack">
-          <h3>What the coach has learned</h3>
-          <div class="row wrap">${S.prefs.map(p=>`<span class="chip grape" style="padding-right:8px;">${esc(p)}
-            <button class="iconbtn" data-rmpref="${esc(p)}" aria-label="Remove ${esc(p)}"
+          <h3>${tx('dash.child.learned')}</h3>
+          <div class="row wrap">${S.prefs.map(p=>`<span class="chip grape" style="padding-right:8px;">${esc(tx(`feedback.helped_by.${p}`))}
+            <button class="iconbtn" data-rmpref="${esc(p)}" aria-label="${esc(tx('dash.child.removePref', {name: tx(`feedback.helped_by.${p}`)}))}"
               style="min-width:24px;min-height:24px;border-radius:50%;margin-left:6px;background:rgba(255,255,255,0.2);color:white;border:none;box-shadow:none;">${icon('x',14)}</button></span>`).join('')}</div>
-          <p class="small muted">Kept to three at most, counted from the child's answers. You can remove any of them.</p>
-        </div>
+          <p class="small muted">${tx('dash.child.learnedNote')}</p>
+        </div>` : ''}
       </div>`;
     }
 
@@ -1393,48 +1405,48 @@ export default function FocusBuddyApp() {
         // Drop any accessory the new buddy is not allowed to wear.
         if(!isAccessoryAllowed(S.collectible, S.accessory)) S.accessory='none';
         save(); render();
-        say(`${getCollectible(S.collectible).name} selected`);
+        say(tx('dash.market.selected', {name: tx(getCollectible(S.collectible).nameKey)}));
       });
       on('[data-accessory-pick]',b=>b.onclick=()=>{
         if(!isAccessoryAllowed(S.collectible, b.dataset.accessoryPick)) return;
         if(!isAccessoryUnlocked(b.dataset.accessoryPick, S.points)){
           const cost=getAccessoryCost(b.dataset.accessoryPick);
-          say(`Unlock karne ke liye ${cost} pts chahiye — abhi ${S.points} pts hain.`);
+          say(tx('dash.market.needPoints', {cost, points:S.points}));
           return;
         }
         S.accessory=b.dataset.accessoryPick; save(); render();
-        say(`${S.accessory} accessory selected`);
+        say(tx('dash.market.selected', {name: tx(`accessory.${S.accessory}.name`)}));
       });
       on('[data-edit]',b=>b.onclick=()=>taskForm(S.tasks.find(t=>t.id===+b.dataset.edit)));
       on('[data-del]',b=>b.onclick=()=>{
         const t=S.tasks.find(x=>x.id===+b.dataset.del);
-        openDialog(`<h2 id="dlg-title">Delete this task?</h2>
-          <p class="muted" style="margin-bottom:24px;">${esc(t.title)} will be removed, along with its steps.</p>
-          <div class="actions"><button class="btn danger lg block" data-a="yes">Delete</button>
-          <button class="btn quiet block" data-a="no">Keep it</button></div>`);
+        openDialog(`<h2 id="dlg-title">${tx('dash.task.deleteTitle')}</h2>
+          <p class="muted" style="margin-bottom:24px;">${esc(tx('dash.task.deleteBody', {title:t.title}))}</p>
+          <div class="actions"><button class="btn danger lg block" data-a="yes">${tx('common.delete')}</button>
+          <button class="btn quiet block" data-a="no">${tx('dash.task.keep')}</button></div>`);
         dlg.querySelector('[data-a="no"]').onclick=closeDialog;
         dlg.querySelector('[data-a="yes"]').onclick=async()=>{
           const btn=dlg.querySelector('[data-a="yes"]');
-          if(btn){ btn.disabled=true; btn.textContent='Deleting…'; }
+          if(btn){ btn.disabled=true; btn.textContent=tx('dash.task.deleting'); }
           try{ await deleteTask(getToken, t.backendId); }
           catch(err){
             console.error('Task delete failed:', err.message);
             closeDialog();
-            showSaveError("The task couldn't be deleted. Please try again.");
+            showSaveError(tx('dash.task.deleteFailed'));
             return;
           }
           S.tasks=S.tasks.filter(x=>x.id!==t.id); if(session&&session.taskId===t.id) endSession();
           save(); closeDialog(); render();
-          say('Task deleted');
+          say(tx('dash.task.deleted'));
         };
       });
       on('[data-mksteps]',b=>b.onclick=async()=>{
         const t=S.tasks.find(x=>String(x.id)===b.dataset.mksteps); if(!t?.backendId) return;
-        b.disabled=true; b.textContent='Making steps…';
+        b.disabled=true; b.textContent=tx('dash.tasks.makingSteps');
         const made = await makeStepsWithAI(t.backendId);
-        if (made.error) { b.disabled=false; b.textContent='Make steps with AI'; showStepsError(made.error); return; }
+        if (made.error) { b.disabled=false; b.textContent=tx('dash.tasks.makeSteps'); showStepsError(made.error); return; }
         t.backendSteps = made.steps; t.steps = made.steps.map(mapStep); t.stepsSource = made.source;
-        save(); render(); say('Steps ready');
+        save(); render(); say(tx('dash.tasks.stepsReady'));
       });
       on('[data-rmpref]',b=>b.onclick=()=>{ S.prefs=S.prefs.filter(p=>p!==b.dataset.rmpref); save(); render(); });
 
@@ -1443,52 +1455,53 @@ export default function FocusBuddyApp() {
       
       bind('addchild', () => showOnboardingModal(true));
       bind('resetpw', () => {
-        openDialog(`<h2 id="dlg-title">Reset ${esc(S.child.name)}'s password?</h2>
-          <p>${esc(S.child.name)} will be signed out on other devices and will need the new password.</p>
+        openDialog(`<h2 id="dlg-title">${esc(tx('dash.reset.title', {name:S.child.name}))}</h2>
+          <p>${esc(tx('dash.reset.body', {name:S.child.name}))}</p>
           <div id="rp-err" class="small" style="display:none;color:#9f1239;"></div>
-          <button class="btn block" id="rp-go">Reset password</button>
-          <button class="btn quiet block" id="rp-cancel">Cancel</button>`, { focus: '#rp-cancel' });
+          <button class="btn block" id="rp-go">${tx('dash.child.resetPassword')}</button>
+          <button class="btn quiet block" id="rp-cancel">${tx('common.cancel')}</button>`, { focus: '#rp-cancel' });
         dlg.querySelector('#rp-cancel').onclick = closeDialog;
         dlg.querySelector('#rp-go').onclick = async () => {
-          const go = dlg.querySelector('#rp-go'); go.disabled = true; go.textContent = 'Resetting…';
+          const go = dlg.querySelector('#rp-go'); go.disabled = true; go.textContent = tx('dash.reset.resetting');
           try {
             const res = await resetChildPassword(getToken, S.childId);
             showChildCredentials(S.child.name, res.username, res.password);
           } catch (err) {
-            go.disabled = false; go.textContent = 'Reset password';
-            const e = dlg.querySelector('#rp-err'); e.textContent = err.message; e.style.display = 'block';
+            console.error('Password reset failed:', err.message);
+            go.disabled = false; go.textContent = tx('dash.child.resetPassword');
+            const e = dlg.querySelector('#rp-err'); e.textContent = tx('dash.reset.failed'); e.style.display = 'block';
           }
         };
       });
       const pinStatusEl = document.getElementById('pin-status');
       if (pinStatusEl) {
         getCaregiverPinStatus(getToken)
-          .then(r => { pinStatusEl.textContent = r.is_set ? 'On' : 'Off'; })
-          .catch(err => { pinStatusEl.textContent = 'unavailable'; console.warn('Could not load PIN status:', err.message); });
+          .then(r => { pinStatusEl.textContent = tx(r.is_set ? 'dash.pin.on' : 'dash.pin.off'); })
+          .catch(err => { pinStatusEl.textContent = tx('common.unavailable'); console.warn('Could not load PIN status:', err.message); });
       }
       bind('setpin', () => {
-        openDialog(`<h2 id="dlg-title">Set caregiver PIN</h2>
-          <div class="field"><label for="pin-new">New PIN (4–6 digits)</label>
+        openDialog(`<h2 id="dlg-title">${tx('dash.pin.setTitle')}</h2>
+          <div class="field"><label for="pin-new">${tx('dash.pin.new')}</label>
             <input id="pin-new" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6"></div>
-          <div class="field"><label for="pin-again">Type it again</label>
+          <div class="field"><label for="pin-again">${tx('dash.pin.again')}</label>
             <input id="pin-again" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6"></div>
           <div id="pin-err" class="small" style="display:none;color:#9f1239;"></div>
-          <button class="btn block" id="pin-save">Save PIN</button>
-          <button class="btn quiet block" id="pin-cancel">Cancel</button>`, { focus: '#pin-new' });
+          <button class="btn block" id="pin-save">${tx('dash.pin.save')}</button>
+          <button class="btn quiet block" id="pin-cancel">${tx('common.cancel')}</button>`, { focus: '#pin-new' });
         dlg.querySelector('#pin-cancel').onclick = closeDialog;
         dlg.querySelector('#pin-save').onclick = async () => {
           const a = dlg.querySelector('#pin-new').value, b = dlg.querySelector('#pin-again').value;
           const errEl = dlg.querySelector('#pin-err');
           const fail = m => { errEl.textContent = m; errEl.style.display = 'block'; };
-          if (!/^[0-9]{4,6}$/.test(a)) return fail('Use 4 to 6 digits.');
-          if (a !== b) return fail("The two PINs don't match.");
-          try { await setCaregiverPin(getToken, a); closeDialog(); render(); say('PIN saved'); }
-          catch (err) { fail(err.message); }
+          if (!/^[0-9]{4,6}$/.test(a)) return fail(tx('dash.pin.digits'));
+          if (a !== b) return fail(tx('dash.pin.mismatch'));
+          try { await setCaregiverPin(getToken, a); closeDialog(); render(); say(tx('dash.pin.saved')); }
+          catch (err) { console.error('PIN save failed:', err.message); fail(tx('dash.pin.saveFailed')); }
         };
       });
       bind('rmpin', async () => {
-        try { await removeCaregiverPin(getToken); render(); say('PIN removed'); }
-        catch (err) { console.error('Could not remove PIN:', err.message); say('Could not remove PIN'); }
+        try { await removeCaregiverPin(getToken); render(); say(tx('dash.pin.removed')); }
+        catch (err) { console.error('Could not remove PIN:', err.message); say(tx('dash.pin.removeFailed')); }
       });
       const pickChild = document.getElementById('c-pick');
       if (pickChild) pickChild.onchange = () => {
@@ -1498,12 +1511,13 @@ export default function FocusBuddyApp() {
       const unameEl = document.getElementById('child-username');
       if (unameEl && S.childId) {
         getChildLogin(getToken, S.childId)
-          .then(r => { unameEl.textContent = r.username || '(none)'; })
-          .catch(err => { unameEl.textContent = 'unavailable'; console.warn('Could not load child login:', err.message); });
+          .then(r => { unameEl.textContent = r.username || tx('dash.child.none'); })
+          .catch(err => { unameEl.textContent = tx('common.unavailable'); console.warn('Could not load child login:', err.message); });
       }
+      // The caregiver's own screen language (this browser only).
+      const myLang = document.getElementById('my-lang');
+      if (myLang) myLang.onchange = () => setLanguage(myLang.value);
 
-      bind('login-child', () => { setRoleAndBand('child', 'young'); });
-      bind('login-caregiver', () => { setRoleAndBand('caregiver', 'young'); });
       bind('new',()=>taskForm(null));
       bind('readall',()=>{S.notes.forEach(n=>n.read=true); save(); render();});
       bind('savechild',async ()=>{
@@ -1512,6 +1526,7 @@ export default function FocusBuddyApp() {
           age: +document.getElementById('c-a').value || S.child.age,
           klass: document.getElementById('c-c').value.trim(),
           description: document.getElementById('c-d').value.trim(),
+          language: document.getElementById('c-lang').value,
         };
         // Persist to the backend too. Without this, the next refresh hydrates
         // the old profile from /children and the edit appears to disappear.
@@ -1525,17 +1540,20 @@ export default function FocusBuddyApp() {
             childId = list[0]?.id || null;
             if(childId) S.childId = childId;
           }
-          if(!childId){ showSaveError('Add a child first.'); return; }
+          if(!childId){ showSaveError(tx('dash.child.needChild')); return; }
           await updateChild(getToken, childId, {
             name:edited.name, age:edited.age,
             class_name:edited.klass, description:edited.description || null,
+            language:edited.language,
           });
           Object.assign(S.child, edited);
+          const listed = (S.children || []).find(c => String(c.id) === String(childId));
+          if (listed) listed.name = edited.name;
           save(); render();
-          say('Profile saved');
+          say(tx('dash.child.saved'));
         } catch(err) {
           console.error('Child profile save failed:', err.message);
-          showSaveError("The profile couldn't be saved. Your changes were not saved. Please try again.");
+          showSaveError(tx('dash.child.saveFailed'));
         }
       });
       bind('begin',()=>beginStep()); bind('quit',()=>{ endSession(); go('today'); });
@@ -1572,33 +1590,42 @@ export default function FocusBuddyApp() {
         await signOutTo('/login');
       } catch (err) {
         console.error('Could not switch to the child account:', err.message);
-        openDialog(`<h2 id="dlg-title">Couldn't switch</h2><p>${esc(err.message)}</p>
-          <button class="btn block" id="sw-ok">OK</button>`, { focus: '#sw-ok' });
+        openDialog(`<h2 id="dlg-title">${tx('dash.switch.failedTitle')}</h2><p>${tx('dash.switch.failedBody')}</p>
+          <button class="btn block" id="sw-ok">${tx('common.ok')}</button>`, { focus: '#sw-ok' });
         dlg.querySelector('#sw-ok').onclick = closeDialog;
       }
     }
+    // Friendly text for a failed PIN unlock; the API says why with its status code.
+    function unlockErrorText(err) {
+      const status = Number((String(err?.message || '').match(/^HTTP ([0-9]+)/) || [])[1]);
+      if (status === 403) return tx('dash.pin.wrong');
+      if (status === 429) return tx('dash.pin.locked');
+      if (status === 409) return tx('dash.pin.notSet');
+      return tx('common.tryAgain');
+    }
     function switchToCaregiver() {
-      openDialog(`<h2 id="dlg-title">Switch to a grown-up?</h2>
-        <div class="field"><label for="sw-pin">Caregiver PIN</label>
+      openDialog(`<h2 id="dlg-title">${tx('dash.switch.toGrownUpTitle')}</h2>
+        <div class="field"><label for="sw-pin">${tx('dash.pin.title')}</label>
           <input id="sw-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6"></div>
         <div id="sw-err" class="small" style="display:none;color:#9f1239;"></div>
-        <button class="btn block" id="sw-unlock">Unlock</button>
-        <button class="btn quiet block" id="sw-password">Sign in with password instead</button>
-        <button class="btn quiet block" id="sw-cancel">Stay here</button>`, { focus: '#sw-pin' });
+        <button class="btn block" id="sw-unlock">${tx('dash.switch.unlock')}</button>
+        <button class="btn quiet block" id="sw-password">${tx('dash.switch.password')}</button>
+        <button class="btn quiet block" id="sw-cancel">${tx('dash.switch.stay')}</button>`, { focus: '#sw-pin' });
       dlg.querySelector('#sw-cancel').onclick = closeDialog;
       dlg.querySelector('#sw-password').onclick = () => { closeDialog(); signOutTo('/login'); };
       dlg.querySelector('#sw-unlock').onclick = async () => {
         const btn = dlg.querySelector('#sw-unlock'), errEl = dlg.querySelector('#sw-err');
         const pin = dlg.querySelector('#sw-pin').value;
-        btn.disabled = true; btn.textContent = 'Checking…'; errEl.style.display = 'none';
+        btn.disabled = true; btn.textContent = tx('dash.switch.checking'); errEl.style.display = 'none';
         try {
           const { ticket } = await caregiverUnlock(getToken, pin);
           savePendingTicket(sessionStorage, ticket, 'caregiver');
           closeDialog();
           await signOutTo('/login');
         } catch (err) {
-          btn.disabled = false; btn.textContent = 'Unlock';
-          errEl.textContent = err.message.replace(/^HTTP [0-9]+: /, '');
+          console.warn('Caregiver unlock failed:', err.message);
+          btn.disabled = false; btn.textContent = tx('dash.switch.unlock');
+          errEl.textContent = unlockErrorText(err);
           errEl.style.display = 'block';
           dlg.querySelector('#sw-pin').value = '';
         }
@@ -1608,21 +1635,16 @@ export default function FocusBuddyApp() {
       if (kid()) { switchToCaregiver(); return; }
       const kids = (S.children && S.children.length) ? S.children
         : (S.childId ? [{ id: S.childId, name: S.child.name }] : []);
-      if (!kids.length) { say('Add a child first'); showOnboardingModal(true); return; }
-      openDialog(`<h2 id="dlg-title">Hand the device to your child?</h2>
-        <p>This signs you out and signs in as your child. To come back, you'll sign in again.</p>
-        ${kids.map(c => `<button class="btn block" data-hand="${c.id}">Switch to ${esc(c.name)}</button>`).join('')}
-        <button class="btn quiet block" id="sw-cancel">Cancel</button>`, { focus: '#sw-cancel' });
+      if (!kids.length) { say(tx('dash.child.needChild')); showOnboardingModal(true); return; }
+      openDialog(`<h2 id="dlg-title">${tx('dash.switch.toChildTitle')}</h2>
+        <p>${tx('dash.switch.toChildBody')}</p>
+        ${kids.map(c => `<button class="btn block" data-hand="${c.id}">${esc(tx('dash.switch.to', {name:c.name}))}</button>`).join('')}
+        <button class="btn quiet block" id="sw-cancel">${tx('common.cancel')}</button>`, { focus: '#sw-cancel' });
       dlg.querySelector('#sw-cancel').onclick = closeDialog;
       dlg.querySelectorAll('[data-hand]').forEach(b => b.onclick = () => {
-        b.disabled = true; b.textContent = 'Switching…';
+        b.disabled = true; b.textContent = tx('dash.switch.switching');
         handToChild(kids.find(c => String(c.id) === b.dataset.hand));
       });
-    }
-    function setRoleAndBand(r, b) {
-        S.role = r; S.band = b; S.child.age = b==='young'?8:12; S.child.klass = b==='young'?'Class 3':'Class 7';
-        S.screen = NAV[r][0].k;
-        save(); render();
     }
 
     // Make toggleRole available globally for the button onclick
@@ -1632,65 +1654,67 @@ export default function FocusBuddyApp() {
     // Shown once after creating a child or resetting its password.
     function showChildCredentials(name, username, password, after = null) {
       openDialog(`
-        <h2 id="dlg-title">${esc(name)}'s sign-in details</h2>
-        <p>Write these down now. The password won't be shown again. You can reset it from the Child screen.</p>
+        <h2 id="dlg-title">${esc(tx('dash.child.signIn', {name}))}</h2>
+        <p>${tx('dash.cred.body')}</p>
         <div class="glass-card stack" style="font-size:1.1rem;">
-          <div>Username: <strong id="cred-username">${esc(username)}</strong></div>
-          <div>Password: <strong id="cred-password">${esc(password)}</strong></div>
+          <div>${tx('dash.child.username')}: <strong id="cred-username">${esc(username)}</strong></div>
+          <div>${tx('dash.child.password')}: <strong id="cred-password">${esc(password)}</strong></div>
         </div>
-        <button class="btn block" id="cred-ok">I've saved these</button>`, { focus: '#cred-ok', onclose: after });
+        <button class="btn block" id="cred-ok">${tx('dash.cred.saved')}</button>`, { focus: '#cred-ok', onclose: after });
       dlg.dataset.locked = '1';
       dlg.querySelector('#cred-ok').onclick = closeDialog;
     }
 
     function showOnboardingModal(force = false) {
-      const caregiverName = clerkUser?.fullName || clerkUser?.firstName || 'Caregiver';
+      const caregiverName = clerkUser?.fullName || clerkUser?.firstName || '';
+      const label = 'font-size:0.85rem; font-weight:700; color:var(--text-muted, #cbd5e1); display:block; margin-bottom:4px;';
+      const input = 'width:100%; padding:10px 14px; border-radius:12px; border:2px solid rgba(255,255,255,0.15); background:rgba(255,255,255,0.06); color:var(--text-main, #ffffff); font-weight:600; font-size:0.95rem; box-sizing:border-box;';
       openDialog(`
         <div style="text-align:center; margin-bottom:16px;">
           ${BUDDY('happy')}
-          <h2 style="font-size:1.5rem; font-weight:800; margin:12px 0 6px; color:var(--text-main, #f8fafc);">${force ? 'Add a child' : 'Set up your Family Profile'}</h2>
-          <p class="muted" style="margin:0; font-size:0.95rem; color:var(--text-muted, #94a3b8);">${force ? 'Each child gets their own sign-in.' : 'Enter details for Caregiver and Child to get started.'}</p>
+          <h2 style="font-size:1.5rem; font-weight:800; margin:12px 0 6px; color:var(--text-main, #f8fafc);">${tx(force ? 'dash.ob.addTitle' : 'dash.ob.setupTitle')}</h2>
+          <p class="muted" style="margin:0; font-size:0.95rem; color:var(--text-muted, #94a3b8);">${tx(force ? 'dash.ob.addBody' : 'dash.ob.setupBody')}</p>
         </div>
 
         <form id="ob-form" style="display:flex; flex-direction:column; gap:12px; text-align:left;">
           <div>
-            <label style="font-size:0.85rem; font-weight:700; color:var(--text-muted, #cbd5e1); display:block; margin-bottom:4px;">👤 Caregiver / Parent Name</label>
-            <input id="ob-caregiver-name" value="${esc(caregiverName)}" 
-                   style="width:100%; padding:10px 14px; border-radius:12px; border:2px solid rgba(255,255,255,0.15); background:rgba(255,255,255,0.06); color:var(--text-main, #ffffff); font-weight:600; font-size:0.95rem; box-sizing:border-box;" required />
+            <label for="ob-caregiver-name" style="${label}">${tx('dash.ob.caregiverName')}</label>
+            <input id="ob-caregiver-name" value="${esc(caregiverName)}" style="${input}" required />
           </div>
 
           <div style="display:grid; grid-template-columns: 2fr 1fr; gap:10px;">
             <div>
-              <label style="font-size:0.85rem; font-weight:700; color:var(--text-muted, #cbd5e1); display:block; margin-bottom:4px;">🧒 Child's Name *</label>
-              <input id="ob-child-name" placeholder="e.g. Aarav" 
-                     style="width:100%; padding:10px 14px; border-radius:12px; border:2px solid rgba(255,255,255,0.15); background:rgba(255,255,255,0.06); color:var(--text-main, #ffffff); font-weight:600; font-size:0.95rem; box-sizing:border-box;" required />
+              <label for="ob-child-name" style="${label}">${tx('dash.ob.childName')}</label>
+              <input id="ob-child-name" placeholder="${esc(tx('dash.ob.childNamePlaceholder'))}" style="${input}" required />
             </div>
             <div>
-              <label style="font-size:0.85rem; font-weight:700; color:var(--text-muted, #cbd5e1); display:block; margin-bottom:4px;">Age</label>
-              <input id="ob-child-age" type="number" min="3" max="18" value="8" 
-                     style="width:100%; padding:10px 14px; border-radius:12px; border:2px solid rgba(255,255,255,0.15); background:rgba(255,255,255,0.06); color:var(--text-main, #ffffff); font-weight:600; font-size:0.95rem; box-sizing:border-box;" required />
+              <label for="ob-child-age" style="${label}">${tx('dash.child.age')}</label>
+              <input id="ob-child-age" type="number" min="3" max="18" value="8" style="${input}" required />
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+            <div>
+              <label for="ob-child-class" style="${label}">${tx('dash.ob.class')}</label>
+              <input id="ob-child-class" placeholder="${esc(tx('dash.ob.classPlaceholder'))}" style="${input}" required />
+            </div>
+            <div>
+              <label for="ob-child-lang" style="${label}">${tx('dash.ob.language')}</label>
+              <select id="ob-child-lang" style="${input}">${langOptions(getLanguage())}</select>
             </div>
           </div>
 
           <div>
-            <label style="font-size:0.85rem; font-weight:700; color:var(--text-muted, #cbd5e1); display:block; margin-bottom:4px;">🏫 Class / Grade</label>
-            <input id="ob-child-class" placeholder="e.g. Class 3" value="Class 3" 
-                   style="width:100%; padding:10px 14px; border-radius:12px; border:2px solid rgba(255,255,255,0.15); background:rgba(255,255,255,0.06); color:var(--text-main, #ffffff); font-weight:600; font-size:0.95rem; box-sizing:border-box;" required />
-          </div>
-
-          <div>
-            <label style="font-size:0.85rem; font-weight:700; color:var(--text-muted, #cbd5e1); display:block; margin-bottom:4px;">💡 What should Buddy Coach know?</label>
-            <textarea id="ob-child-desc" rows="2" placeholder="e.g. Gets overwhelmed with large tasks, loves dogs, needs short breaks"
-                      style="width:100%; padding:10px 14px; border-radius:12px; border:2px solid rgba(255,255,255,0.15); background:rgba(255,255,255,0.06); color:var(--text-main, #ffffff); font-size:0.9rem; resize:none; box-sizing:border-box;"></textarea>
+            <label for="ob-child-desc" style="${label}">${tx('dash.ob.know')}</label>
+            <textarea id="ob-child-desc" rows="2" placeholder="${esc(tx('dash.ob.knowPlaceholder'))}"
+                      style="${input} font-weight:400; font-size:0.9rem; resize:none;"></textarea>
           </div>
 
           <div id="ob-err" style="display:none; background:#fff1f2; color:#9f1239; padding:8px 12px; border-radius:10px; font-weight:600; font-size:0.85rem;"></div>
 
           <div style="display:flex; gap:10px; margin-top:8px;">
-            ${force ? `<button type="button" id="ob-cancel" style="flex:1; padding:12px; border-radius:12px; border:2px solid rgba(255,255,255,0.15); background:rgba(255,255,255,0.05); color:var(--text-main, #f8fafc); font-weight:700; cursor:pointer;">Cancel</button>` : ''}
-            <button type="submit" id="ob-btn" style="flex:2; background:#6366f1; color:white; font-weight:800; border-radius:12px; padding:14px; border:none; cursor:pointer; font-size:1rem;">
-              🚀 Save & Start Coaching
-            </button>
+            ${force ? `<button type="button" id="ob-cancel" style="flex:1; padding:12px; border-radius:12px; border:2px solid rgba(255,255,255,0.15); background:rgba(255,255,255,0.05); color:var(--text-main, #f8fafc); font-weight:700; cursor:pointer;">${tx('common.cancel')}</button>` : ''}
+            <button type="submit" id="ob-btn" style="flex:2; background:#6366f1; color:white; font-weight:800; border-radius:12px; padding:14px; border:none; cursor:pointer; font-size:1rem;">${tx('dash.ob.submit')}</button>
           </div>
         </form>
       `, { focus: '#ob-child-name' });
@@ -1705,15 +1729,16 @@ export default function FocusBuddyApp() {
           e.preventDefault();
           const childName = dlg.querySelector('#ob-child-name').value.trim();
           const age = Number(dlg.querySelector('#ob-child-age').value) || 8;
-          const klass = dlg.querySelector('#ob-child-class').value.trim() || 'Class 3';
+          const klass = dlg.querySelector('#ob-child-class').value.trim();
+          const language = dlg.querySelector('#ob-child-lang').value;
           const desc = dlg.querySelector('#ob-child-desc').value.trim() || null;
           const errDiv = dlg.querySelector('#ob-err');
           const submitBtn = dlg.querySelector('#ob-btn');
 
-          if (!childName) return;
+          if (!childName || !klass) return;
 
           submitBtn.disabled = true;
-          submitBtn.textContent = 'Saving profile…';
+          submitBtn.textContent = tx('dash.ob.saving');
           if (errDiv) errDiv.style.display = 'none';
 
           try {
@@ -1725,6 +1750,7 @@ export default function FocusBuddyApp() {
               age,
               class_name: klass,
               description: desc,
+              language,
               username,
               password,
             });
@@ -1734,6 +1760,7 @@ export default function FocusBuddyApp() {
             S.child.age = age;
             S.child.klass = klass;
             S.child.description = desc || '';
+            S.child.language = language;
             S.role = 'caregiver';
             S.screen = 'home';
             if (created?.id) S.children = [...(S.children || []), { id: created.id, name: childName }];
@@ -1742,12 +1769,13 @@ export default function FocusBuddyApp() {
             // Show the login once: the password is not stored anywhere. Reload
             // afterwards so tasks and progress hydrate for the new child.
             showChildCredentials(childName, username, password, () => window.location.reload());
-            say(`Profile saved for ${childName}!`);
+            say(tx('dash.ob.saved', {name:childName}));
           } catch (err) {
+            console.error('Could not create the child profile:', err.message);
             submitBtn.disabled = false;
-            submitBtn.textContent = '🚀 Save & Start Coaching';
+            submitBtn.textContent = tx('dash.ob.submit');
             if (errDiv) {
-              errDiv.textContent = err.message || 'Could not save child profile.';
+              errDiv.textContent = isDev() ? `${tx('dash.ob.failed')} (${backendErrorMessage(err)})` : tx('dash.ob.failed');
               errDiv.style.display = 'block';
             }
           }
@@ -1756,9 +1784,11 @@ export default function FocusBuddyApp() {
     }
     window.showOnboardingModal = showOnboardingModal;
 
-    pc('pc-logout',()=>{ endSession(); try { localStorage.removeItem('focus-buddy-session'); } catch(e){} signOut().then(() => router.replace('/login')).catch(() => router.replace('/login')); say('Logged out'); });
+    pc('pc-logout',()=>{ endSession(); try { localStorage.removeItem('focus-buddy-session'); } catch(e){} signOut().then(() => router.replace('/login')).catch(() => router.replace('/login')); say(tx('dash.loggedOut')); });
 
     render();
+    // Redraw in the new language when it changes (caregiver switch, or another tab).
+    onLanguageChange(() => render());
 
     // Async sync with real backend data (profile, tasks, progress, feedback, notifications)
     (async () => {
@@ -1773,6 +1803,8 @@ export default function FocusBuddyApp() {
         if (me?.child) {
           S.childId = me.child.id;
           S.child.name = me.child.name || '';
+          // A child account always uses the language its caregiver chose.
+          if (me.child.language) { S.child.language = me.child.language; setLanguage(me.child.language); }
         }
         const accountRole = uiRoleFor(backendRole);
         if (accountRole && S.role !== accountRole) {
@@ -1797,15 +1829,16 @@ export default function FocusBuddyApp() {
 
         // Prefer the profile the user is currently editing; only fall back to
         // the first child when no id has been stored yet.
-        S.children = childList.map(c => ({ id: c.id, name: c.name || 'Child' }));
+        S.children = childList.map(c => ({ id: c.id, name: c.name || '' }));
         const first = childList.find(c => String(c.id) === String(S.childId)) || childList[0] || null;
         let childId = first?.id || null;
         if (first) {
           S.childId = first.id;
-          S.child.name = first.name || 'Child';
+          S.child.name = first.name || '';
           S.child.age = first.age || 8;
           S.child.klass = first.class_name || '';
           S.child.description = first.description || '';
+          S.child.language = first.language || 'en';
         }
 
         const asList = d => Array.isArray(d) ? d : d?.items || d?.tasks || d?.feedback || [];
@@ -1832,7 +1865,7 @@ export default function FocusBuddyApp() {
         // Tasks -> prototype task shape (keeps Today/Home/Tasks screens working).
         if (tasksRes.status === 'fulfilled') {
           {
-            const prio = n => n >= 3 ? 'High' : n === 1 ? 'Low' : 'Normal';
+            const prio = n => n >= 3 ? 'HIGH' : n === 1 ? 'LOW' : 'NORMAL';
             const hhmm = v => {
               if (!v) return '';
               const d = new Date(v);
@@ -1856,8 +1889,8 @@ export default function FocusBuddyApp() {
                 minutes: t.estimated_minutes || 15,
                 at: hhmm(t.scheduled_at) || '17:00',
                 priority: prio(Number(t.priority)),
-                recur: t.recurrence || 'Daily',
-                reward: t.reward_points ? `${t.reward_points} pts` : '',
+                recur: recurCode(t.recurrence),
+                reward: t.reward_points ? String(t.reward_points) : '',
                 done: String(t.status || '').split('.').pop().toUpperCase() === 'COMPLETED',
                 status: t.status,
                 focusState: t.focus_state,
@@ -1882,13 +1915,9 @@ export default function FocusBuddyApp() {
 
         // Feedback -> learned preferences used by the avatar/coach copy.
         if (feedbackRes.status === 'fulfilled') {
-          const helpedLabels = {
-            SMALL_STEPS: 'Small steps', TIMER: 'Timer', ENCOURAGEMENT: 'Encouragement',
-            SHORT_BREAKS: 'Short breaks', QUIET_SPACE: 'Quiet space',
-          };
           S.feedback = asList(feedbackRes.value).map(f => ({
-            helped: helpedLabels[f.helped_by] || '',
-            feel: f.focus_level || '', hard: f.hardest_part || '', date: todayKey(),
+            helped: f.helped_by || '',
+            feel: f.task_difficulty || '', hard: f.hardest_part || '', date: todayKey(),
           }));
           learnPrefs();
         }
@@ -1900,7 +1929,7 @@ export default function FocusBuddyApp() {
             S.notes = rawNotes.map(n => {
               const st = String(n.status || '').split('.').pop().toUpperCase();
               const when = n.scheduled_at
-                ? new Date(n.scheduled_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+                ? new Date(n.scheduled_at).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })
                 : '';
               return {
                 id: n.id, type: n.type, msg: n.message, when,
@@ -1937,7 +1966,7 @@ export default function FocusBuddyApp() {
     <>
       <div id="proto">
         <div className="grp">
-          <button id="pc-logout">Log Out</button>
+          <button id="pc-logout">{tr('dash.logout')}</button>
         </div>
       </div>
 
@@ -1946,24 +1975,24 @@ export default function FocusBuddyApp() {
           <div className="who">
             <span id="ab-avatar"></span>
             <div style={{minWidth:0}}>
-              <div className="nm" id="ab-title">Focus Buddy</div>
-              <div className="sub" id="ab-sub">Today</div>
+              <div className="nm" id="ab-title"></div>
+              <div className="sub" id="ab-sub"></div>
             </div>
-            <button id="role-toggle" className="role-pill-btn" onClick={() => window.toggleRole && window.toggleRole()} title="Switch mode" aria-label="Switch mode"></button>
+            <button id="role-toggle" className="role-pill-btn" onClick={() => window.toggleRole && window.toggleRole()}></button>
           </div>
           <span className="push"></span>
-          <button className="iconbtn" id="bell" aria-label="Notifications"></button>
+          <button className="iconbtn" id="bell" aria-label={tr('dash.notifications')}></button>
         </header>
 
         <div className="body">
-          <nav className="side" id="side" aria-label="Sections"></nav>
+          <nav className="side" id="side" aria-label={tr('dash.sections')}></nav>
           <main className="main" style={{position:'relative'}}>
-            <button className="iconbtn" id="backBtn" aria-label="Go back" style={{display:'none', position:'absolute', top:'var(--s4)', left:'var(--s4)', zIndex:50}} onClick={() => window.goBack && window.goBack()}></button>
+            <button className="iconbtn" id="backBtn" aria-label={tr('dash.back')} style={{display:'none', position:'absolute', top:'var(--s4)', left:'var(--s4)', zIndex:50}} onClick={() => window.goBack && window.goBack()}></button>
             <div className="page" id="screen"></div>
           </main>
         </div>
 
-        <nav className="tabs" id="tabs" aria-label="Sections"></nav>
+        <nav className="tabs" id="tabs" aria-label={tr('dash.sections')}></nav>
       </div>
 
       <div className="scrim" id="scrim"><div className="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title"></div></div>

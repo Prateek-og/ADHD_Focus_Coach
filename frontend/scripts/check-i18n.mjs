@@ -34,9 +34,9 @@ const UI_CALLS = new Set(['say', 'fail', 'setError', 'setMessage', 'setStatus', 
 const UI_PROPS = new Set(['textContent', 'innerText', 'innerHTML', 'placeholder', 'title', 'ariaLabel']);
 const TEXT_KEYS = new Set(['label', 'l', 'q', 'msg', 'message', 'text', 'hint', 'placeholder', 'title', 'name', 'description']);
 
-// TEMPORARY: page.js is still being converted to locale text.
-// Remove it from this list as soon as page.js passes the check.
-export const TEMPORARY_EXCEPTIONS = ['src/app/page.js'];
+// Files skipped while they are being converted. Keep this empty: every
+// component must pass. (page.js was here until it was converted.)
+export const TEMPORARY_EXCEPTIONS = [];
 
 const placeholders = (s) => [...s.matchAll(PLACEHOLDER)].map((m) => m[1]).sort().join(',');
 const withoutPlaceholders = (s) => s.replace(PLACEHOLDER, '');
@@ -86,6 +86,10 @@ function stringLeaves(node, out = []) {
   return out;
 }
 
+// HTML templates are checked for their visible text where they are defined
+// (see TemplateLiteral below), so assignments and calls skip them.
+const isHtmlTemplate = (node) => node.type === 'TemplateLiteral' && /<\/?[a-zA-Z]/.test(stringValue(node));
+
 const hasLetters = (s) => LETTER.test(s.replace(/\u0000/g, ''));
 // "Saved for later", "Buddy split this into {n} small steps", "Try again."
 const SENTENCE = /^\s*[A-Z][a-z']+(?:\s+[A-Za-z0-9'’,.!?…{}-]+)+\s*$/;
@@ -114,7 +118,6 @@ export function checkSource(code, file = 'input.js') {
     return [`${file}: could not parse (${e.message})`];
   }
 
-  const html = new Set(); // template literals already checked as HTML
   const visit = (node, parent, quiet = false) => {
     if (!node || typeof node.type !== 'string') return;
     quiet = quiet || isLogOrError(node);
@@ -140,8 +143,7 @@ export function checkSource(code, file = 'input.js') {
         break;
       case 'TemplateLiteral': {
         const value = stringValue(node);
-        if (value.includes('<') && /<\/?[a-zA-Z]/.test(value)) {
-          html.add(node);
+        if (isHtmlTemplate(node)) {
           for (const part of htmlTextParts(value)) if (hasLetters(part)) { report(node, 'text in HTML template', part); break; }
         }
         break;
@@ -149,7 +151,7 @@ export function checkSource(code, file = 'input.js') {
       case 'CallExpression': {
         const callee = node.callee;
         const name = callee.type === 'Identifier' ? callee.name : callee.property?.name;
-        if (UI_CALLS.has(name)) node.arguments.forEach((a) => stringLeaves(a).forEach((leaf) => !html.has(leaf) && checkString(leaf, `text passed to ${name}()`)));
+        if (UI_CALLS.has(name)) node.arguments.forEach((a) => stringLeaves(a).forEach((leaf) => !isHtmlTemplate(leaf) && checkString(leaf, `text passed to ${name}()`)));
         if (name === 'setAttribute' && ['title', 'aria-label', 'placeholder'].includes(node.arguments[0]?.value)) {
           stringLeaves(node.arguments[1]).forEach((leaf) => checkString(leaf, 'text in setAttribute()'));
         }
@@ -157,7 +159,7 @@ export function checkSource(code, file = 'input.js') {
       }
       case 'AssignmentExpression': {
         const prop = node.left.type === 'MemberExpression' ? node.left.property?.name : null;
-        if (UI_PROPS.has(prop)) stringLeaves(node.right).forEach((leaf) => !html.has(leaf) && checkString(leaf, `text assigned to .${prop}`));
+        if (UI_PROPS.has(prop)) stringLeaves(node.right).forEach((leaf) => !isHtmlTemplate(leaf) && checkString(leaf, `text assigned to .${prop}`));
         break;
       }
       case 'ObjectProperty': {
