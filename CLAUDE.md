@@ -18,9 +18,14 @@ Hindi in Devanagari script.**
 - Every user-facing AI call must state the target language, and Hindi outputs
   must be checked for Latin letters (reject and retry, never show).
 - Fallback and template text needs both English and Hindi versions.
-- The frontend currently has about 49 Hinglish strings (in `app/focus/[taskId]/page.js`,
-  `app/page.js`, `app/child/page.js`, `app/progress/page.js` and `app/tasks/page.js`).
-  They must be replaced, not added to.
+- All frontend text lives in `frontend/src/i18n/locales/en.mjs` and `hi.mjs` (reviewed
+  formal Hindi). Components never contain text of their own: `npm run check:i18n`
+  fails on hardcoded text or Latin letters in Hindi. Keep `TEMPORARY_EXCEPTIONS` empty.
+- Hindi register: **तुम** for the child (gender-neutral: the child's gender is not
+  stored), **आप** for the caregiver. The AI follows the same rule (`app/ai/language.py`,
+  audience "child" | "caregiver"); child-facing Hindi with आप is rejected.
+- Notifications store a message code + params (`app/services/notification_text.py`);
+  the web app shows them from `notify.msg.*` in the reader's language.
 
 ## Tech stack
 
@@ -63,7 +68,10 @@ npm install                                  # first time only
 npm run dev                                  # http://localhost:3000
 
 # Tests
-cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 108 passed (README's "16 passed" is stale)
+cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 136 passed (README's "16 passed" is stale)
+cd frontend; npm test; npm run check:i18n                    # 46 passed; language check
+# One-time: sh scripts/install-hooks.sh  -> the pre-commit hook runs scripts/verify.sh
+# (backend + frontend tests, language check, lint) and blocks the commit on failure.
 ```
 
 Don't run `npm run build` while `npm run dev` is running (they share `.next`).
@@ -130,15 +138,19 @@ AI
 8. ~~`OPENAI_MODEL` ignored~~ Removed; `openai` is only a legacy alias for `gemini`.
 9. The web task form never calls `/tasks/{id}/breakdown`. It saves 3 hard-coded
    generic steps, yet the child UI says "Buddy split this into 3 small steps".
-10. No prompt has language control; there's no feedback-based buddy-comment prompt;
-    the breakdown fallback is English-only.
+10. ~~No prompt has language control~~ Fixed (Phase 2): language + register rule, Hindi
+    fallbacks. Still no feedback-based buddy-comment prompt.
 
 Data / UI
-11. Dashboard and task list show **prototype seed data** ("Tidy your room",
-    "Finish maths worksheet", "3 finished this week") alongside real backend data.
-12. `GET /progress/summary` returns 404 for a caregiver with no child (console error on first load).
-13. Task saves fall back to "saved locally" when the backend call fails, so failures are silent.
-14. About 49 Hinglish UI strings (see the language rule above).
+11. ~~Prototype seed data on the dashboard~~ Fixed (Phase 2).
+12. ~~`GET /progress/summary` 404 for a caregiver with no child~~ Fixed: empty report
+    (`has_child: false`) and an "Add a child" empty state.
+13. ~~Silent "saved locally" fallbacks~~ Fixed: failures are shown and logged.
+14. ~~Hinglish UI strings~~ Fixed: locale files + check.
+14a. API times are UTC without a zone marker; the web app reads them with
+    `src/lib/dates.js` `apiDate()`. Use it for every API date.
+14b. Clerk's sign-in/sign-up forms stay English. Clerk's `hi-IN` (v4.29.2) has 19
+    sign-in/up strings with Latin letters and 53 untranslated ones: not used.
 
 Setup / repo
 15. `requirements_win.txt` needs Python ≥ 3.12 (README says 3.11+). `google-genai` was missing (now pinned).
@@ -148,4 +160,5 @@ Setup / repo
 17. README/RUNBOOK say "16 passed, 1 skipped". Actual: 62 passed.
 18. Redis isn't really optional: see `REDIS_URL` above.
 19. A stray `C:\Users\akans\package-lock.json` makes Next warn about the workspace root.
-20. `npm install` reports 11 audit findings (2 critical) in existing dependencies.
+20. npm audit: cross-spawn (critical) fixed. Still open: next 16.0–16.4.4 (critical,
+    fix: next@16.5.1), zod and source-map-js (high), minimatch / typescript-eslint (moderate).
