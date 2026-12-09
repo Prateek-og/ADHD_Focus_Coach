@@ -25,10 +25,23 @@ from app.services.progress_service import ProgressService
 router = APIRouter(prefix="/progress", tags=["Progress"])
 
 
-def _resolve_target_child_id(db: Session, user: User, child_id: int | None) -> int:
-    """Resolve the target child for progress endpoints."""
+_EMPTY = dict(
+    child_id=None, has_child=False, tasks_completed=0, tasks_total=0,
+    steps_completed=0, current_streak=0, longest_streak=0,
+)
+
+
+def _resolve_target_child_id(db: Session, user: User, child_id: int | None) -> int | None:
+    """Resolve the target child for progress endpoints.
+
+    None means a caregiver with no child yet: the endpoints answer with an
+    empty report (has_child=False) instead of a 404.
+    """
 
     authorized_ids = get_authorized_child_ids(user, db)
+
+    if not authorized_ids and user.role != UserRole.CHILD and child_id is None:
+        return None
 
     if not authorized_ids:
         raise HTTPException(
@@ -72,6 +85,8 @@ def get_progress(
 ) -> ProgressResponse:
     """Return accessible progress data using stored/precomputed values."""
     target_child_id = _resolve_target_child_id(db, current_user, child_id)
+    if target_child_id is None:
+        return ProgressResponse(**_EMPTY, average_completion_minutes=0.0, updated_at=None)
     return ProgressService.get_progress(db, target_child_id)
 
 
@@ -83,6 +98,8 @@ def get_progress_summary(
 ) -> ProgressSummaryResponse:
     """Return stored completion and recent-progress summary."""
     target_child_id = _resolve_target_child_id(db, current_user, child_id)
+    if target_child_id is None:
+        return ProgressSummaryResponse(**_EMPTY, completion_rate=0.0)
     return ProgressService.get_progress_summary(db, target_child_id)
 
 
@@ -94,4 +111,6 @@ def get_streak(
 ) -> StreakResponse:
     """Return stored current streak."""
     target_child_id = _resolve_target_child_id(db, current_user, child_id)
+    if target_child_id is None:
+        return StreakResponse(child_id=None, has_child=False, current_streak=0, longest_streak=0)
     return ProgressService.get_streak(db, target_child_id)

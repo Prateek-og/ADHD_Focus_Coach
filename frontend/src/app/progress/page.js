@@ -116,6 +116,22 @@ export default function ProgressPage() {
     return <main className="report-main"><div className="report-page">{t('progress.loading')}</div></main>;
   }
 
+  // A caregiver who hasn't added a child yet: an empty report, not an error.
+  if (summary?.has_child === false && children.length === 0) {
+    return (
+      <main className="report-main">
+        <div className="report-page">
+          <ReportHeader />
+          <section className="report-insight" style={{ textAlign: "center" }}>
+            <h2 className="report-section-title">{t("progress.empty.title")}</h2>
+            <p className="report-insight-secondary" style={{ margin: "12px 0 20px" }}>{t("progress.empty.body")}</p>
+            <Link className="btn" href="/child?add=1">{t("progress.empty.action")}</Link>
+          </section>
+        </div>
+      </main>
+    );
+  }
+
   const total = exportData?.total_tasks ?? summary?.tasks_total ?? 0;
   const completed = exportData?.completed_tasks ?? summary?.tasks_completed ?? 0;
   const pending = Math.max(0, total - completed);

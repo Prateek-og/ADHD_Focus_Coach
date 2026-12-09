@@ -47,6 +47,13 @@ export default function ChildProfilePage() {
   const [preferences, setPreferences] = useState([]);
   const [createdCredentials, setCreatedCredentials] = useState(null);
 
+  // /child?add=1 (from the empty progress report) opens the add-child form.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("add") === "1") {
+      setShowCreateChild(true);
+    }
+  }, []);
+
   const fetchPreferences = useCallback(async (childId) => {
     if (!childId) {
       setPreferences([]);

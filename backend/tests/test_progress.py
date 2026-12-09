@@ -161,3 +161,22 @@ def test_progress_cross_caregiver_forbidden(
     headers = make_auth_header(caregiver2.clerk_user_id)
     response = client.get(f"/progress/summary?child_id={child.id}", headers=headers)
     assert response.status_code == 403
+
+
+def test_caregiver_without_child_gets_empty_progress_not_404(client: TestClient, caregiver: User):
+    """A caregiver who has not added a child yet sees an empty report, not an error."""
+    headers = make_auth_header(caregiver.clerk_user_id)
+    for path in ("/progress", "/progress/summary", "/progress/streak"):
+        response = client.get(path, headers=headers)
+        assert response.status_code == 200, (path, response.text)
+        body = response.json()
+        assert body["has_child"] is False and body["child_id"] is None
+        assert body["current_streak"] == 0
+    summary = client.get("/progress/summary", headers=headers).json()
+    assert summary["tasks_completed"] == 0 and summary["completion_rate"] == 0.0
+
+
+def test_caregiver_with_child_reports_has_child(client: TestClient, caregiver: User, child: Child):
+    headers = make_auth_header(caregiver.clerk_user_id)
+    body = client.get("/progress/summary", headers=headers).json()
+    assert body["has_child"] is True and body["child_id"] == child.id
