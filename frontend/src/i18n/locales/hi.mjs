@@ -1,12 +1,11 @@
 // Formal/standard Hindi UI text, Devanagari only (no Latin letters, no Hinglish).
-// Lines marked TODO need a check by a fluent reader.
 const hi = {
-  'app.metaTitle': 'फ़ोकस बडी', // TODO: brand name in Hindi — keep transliteration?
-  'app.metaDescription': 'काम पूरे करने में तुम्हारा अपना कोच कुत्ता।', // TODO: check wording
+  'app.metaTitle': 'फ़ोकस बडी',
+  'app.metaDescription': 'काम पूरे करने में तुम्हारा मददगार कुत्ता दोस्त।',
 
   // Shared: steps, buddies, accessories, common words
-  'app.name': 'फ़ोकस बडी', // TODO: brand name: transliterate or translate?
-  'buddy.name': 'बडी', // TODO: dog's name: transliteration
+  'app.name': 'फ़ोकस बडी',
+  'buddy.name': 'बडी',
   'common.cancel': 'रद्द करें',
   'common.ok': 'ठीक है',
   'common.done': 'हो गया',
@@ -18,7 +17,7 @@ const hi = {
   'common.minutesLetter': '{n} मि.',
   'common.points': '{n} अंक',
   'common.unavailable': 'उपलब्ध नहीं',
-  'common.redirecting': 'साइन अप पेज पर ले जाया जा रहा है…', // TODO: sign up wording
+  'common.redirecting': 'खाता बनाने वाले पेज पर ले जाया जा रहा है…',
   'common.tryAgain': 'कुछ गड़बड़ हो गई। कृपया फिर से प्रयास करें।',
   'common.language': 'भाषा',
   'language.en': 'अंग्रेज़ी',
@@ -27,16 +26,16 @@ const hi = {
   'steps.intro.ai': 'बडी ने इसे {count} छोटे कदमों में बाँटा है।',
   'steps.intro.other': 'इस काम में {count} कदम हैं।',
   'steps.chip.none': 'अभी कोई कदम नहीं',
-  'steps.chip.ai': '{count} कदम (एआई)', // TODO: AI = एआई? or कृत्रिम बुद्धि
+  'steps.chip.ai': '{count} कदम (एआई)',
   'steps.chip.fallback': '{count} सामान्य कदम (एआई उपलब्ध नहीं)',
   'steps.chip.other': '{count} कदम',
   'collectible.none.name': 'सिर्फ़ बडी',
-  'collectible.none.description': 'तुम्हारा कुत्ता दोस्त, अकेला।',
-  'collectible.ducky.name': 'बत्तख़ू', // TODO: invented pet name
+  'collectible.none.description': 'सिर्फ़ तुम्हारा कुत्ता दोस्त।',
+  'collectible.ducky.name': 'बत्तख़ू',
   'collectible.ducky.description': 'एक खुशमिज़ाज छोटी बत्तख़ दोस्त (आइसक्रीम वाली)।',
   'collectible.robo.name': 'रोबो',
   'collectible.robo.description': 'एक छोटा रोबोट साथी।',
-  'collectible.snek.name': 'सनक', // TODO: invented pet name for the snake
+  'collectible.snek.name': 'सँपोला',
   'collectible.snek.description': 'एक बलखाता हुआ साँप।',
   'collectible.sobo.name': 'सोबो',
   'collectible.sobo.description': 'एक बड़ा चलता-फिरता दोस्त (चुनने पर लोड होता है)।',
@@ -46,9 +45,9 @@ const hi = {
   'accessory.cap.description': 'एक चमकीली टोपी।',
   'accessory.glasses.name': 'चश्मा',
   'accessory.glasses.description': 'बहुत समझदार चश्मा।',
-  'accessory.scarf.name': 'गुलूबंद', // TODO: or दुपट्टा/मफ़लर
-  'accessory.scarf.description': 'गरम गुलूबंद।',
-  'accessory.bow.name': 'बो टाई', // TODO: no common Hindi word
+  'accessory.scarf.name': 'मफ़लर',
+  'accessory.scarf.description': 'गरम मफ़लर।',
+  'accessory.bow.name': 'बो टाई',
   'accessory.bow.description': 'शानदार बो टाई।',
   'priority.LOW': 'कम',
   'priority.NORMAL': 'सामान्य',
@@ -73,7 +72,7 @@ const hi = {
   'tasks.deleteConfirm': 'क्या यह काम हटाना है?',
   'tasks.deleteFailed': 'काम हटाया नहीं जा सका। कृपया फिर से प्रयास करें।',
   'tasks.aiSteps': '🤖 एआई कदम',
-  'tasks.focus': '▶ ध्यान लगाएँ', // TODO: button that opens the focus screen
+  'tasks.focus': '▶ शुरू करें',
   'tasks.reward': '🏆 {n} अंक',
   'tasks.create.heading': '+ नया काम बनाएँ',
   'tasks.create.child': 'बच्चा',
@@ -106,7 +105,7 @@ const hi = {
   'feedback.hardest_part.REMEMBERING_NEXT_STEP': 'अगला कदम याद रखना',
   'feedback.hardest_part.NOTHING_DIFFICULT': 'कुछ भी कठिन नहीं था',
   'feedback.helped_by.SMALL_STEPS': 'छोटे कदम',
-  'feedback.helped_by.TIMER': 'टाइमर', // TODO: no common Hindi word; समय-सूचक?
+  'feedback.helped_by.TIMER': 'टाइमर',
   'feedback.helped_by.ENCOURAGEMENT': 'प्रोत्साहन',
   'feedback.helped_by.SHORT_BREAKS': 'छोटे विराम',
   'feedback.helped_by.QUIET_SPACE': 'शांत जगह',
@@ -133,13 +132,13 @@ const hi = {
 
   // Full report (/progress)
   'progress.title': 'प्रगति',
-  'progress.subtitle': 'फ़ोकस सत्रों और प्रतिक्रियाओं से असली आँकड़े।', // TODO: फ़ोकस सत्र wording
+  'progress.subtitle': 'ध्यान सत्रों और बच्चे के जवाबों से असली आँकड़े।',
   'progress.back': 'डैशबोर्ड पर वापस जाएँ',
   'progress.loading': 'प्रगति लोड हो रही है…',
   'progress.childFallback': 'बच्चा #{id}',
   'progress.stat.total': 'कुल काम',
   'progress.stat.completed': 'पूरे हुए',
-  'progress.stat.streak': 'मौजूदा लगातार दिन', // TODO: streak: लगातार दिन?
+  'progress.stat.streak': 'मौजूदा सिलसिला',
   'progress.stat.steps': 'पूरे हुए कदम',
   'progress.insights': 'जानकारी',
   'progress.noData': 'अभी कोई आँकड़े नहीं',
@@ -183,7 +182,7 @@ const hi = {
   'child.field.class': 'कक्षा',
   'child.field.classPlaceholder': 'जैसे: कक्षा 3',
   'child.field.about': 'कोच को क्या पता होना चाहिए?',
-  'child.field.aboutPlaceholder': 'जैसे: बड़े काम से घबरा जाता है, कुत्तों से प्यार है, छोटे विराम चाहिए',
+  'child.field.aboutPlaceholder': 'जैसे: बड़े कामों से घबराहट होती है, कुत्ते पसंद हैं, छोटे विराम चाहिए',
   'child.field.language': 'इस बच्चे की भाषा',
   'child.field.languageHint': 'बडी की स्क्रीन और एआई के कदम इसी भाषा में होंगे।',
   'child.save': 'प्रोफ़ाइल सहेजें',
@@ -194,7 +193,7 @@ const hi = {
   'child.learned.none': 'अभी कुछ नहीं सीखा। बडी हर काम के बाद के जवाबों से सीखता है।',
   'child.learned.hint': 'ज़्यादा से ज़्यादा तीन, बच्चे के काम के बाद के जवाबों से गिने गए।',
   'child.learned.remove': '{name} हटाएँ',
-  'child.credentials.heading': '🔐 {name} के साइन-इन विवरण', // TODO: sign-in: साइन-इन or प्रवेश?
+  'child.credentials.heading': '🔐 {name} की साइन इन जानकारी',
   'child.credentials.intro': 'इन्हें अभी लिख लें। पासवर्ड दोबारा नहीं दिखाया जाएगा। आप इसे बच्चे वाली स्क्रीन से बदल सकते हैं।',
   'child.credentials.username': 'उपयोगकर्ता नाम',
   'child.credentials.password': 'पासवर्ड',
@@ -210,8 +209,8 @@ const hi = {
   'login.syncFailed': 'साइन इन पूरा नहीं हो सका। कृपया फिर से प्रयास करें।',
   'login.welcome': 'स्वागत है! ऐप खोला जा रहा है…',
   'login.buddyAlt': 'बडी कुत्ता',
-  'login.subtitle': 'काम पूरे करने में तुम्हारा अपना कोच कुत्ता।', // TODO: check wording
-  'login.feature1.head': 'एडीएचडी के अनुकूल छोटे कदम', // TODO: ADHD: एडीएचडी or full form?
+  'login.subtitle': 'काम पूरे करने में तुम्हारा मददगार कुत्ता दोस्त।',
+  'login.feature1.head': 'एडीएचडी के अनुकूल छोटे कदम',
   'login.feature1.desc': 'बड़े और भारी लगने वाले कामों को आसान, छोटे-छोटे कदमों में बाँटता है।',
   'login.feature2.head': 'बडी, एआई कोच',
   'login.feature2.desc': 'जब भी तुम अटको, प्यार से मदद करता है।',
@@ -225,7 +224,7 @@ const hi = {
   'login.signingOut': 'साइन आउट हो रहा है…',
   'login.signOutAndCreate': 'साइन आउट करें और खाता बनाएँ',
   'login.backToApp': 'ऐप पर वापस जाएँ',
-  'login.footer': 'डेवलपमेंट मोड · पासवर्ड और सुरक्षा क्लर्क संभालता है', // TODO: Clerk is a product name
+  'login.footer': 'डेवलपमेंट मोड · पासवर्ड और सुरक्षा क्लर्क संभालता है',
   'login.clerkEnglish': 'साइन-इन फ़ॉर्म अभी अंग्रेज़ी में है।',
 
   // Focus page (/focus/[taskId]) and child questions
@@ -245,7 +244,7 @@ const hi = {
   'focus.feedback.saving': 'सहेजा जा रहा है…',
   'focus.feedback.failed': 'तुम्हारे जवाब सहेजे नहीं जा सके। कृपया फिर से कोशिश करो।',
   'focus.msg.inactive': 'क्या तुम यहीं हो? चलो, आगे बढ़ें! 👋',
-  'focus.msg.break': 'विराम ले लो। जब लौटोगे, मैं तैयार रहूँगा! ☕',
+  'focus.msg.break': 'विराम ले लो। लौटने पर मैं तैयार रहूँगा! ☕',
   'focus.msg.completed': 'वाह! तुमने कर दिखाया! 🎉',
   'focus.msg.active': 'चलो! एक कदम करो! 💪',
   'focus.msg.noSteps': 'इस काम के लिए पहले कदम बनाने होंगे। 🤖',
@@ -260,7 +259,7 @@ const hi = {
   'focus.loadFailed': 'यह काम खुल नहीं सका। कृपया फिर से कोशिश करो।',
   'focus.actionFailed': 'यह नहीं हो सका। कृपया फिर से कोशिश करो।',
   'focus.backToTasks': '← कामों पर वापस',
-  'focus.sessionTitle': 'फ़ोकस सत्र', // TODO: focus session wording
+  'focus.sessionTitle': 'ध्यान सत्र',
   'focus.meta': '{minutes} मिनट · {n} कदम',
   'focus.progress': '{done}/{total} कदम',
   'focus.start': '🚀 शुरू करो!',
@@ -268,7 +267,7 @@ const hi = {
   'focus.noSteps': 'पहले इस काम के कदम बनाओ।',
   'focus.goMakeSteps': 'कामों पर जाओ → कदम बनाओ',
   'focus.done': '✅ हो गया!',
-  'focus.stuck': '😕 मैं अटक गया हूँ', // TODO: gender: अटक गया/गई
+  'focus.stuck': '😕 मुझसे नहीं हो पा रहा',
   'focus.break': '☕ विराम',
   'focus.stuck.question': 'बडी से मदद माँगो! क्या हुआ?',
   'focus.stuck.CONFUSED': '🤔 समझ नहीं आया',
@@ -291,7 +290,7 @@ const hi = {
   'common.no': 'नहीं',
   'nav.me': 'मैं',
   'nav.today': 'आज',
-  'nav.focus': 'ध्यान', // TODO: Focus tab: ध्यान or फ़ोकस?
+  'nav.focus': 'ध्यान',
   'nav.market': 'बाज़ार',
   'nav.home': 'मुख्य पृष्ठ',
   'nav.tasks': 'काम',
@@ -300,7 +299,7 @@ const hi = {
   'dash.nav.kid': 'तुम्हारा ऐप',
   'dash.nav.caregiver': 'अभिभावक',
   'dash.hiName': 'नमस्ते {name}!',
-  'dash.coachTitle': 'फ़ोकस कोच', // TODO: product name in Hindi
+  'dash.coachTitle': 'फ़ोकस कोच',
   'dash.role.child': 'बच्चा',
   'dash.role.caregiver': 'अभिभावक',
   'dash.role.toGrownUp': 'किसी बड़े के खाते पर जाओ',
@@ -313,7 +312,7 @@ const hi = {
   'dash.notSaved': 'सहेजा नहीं गया',
   'dash.justNow': 'अभी-अभी',
   'dash.alreadyDone': 'यह काम पहले ही पूरा हो चुका है।',
-  'dash.synced': 'फ़ोकस सत्र तैयार है।',
+  'dash.synced': 'ध्यान सत्र तैयार है।',
   'dash.dev.startFailed': 'शुरू नहीं हो सका (डेवलपर के लिए जानकारी)',
   'dash.dev.stuckFailed': 'बडी मदद नहीं कर सका (डेवलपर के लिए जानकारी)',
   'dash.startFailed': 'अभी शुरू नहीं हो सका। कृपया फिर से कोशिश करो।',
@@ -366,7 +365,7 @@ const hi = {
   'notify.TASK_OVERDUE': 'काम का समय निकल गया',
   'notify.CAREGIVER_UPDATE': 'जानकारी',
   'dash.avatar': 'तुम्हारा साथी',
-  'dash.today.left': '{n} काम बाकी हैं',
+  'dash.today.left': 'बाकी काम: {n}',
   'dash.today.allDone': 'आज का सब काम हो गया!',
   'dash.today.title': 'आज के काम',
   'dash.doneChip': 'हो गया!',
@@ -388,7 +387,7 @@ const hi = {
   'dash.focus.noRush': 'कोई जल्दी नहीं',
   'dash.focus.progress': 'काम की प्रगति',
   'dash.focus.stepDone': 'कदम पूरा',
-  'dash.focus.stuck': 'मैं अटक गया हूँ', // TODO: gender: अटक गया/गई
+  'dash.focus.stuck': 'मुझसे नहीं हो पा रहा',
   'dash.focus.break': 'विराम',
   'dash.focus.later': 'बाद में',
   'dash.me.streak': 'लगातार दिन',
@@ -403,7 +402,7 @@ const hi = {
   'dash.market.noAccessories': '{name} कोई सजावट नहीं पहनता। वह जैसा है, वैसा ही अच्छा है।',
   'dash.market.noGlasses': '{name} चश्मा नहीं पहन सकता।',
   'dash.market.noCap': '{name} टोपी नहीं पहन सकता।',
-  'dash.market.costs': '{cap} और {bow} मुफ़्त हैं। {glasses} {g} अंक पर और {scarf} {s} अंक पर खुलता है। तुम्हारे पास {points} अंक हैं।',
+  'dash.market.costs': '{cap} और {bow} मुफ़्त हैं। {glasses} {g} अंक पर और {scarf} {s} अंक पर खुलते हैं। तुम्हारे पास {points} अंक हैं।',
   'dash.market.points': 'अंक: {n}',
   'dash.market.selected': '{name} चुना गया',
   'dash.market.needPoints': 'इसे खोलने के लिए {cost} अंक चाहिए। अभी तुम्हारे पास {points} अंक हैं।',
@@ -492,7 +491,7 @@ const hi = {
   'dash.pin.locked': 'बहुत बार कोशिश हुई। कृपया कुछ मिनट रुककर फिर कोशिश करें।',
   'dash.pin.notSet': 'कोई अभिभावक पिन नहीं लगा है। पासवर्ड से साइन इन करें।',
   'dash.reset.title': '{name} का पासवर्ड रीसेट करें?',
-  'dash.reset.body': '{name} दूसरे डिवाइस पर साइन आउट हो जाएगा और उसे नया पासवर्ड चाहिए होगा।',
+  'dash.reset.body': 'दूसरे डिवाइस पर {name} का साइन आउट हो जाएगा, और नया पासवर्ड चाहिए होगा।',
   'dash.reset.resetting': 'रीसेट हो रहा है…',
   'dash.reset.failed': 'पासवर्ड रीसेट नहीं हो सका। कृपया फिर से कोशिश करें।',
   'dash.switch.failedTitle': 'खाता नहीं बदला जा सका',
@@ -519,7 +518,7 @@ const hi = {
   'dash.ob.classPlaceholder': 'जैसे: कक्षा 3',
   'dash.ob.language': '🗣️ बच्चे की भाषा',
   'dash.ob.know': '💡 बडी को क्या पता होना चाहिए?',
-  'dash.ob.knowPlaceholder': 'जैसे: बड़े काम से घबरा जाता है, कुत्ते पसंद हैं, छोटे विराम चाहिए',
+  'dash.ob.knowPlaceholder': 'जैसे: बड़े कामों से घबराहट होती है, कुत्ते पसंद हैं, छोटे विराम चाहिए',
   'dash.ob.submit': '🚀 सहेजें और शुरू करें',
   'dash.ob.saving': 'प्रोफ़ाइल सहेजी जा रही है…',
   'dash.ob.saved': '{name} की प्रोफ़ाइल सहेजी गई!',
