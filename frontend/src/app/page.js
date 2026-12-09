@@ -228,35 +228,35 @@ export default function FocusBuddyApp() {
     const KEY='focus-buddy-proto-v2';
     const todayKey=(o=0)=>{const d=new Date();d.setDate(d.getDate()-o);return d.toISOString().slice(0,10);};
 
+    // Only real data from the backend is shown. No sample tasks, updates,
+    // feedback or counts.
+    const DATA_VERSION = 3;
     function seed(){
       return {
+        dataVersion: DATA_VERSION,
         role:'child', screen:'login', band:'young', fast:true,
         collectible:'none', accessory:'none',
         childId:null,
-        child:{name:'Aarav', age:8, klass:'Class 3', description:'Loves dogs. Gets stuck when a task feels big.'},
-        prefs:['Small steps','Encouragement'],
-        points:120,
-        tasks:[
-          {id:1,title:'Tidy your room',desc:'Before dinner',minutes:15,at:'17:30',priority:'Normal',
-           recur:'Daily',reward:'10 min game time',done:false,
-           steps:[{t:'Put dirty clothes in the hamper',m:3},{t:'Clear off the desk',m:4},
-                  {t:'Put books back on the shelf',m:4},{t:'Make the bed',m:4}]},
-          {id:2,title:'Finish maths worksheet',desc:'Questions 1 to 6',minutes:20,at:'18:15',priority:'High',
-           recur:'Weekdays',reward:'',done:false,
-           steps:[{t:'Get out the worksheet and a pencil',m:2},{t:'Do questions 1 to 3',m:8},
-                  {t:'Do questions 4 to 6',m:8},{t:'Check the answers',m:2}]}
-        ],
-        nextId:3,
-        notes:[
-          {id:1,type:'TASK_REMINDER',msg:'Tidy your room starts in 15 minutes.',when:'17:15',read:false}
-        ],
-        feedback:[
-          {task:'Practise piano',feel:'Okay',helped:'Small steps',hard:'No',date:todayKey(1)}
-        ],
-        done:{[todayKey(1)]:2,[todayKey(2)]:1}
+        child:{name:'', age:8, klass:'', description:''},
+        prefs:[],
+        points:0,
+        tasks:[],
+        nextId:1,
+        notes:[],
+        feedback:[],
+        done:{},
+        summary:null,
       };
     }
     let S = load() || seed();
+    // Saves from older prototype versions still hold the sample tasks,
+    // updates and counts: drop that data, keep only the avatar choices.
+    if(S.dataVersion !== DATA_VERSION){
+      const keep = {collectible:S.collectible, accessory:S.accessory, childId:S.childId,
+                    marketTab:S.marketTab, fast:S.fast};
+      S = {...seed(), ...Object.fromEntries(Object.entries(keep).filter(([,v])=>v!==undefined))};
+      save();
+    }
     // Additive defaults for saved prototypes created before the hybrid avatar.
     if(S.collectible === undefined) S.collectible = 'none';
     if(S.accessory === undefined) S.accessory = 'none';
@@ -774,8 +774,6 @@ export default function FocusBuddyApp() {
       for(;;){ const k=d.toISOString().slice(0,10); if(S.done[k]){n++; d.setDate(d.getDate()-1);} else break; }
       return n;
     }
-    const weekCount=()=>[...Array(7)].reduce((a,_,i)=>a+(S.done[todayKey(i)]||0),0);
-    const monthCount=()=>[...Array(30)].reduce((a,_,i)=>a+(S.done[todayKey(i)]||0),0);
     const unread=()=>S.notes.filter(n=>!n.read).length;
     const kid=()=>S.role==='child';
     const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -1183,7 +1181,7 @@ export default function FocusBuddyApp() {
           <button class="btn sm quiet" data-real="/progress">Full report</button>
         </div>
         <div class="stat"><div class="v tnum">${streak()}</div><div class="k">Day streak</div></div>
-        <div class="stat"><div class="v tnum">${weekCount()}</div><div class="k">Finished this week</div></div>
+        <div class="stat"><div class="v tnum">${S.summary ? S.summary.tasks_completed : '–'}</div><div class="k">Tasks finished</div></div>
         <div class="stat"><div class="v tnum">${S.tasks.length-done}</div><div class="k">Still to do</div></div>
         <div class="glass-card home-card home-card-wide" style="margin-top: var(--s6);">
           <div class="row" style="margin-bottom:var(--s6);flex:none;"><h2 class="push">Today's tasks</h2>
@@ -1357,101 +1355,16 @@ export default function FocusBuddyApp() {
 
     /* ---------- CAREGIVER: Progress ---------- */
     function scProgress(){
-      const span=S.span||'week'; const n=span==='day'?1:span==='week'?7:30;
-      const days=[...Array(n)].map((_,i)=>({k:todayKey(n-1-i), v:S.done[todayKey(n-1-i)]||0}));
-      const max=Math.max(1,...days.map(d=>d.v)); const shown=span==='month'?days.slice(-14):days;
-      const total=span==='day'?days[0].v:span==='week'?weekCount():monthCount();
-      const best=Object.keys(S.done).length;
-      const line = streak()>=3 ? `${S.child.name} has kept going ${streak()} days in a row — the longest stretch so far this month.` : streak()>0 ? `A ${streak()} day streak is running. Short stretches are normal at this stage.` : `No streak at the moment. The last finished task was ${Object.keys(S.done).length?'recently':'a while ago'} — a new one can start today.`;
-      const helped={}; S.feedback.forEach(f=>{ if(f.helped) helped[f.helped]=(helped[f.helped]||0)+1; });
-      const pats=Object.entries(helped).sort((a,b)=>b[1]-a[1]);
+      const sum=S.summary;
       return `
       <div style="padding: 0 40px; padding-bottom: 40px;">
         <div class="row" style="margin-bottom: var(--s10); min-height: var(--tap);"><h1 class="push">Progress</h1>
-          <div class="row" style="gap:var(--s1)">
-            ${['day','week','month'].map(s=>`<button class="btn sm ${s===span?'':'quiet'}" data-span="${s}">${s[0].toUpperCase()+s.slice(1)}</button>`).join('')}
-            <button class="btn sm soft" data-real="/progress">Full report</button>
-          </div></div>
-        <div class="stats" style="margin-bottom: 24px;">
-          <div class="stat"><div class="v tnum">${total}</div><div class="k">Tasks finished</div></div>
-          <div class="stat"><div class="v tnum">${streak()}</div><div class="k">Day streak</div></div>
-          <div class="stat"><div class="v tnum">${best}</div><div class="k">Active days logged</div></div>
-        </div>
-        <div class="glass-card stack" style="margin-bottom: 24px;">
-          <h3>Last ${shown.length} days</h3>
-          <div class="chart">
-            ${shown.map(d=>`<div class="col ${d.v?'':'empty'}">
-              <span class="v tnum">${d.v||''}</span>
-              <span class="b" style="height:${d.v?Math.max(12,d.v/max*100):4}%"></span>
-              <span class="k">${new Date(d.k+'T00:00:00').toLocaleDateString(undefined,{weekday:'narrow'})}</span>
-            </div>`).join('')}
-          </div>
-          <div class="card flat"><p style="font-weight:600;">${esc(line)}</p></div>
-        </div>
-        <h2 style="margin-bottom: 16px; margin-top: 16px;">AI Insights &amp; Analytics</h2>
-        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px;">
-          <div class="glass-card stack" style="grid-column: 1 / -1; display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; padding: 24px;">
-             <div class="stack">
-               <h3 style="display:flex; align-items:center; gap:8px; font-size:1.25rem;">${icon('sun',20)} Golden Hour</h3>
-               <p style="font-size: 1.1rem;">Tasks before <strong>6 PM</strong> have a <strong>78%</strong> completion rate.</p>
-               <button class="btn sm" style="align-self:flex-start;">Shift tasks to optimal time</button>
-             </div>
-             <div class="stack" style="border-left: 1px solid var(--border); padding-left: 24px;">
-               <h3 style="display:flex; align-items:center; gap:8px; font-size:1.25rem;">${icon('clock',20)} Time Estimate Accuracy</h3>
-               <p>Parent estimate: <strong>20m</strong><br>Actual average: <strong style="color:var(--warn-ink);">35m</strong></p>
-               <button class="btn sm quiet" style="align-self:flex-start;">Suggest better durations</button>
-             </div>
-          </div>
-          <div class="glass-card stack">
-             <h3 style="display:flex; align-items:center; gap:8px;">Starting vs Finishing</h3>
-             <p>Time to start first step: <strong>12 mins</strong>.</p>
-             <p class="small muted">High difficulty starting, but normal completion once started.</p>
-          </div>
-          <div class="glass-card stack">
-             <h3 style="display:flex; align-items:center; gap:8px;">Where they get stuck</h3>
-             <p>Most sessions stop at <strong>Step 3</strong>.</p>
-             <p class="small muted">Typically deferred or abandoned.</p>
-          </div>
-          <div class="glass-card stack">
-             <h3 style="display:flex; align-items:center; gap:8px;">Task Size Analysis</h3>
-             <p><strong>4+ step</strong> tasks are deferred 40% more often.</p>
-             <p class="small muted">Parent will be warned during creation.</p>
-          </div>
-          <div class="glass-card stack">
-             <h3 style="display:flex; align-items:center; gap:8px;">Stuck Reason Analysis</h3>
-             <p>Motivation / Feeling issues are <strong>increasing</strong>.</p>
-             <div style="height: 12px; background: rgba(0,0,0,0.05); border-radius: 6px; display:flex; overflow:hidden; margin: 8px 0;">
-                <div style="width: 20%; background: var(--ok);"></div>
-                <div style="width: 60%; background: var(--warn);"></div>
-                <div style="width: 20%; background: var(--primary);"></div>
-             </div>
-             <div class="small muted" style="display:flex; justify-content:space-between; font-weight:700;">
-               <span style="color:var(--ok-ink);">Thinking</span> <span style="color:var(--warn-ink);">Motivation</span> <span style="color:var(--primary-dark);">Environment</span>
-             </div>
-          </div>
-          <div class="glass-card stack">
-             <h3 style="display:flex; align-items:center; gap:8px;">Independence Tracking</h3>
-             <p>Help requests are <strong>decreasing</strong>.</p>
-             <p class="small muted">-12% this week compared to last week.</p>
-          </div>
-          <div class="glass-card stack">
-             <h3 style="display:flex; align-items:center; gap:8px;">Reward Effectiveness</h3>
-             <p>Rewards are becoming <strong>less effective</strong>.</p>
-             <p class="small muted">Task completion with rewards dropped 8% this month.</p>
-          </div>
-          <div class="glass-card stack" style="grid-column: 1 / -1; display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; padding: 24px;">
-             <div class="stack">
-               <h3 style="display:flex; align-items:center; gap:8px; font-size:1.25rem;">Child Self-Assessment</h3>
-               <p>Child says: <em>"timer helps"</em></p>
-               <p class="small muted">App confirms: Timed sessions have <strong>20% higher</strong> completion.</p>
-             </div>
-             <div class="stack" style="border-left: 1px solid var(--border); padding-left: 24px;">
-               <h3 style="display:flex; align-items:center; gap:8px; font-size:1.25rem;">Difficulty vs Reality</h3>
-               <p>Child consistently rates Maths as <em>"Very hard"</em>, but finishes in under 10 minutes with no deferrals.</p>
-               <p class="small" style="color:var(--warn-ink); font-weight:700; background:var(--warn-wash); padding:4px 8px; border-radius:8px; display:inline-block; align-self:flex-start;">Mismatch flagged</p>
-             </div>
-          </div>
-        </div>
+          <button class="btn sm soft" data-real="/progress">Full report</button></div>
+        ${sum ? `<div class="stats" style="margin-bottom: 24px;">
+          <div class="stat"><div class="v tnum">${sum.tasks_completed}</div><div class="k">Tasks finished</div></div>
+          <div class="stat"><div class="v tnum">${sum.current_streak}</div><div class="k">Day streak</div></div>
+          <div class="stat"><div class="v tnum">${sum.longest_streak}</div><div class="k">Longest streak</div></div>
+        </div>` : `<div class="empty"><p>No progress yet.</p></div>`}
       </div>`;
     }
 
@@ -1522,7 +1435,6 @@ export default function FocusBuddyApp() {
         S.accessory=b.dataset.accessoryPick; save(); render();
         say(`${S.accessory} accessory selected`);
       });
-      on('[data-span]',b=>b.onclick=()=>{S.span=b.dataset.span; save(); render();});
       on('[data-edit]',b=>b.onclick=()=>taskForm(S.tasks.find(t=>t.id===+b.dataset.edit)));
       on('[data-del]',b=>b.onclick=()=>{
         const t=S.tasks.find(x=>x.id===+b.dataset.del);
@@ -1883,6 +1795,10 @@ export default function FocusBuddyApp() {
           return null;
         });
         const backendRole = String(me?.role || '').split('.').pop().toUpperCase();
+        if (me?.child) {
+          S.childId = me.child.id;
+          S.child.name = me.child.name || '';
+        }
         const accountRole = uiRoleFor(backendRole);
         if (accountRole && S.role !== accountRole) {
           S.role = accountRole;
@@ -1940,7 +1856,7 @@ export default function FocusBuddyApp() {
 
         // Tasks -> prototype task shape (keeps Today/Home/Tasks screens working).
         if (tasksRes.status === 'fulfilled') {
-          if (rawTasks.length) {
+          {
             const prio = n => n >= 3 ? 'High' : n === 1 ? 'Low' : 'Normal';
             const hhmm = v => {
               if (!v) return '';
@@ -1985,7 +1901,9 @@ export default function FocusBuddyApp() {
         }
 
         // Progress summary -> authoritative streak + points.
+        S.summary = null;
         if (summaryRes.status === 'fulfilled' && summaryRes.value) {
+          S.summary = summaryRes.value;
           S.backendStreak = summaryRes.value.current_streak || 0;
           S.points = Math.max(S.points, (summaryRes.value.tasks_completed || 0) * 50);
         }
@@ -2006,7 +1924,7 @@ export default function FocusBuddyApp() {
         // Backend notifications -> recent updates feed.
         if (notesRes.status === 'fulfilled') {
           const rawNotes = asList(notesRes.value);
-          if (rawNotes.length) {
+          {
             S.notes = rawNotes.map(n => {
               const st = String(n.status || '').split('.').pop().toUpperCase();
               const when = n.scheduled_at
