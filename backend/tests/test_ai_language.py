@@ -102,3 +102,32 @@ def test_breakdown_cache_is_per_language():
     a = ai_service.AIService._breakdown_cache_key(1, "t", "d", 8, "", "en")
     b = ai_service.AIService._breakdown_cache_key(1, "t", "d", 8, "", "hi")
     assert a != b
+
+
+def test_hindi_register_child_uses_tum_and_rejects_aap():
+    from app.ai.language import language_instruction, matches
+    child = language_instruction("hi", "child")
+    assert "तुम" in child and "gender" in child
+    assert "आप" in language_instruction("hi", "caregiver")
+    assert language_instruction("en", "child") == language_instruction("en", "caregiver")
+    assert matches("अपनी किताब खोलो।", "hi", "child")
+    assert not matches("अपनी किताब खोलें, आप तैयार हैं।", "hi", "child")
+    assert not matches("आपका बैग तैयार करो।", "hi", "child")
+    assert matches("आपस में बात करो।", "hi", "child")  # आपस is not आप
+    assert matches("आप अपने बच्चे की मदद करें।", "hi", "caregiver")
+
+
+def test_child_hindi_reply_with_aap_falls_back(monkeypatch):
+    """A child-facing Hindi reply addressed with आप is retried, then replaced."""
+    from app.services.ai_service import AIService
+    calls = []
+
+    class Provider:
+        def generate_json(self, *a, **k):
+            calls.append(1)
+            return {"text": "आप अपना बैग खोलें।"}
+
+    monkeypatch.setattr("app.services.ai_service.get_ai_provider", lambda: Provider())
+    monkeypatch.setattr(AIService, "_input_checked", staticmethod(lambda text: True), raising=False)
+    out = AIService._generate("test", "system", "user", lambda d: d, lambda d: [d["text"]], "hi", "child")
+    assert out is None and len(calls) == 2

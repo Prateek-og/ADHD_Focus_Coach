@@ -24,6 +24,7 @@ from app.ai import fallbacks
 from app.ai.language import (
     check_language,
     language_instruction,
+    RULE_VERSION as LANGUAGE_RULE_VERSION,
     matches as language_matches,
     normalize as normalize_language,
 )
@@ -75,19 +76,21 @@ class AIService:
             return False
 
     @staticmethod
-    def _generate(kind: str, system_prompt: str, user_prompt: str, validate, to_texts, language: str):
+    def _generate(kind: str, system_prompt: str, user_prompt: str, validate, to_texts, language: str,
+                  audience: str = "child"):
         """
         Ask the provider in the target language (one retry), validate the JSON
         and the language rule, then run the output safety check. Returns None
         on any failure so the caller uses its fixed fallback lines.
         """
-        system_prompt = system_prompt + language_instruction(language)
+        # All current AI text (steps, simplified steps) is read by the child.
+        system_prompt = system_prompt + language_instruction(language, audience)
         result = None
         for attempt in (1, 2):
             try:
                 raw = get_ai_provider().generate_json(system_prompt, user_prompt)
                 candidate = validate(raw)
-                check_language(to_texts(candidate), language)
+                check_language(to_texts(candidate), language, audience)
                 result = candidate
                 break
             except Exception as exc:
@@ -118,6 +121,7 @@ class AIService:
             "provider": settings.ai_provider,
             "model": settings.ai_model,
             "prompt_version": settings.AI_PROMPT_VERSION,
+            "language_rule": LANGUAGE_RULE_VERSION,
         }
         raw = json.dumps(payload, sort_keys=True, ensure_ascii=False)
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()

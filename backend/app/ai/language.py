@@ -5,12 +5,21 @@ in Devanagari. No Hinglish, no romanized Hindi.
 Every prompt states the target language (language_instruction), and every
 reply is checked (check_language). A rejected reply is retried once, then the
 fixed fallback lines in that language are used (app/ai/fallbacks.py).
+
+Hindi register depends on who reads the text: a child is addressed as तुम,
+with gender-neutral phrasing (the child's gender is not stored); a caregiver
+is addressed as आप. Child-facing Hindi that uses आप is rejected.
 """
 
 import re
 
 SUPPORTED = ("en", "hi")
 DEFAULT = "en"
+AUDIENCES = ("child", "caregiver")
+
+# Part of the AI cache key: bump when the rule changes, so replies written
+# under an older rule are not served from the cache.
+RULE_VERSION = "2"  # 2: Hindi तुम for the child, आप for the caregiver
 
 LATIN = re.compile(r"[A-Za-z]")
 DEVANAGARI = re.compile(r"[ऀ-ॿ]")
@@ -31,6 +40,23 @@ _INSTRUCTIONS = {
 }
 
 
+_HINDI_REGISTER = {
+    "child": (
+        " The reader is a child: address them as तुम (for example करो, लिखो, देखो), "
+        "never आप or तू. The child's gender is not known, so avoid gendered verb "
+        "forms about the child (such as गया/गई, सकता/सकती, रहा/रही); prefer short "
+        "instructions and impersonal phrasing."
+    ),
+    "caregiver": (
+        " The reader is a parent or caregiver: address them respectfully as आप "
+        "(for example करें, देखें)."
+    ),
+}
+
+# आप, आपका, आपकी, आपके, आपको, आपने, आपसे as whole words (not आपस, आपत्ति).
+_AAP = re.compile(r"(?<![ऀ-ॿ])आप(?:का|की|के|को|ने|से)?(?![ऀ-ॿ])")
+
+
 class LanguageRuleError(ValueError):
     pass
 
@@ -40,20 +66,29 @@ def normalize(language: str | None) -> str:
     return lang if lang in SUPPORTED else DEFAULT
 
 
-def language_instruction(language: str) -> str:
-    return _INSTRUCTIONS[normalize(language)]
+def normalize_audience(audience: str | None) -> str:
+    return audience if audience in AUDIENCES else "child"
 
 
-def matches(text: str, language: str) -> bool:
-    """True if text obeys the language rule for language."""
+def language_instruction(language: str, audience: str = "child") -> str:
+    lang = normalize(language)
+    if lang == "hi":
+        return _INSTRUCTIONS["hi"] + _HINDI_REGISTER[normalize_audience(audience)]
+    return _INSTRUCTIONS[lang]
+
+
+def matches(text: str, language: str, audience: str = "child") -> bool:
+    """True if text obeys the language rule for language and reader."""
     if normalize(language) == "hi":
-        return not LATIN.search(text) and bool(DEVANAGARI.search(text))
+        if LATIN.search(text) or not DEVANAGARI.search(text):
+            return False
+        return not (normalize_audience(audience) == "child" and _AAP.search(text))
     return not DEVANAGARI.search(text)
 
 
-def check_language(texts: list[str], language: str) -> None:
+def check_language(texts: list[str], language: str, audience: str = "child") -> None:
     for text in texts:
-        if not matches(text, language):
+        if not matches(text, language, audience):
             raise LanguageRuleError(
                 f"AI reply broke the {normalize(language)!r} language rule: {text[:80]!r}"
             )
