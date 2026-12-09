@@ -8,7 +8,7 @@ import path from 'node:path';
 const appDir = new URL('../src/app/', import.meta.url);
 const sources = fs.readdirSync(appDir, { recursive: true })
   .filter((f) => f.endsWith('.js'))
-  .map((f) => [f, fs.readFileSync(new URL(f.replace(/\/g, '/'), appDir), 'utf8')]);
+  .map((f) => [f, fs.readFileSync(new URL(f.split(path.sep).join('/'), appDir), 'utf8')]);
 
 test('no "saved locally" fallbacks or local-only tasks', () => {
   for (const [file, src] of sources) {
