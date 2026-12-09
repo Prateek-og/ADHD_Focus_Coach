@@ -288,10 +288,6 @@ export default function FocusBuddyApp() {
       t: s.description, m: s.estimated_minutes || 5,
       id: s.id, pos: s.position, status: stepStatus(s),
     });
-    const nextLocalId = () => {
-      if(S.nextLocalId === undefined) S.nextLocalId = -1;
-      return S.nextLocalId--;
-    };
     const unfinishedSteps = steps => (steps || []).filter(
       s => !['COMPLETED','SKIPPED'].includes(stepStatus(s))
     );
@@ -370,6 +366,12 @@ export default function FocusBuddyApp() {
       // collectible there instead of leaving an empty canvas host.
       maybeMountCollectible();
       const f=dlg.querySelector(focus)||dlg.querySelector('button'); if(f) f.focus();
+    }
+    // Something didn't save: say so plainly (nothing is kept "locally").
+    function showSaveError(message){
+      openDialog(`<h2 id="dlg-title">Not saved</h2><p>${esc(message)}</p>
+        <button class="btn block" id="save-err-ok">OK</button>`, { focus: '#save-err-ok' });
+      dlg.querySelector('#save-err-ok').onclick = closeDialog;
     }
     function closeDialog(){
       if(!scrim.classList.contains('open')) return;
@@ -560,10 +562,10 @@ export default function FocusBuddyApp() {
             return finishSession(true);
           }
         } catch(err) {
-          console.warn('Could not save step completion to backend:', err.message);
-          // Continue offline so the child is never blocked by a network error.
-          session.backend=false;
-          say('Step saved locally — backend sync unavailable.');
+          console.error('Could not save step completion:', err.message);
+          session.busy=false;
+          showSaveError("That step wasn't saved. Check the connection and press Step done again.");
+          return;
         }
       }
 
@@ -638,42 +640,14 @@ export default function FocusBuddyApp() {
               dlg.querySelector('#stuck-err-ok').onclick = closeDialog;
               return;
             }
-            console.warn('Could not adapt step on backend; using local fallback:', err.message);
-            r==='big' ? decompose() : refine();
+            console.error('Stuck help failed:', err.message);
+            showSaveError("Buddy couldn't change the step right now. Try again, or take a break.");
           }
-        } else {
-          r==='big' ? decompose() : refine();
         }
       });
       dlg.querySelector('[data-a="close"]').onclick=closeDialog;
     }
 
-    function simulateAI(callback) {
-      openDialog(`
-        <div style="padding:40px 0; display:flex; flex-direction:column; align-items:center; gap:32px;">
-          ${AVATAR_STAGE('spin')}
-          <h2 id="dlg-title">Buddy is thinking...</h2>
-        </div>
-      `);
-      dlg.dataset.locked = '1';
-      setTimeout(() => { closeDialog(); callback(); }, 1500);
-    }
-
-    function decompose(){
-      simulateAI(() => {
-        const f=session.items.shift(), half=f.weight/2, m=Math.max(1,Math.round(f.min/2));
-        session.items.unshift({id:f.id+'b',text:f.text+' — second half',min:m,weight:half});
-        session.items.unshift({id:f.id+'a',text:f.text+' — first half',min:m,weight:half});
-        beginStep();
-      });
-    }
-    function refine(){
-      simulateAI(() => {
-        const f=session.items[0];
-        f.text = kid() ? 'Just start: ' + f.text.charAt(0).toLowerCase()+f.text.slice(1) : 'Simplified: ' + f.text;
-        beginStep();
-      });
-    }
     function finishSession(){
       if(!session) return;
       session.fsm='COMPLETED'; clearInterval(session.tick); clearTimeout(session.idle);
@@ -1300,8 +1274,8 @@ export default function FocusBuddyApp() {
         if(btn){ btn.disabled=true; btn.textContent='Saving…'; }
         try{
           if(t){
+            await updateTask(getToken, t.backendId, backendBody);
             Object.assign(t, rec);
-            if(t.backendId) await updateTask(getToken, t.backendId, backendBody);
             save(); render(); say('Task saved');
           } else {
             let created=null, backendSteps=[], stepsSource=null, breakdownError=null;
@@ -1314,22 +1288,19 @@ export default function FocusBuddyApp() {
                 if(childId) S.childId=childId;
               }catch(e){ /* handled below */ }
             }
-            if(childId){
-              try{
-                created=await createTask(getToken,{ child_id:childId, ...backendBody });
-                const made = await makeStepsWithAI(created.id);
-                backendSteps = made.steps; stepsSource = made.source; breakdownError = made.error;
-              }catch(e){
-                console.warn('Could not save task to backend:', e.message);
-                created=null;
-              }
+            if(!childId){
+              showSaveError('Add a child first, then create tasks for them.');
+              return;
             }
+            // Throws on failure: handled below, nothing is kept locally.
+            created=await createTask(getToken,{ child_id:childId, ...backendBody });
+            const made = await makeStepsWithAI(created.id);
+            backendSteps = made.steps; stepsSource = made.source; breakdownError = made.error;
             const localSteps = backendSteps.map(mapStep);
             S.tasks.push({
-              id: created?.id ?? nextLocalId(),
-              backendId: created?.id ?? null,
-              localOnly: !created,
-              childId: childId || null,
+              id: created.id,
+              backendId: created.id,
+              childId,
               status: created?.status || 'PENDING',
               focusState: created?.focus_state || 'INITIATED',
               currentStepPosition: created?.current_step_position ?? null,
@@ -1340,13 +1311,12 @@ export default function FocusBuddyApp() {
               stepsLoaded: true,
             });
             save(); render();
-            say(created ? 'Task added' : 'Task saved locally (backend sync unavailable)');
-            if (created && breakdownError) showStepsError(breakdownError);
+            say('Task added');
+            if (breakdownError) showStepsError(breakdownError);
           }
         }catch(err){
-          console.warn('Task save failed:', err.message);
-          if(t){ Object.assign(t, rec); save(); render(); }
-          say('Task saved locally (backend sync unavailable)');
+          console.error('Task save failed:', err.message);
+          showSaveError("The task couldn't be saved. Nothing was changed. Please try again.");
         }finally{
           if(btn && btn.isConnected){ btn.disabled=false; btn.textContent='Save task'; }
         }
@@ -1446,14 +1416,16 @@ export default function FocusBuddyApp() {
         dlg.querySelector('[data-a="yes"]').onclick=async()=>{
           const btn=dlg.querySelector('[data-a="yes"]');
           if(btn){ btn.disabled=true; btn.textContent='Deleting…'; }
-          let synced=!t.backendId;
-          if(t.backendId){
-            try{ await deleteTask(getToken, t.backendId); synced=true; }
-            catch(err){ console.warn('Could not delete task on backend:', err.message); }
+          try{ await deleteTask(getToken, t.backendId); }
+          catch(err){
+            console.error('Task delete failed:', err.message);
+            closeDialog();
+            showSaveError("The task couldn't be deleted. Please try again.");
+            return;
           }
           S.tasks=S.tasks.filter(x=>x.id!==t.id); if(session&&session.taskId===t.id) endSession();
           save(); closeDialog(); render();
-          say(synced?'Task deleted':'Task deleted locally (backend sync unavailable)');
+          say('Task deleted');
         };
       });
       on('[data-mksteps]',b=>b.onclick=async()=>{
@@ -1535,11 +1507,12 @@ export default function FocusBuddyApp() {
       bind('new',()=>taskForm(null));
       bind('readall',()=>{S.notes.forEach(n=>n.read=true); save(); render();});
       bind('savechild',async ()=>{
-        S.child.name=document.getElementById('c-n').value.trim()||S.child.name;
-        S.child.age=+document.getElementById('c-a').value||S.child.age;
-        S.child.klass=document.getElementById('c-c').value.trim();
-        S.child.description=document.getElementById('c-d').value.trim();
-        save(); render();
+        const edited = {
+          name: document.getElementById('c-n').value.trim() || S.child.name,
+          age: +document.getElementById('c-a').value || S.child.age,
+          klass: document.getElementById('c-c').value.trim(),
+          description: document.getElementById('c-d').value.trim(),
+        };
         // Persist to the backend too. Without this, the next refresh hydrates
         // the old profile from /children and the edit appears to disappear.
         try {
@@ -1552,15 +1525,17 @@ export default function FocusBuddyApp() {
             childId = list[0]?.id || null;
             if(childId) S.childId = childId;
           }
-          if(!childId){ say('Profile saved locally (no backend child yet)'); return; }
+          if(!childId){ showSaveError('Add a child first.'); return; }
           await updateChild(getToken, childId, {
-            name:S.child.name, age:S.child.age,
-            class_name:S.child.klass, description:S.child.description || null,
+            name:edited.name, age:edited.age,
+            class_name:edited.klass, description:edited.description || null,
           });
+          Object.assign(S.child, edited);
+          save(); render();
           say('Profile saved');
         } catch(err) {
-          console.warn('Could not save child profile to backend:', err.message);
-          say('Profile saved locally (backend sync unavailable)');
+          console.error('Child profile save failed:', err.message);
+          showSaveError("The profile couldn't be saved. Your changes were not saved. Please try again.");
         }
       });
       bind('begin',()=>beginStep()); bind('quit',()=>{ endSession(); go('today'); });
@@ -1869,9 +1844,6 @@ export default function FocusBuddyApp() {
             const stepResults = await Promise.allSettled(
               rawTasks.map(t => getTaskSteps(getToken, t.id))
             );
-            // Keep tasks created while the backend was unavailable instead of
-            // silently dropping them on the next refresh.
-            const localOnly = S.tasks.filter(t => t.localOnly);
             S.tasks = rawTasks.map((t, i) => {
               const rawSteps = stepResults[i].status === 'fulfilled' ? stepResults[i].value : [];
               const steps = rawSteps.map(mapStep);
@@ -1895,7 +1867,7 @@ export default function FocusBuddyApp() {
                 backendSteps: rawSteps,
                 stepsLoaded: true,
               };
-            }).concat(localOnly);
+            });
             S.nextId = Math.max(0, ...S.tasks.map(t => Number(t.id) || 0)) + 1;
           }
         }
