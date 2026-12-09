@@ -522,5 +522,8 @@ const en = {
   'dash.ob.saving': 'Saving profile…',
   'dash.ob.saved': 'Profile saved for {name}!',
   'dash.ob.failed': 'Could not save the child profile. Please try again.',
+
+  // Notification messages (same text as backend app/services/notification_text.py)
+  'notify.msg.TASK_REMINDER': 'It\'s time for "{title}".',
 };
 export default en;

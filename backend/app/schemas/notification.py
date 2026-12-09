@@ -27,5 +27,7 @@ class NotificationResponse(BaseModel):
     task_id: int | None
     type: NotificationType
     message: str
+    message_key: str | None = None
+    message_params: dict | None = None
     scheduled_at: datetime
     status: NotificationStatus

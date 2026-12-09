@@ -12,6 +12,7 @@ import { getMe, listChildren, createChild, updateChild, getNotifications,
 import { savePendingTicket, uiRoleFor } from '@/lib/accountSwitch';
 import { isDev, backendErrorMessage } from '@/lib/devErrors';
 import { stepsIntro, stepsChip } from '@/lib/steps';
+import { apiDate } from '@/lib/dates';
 import { generateChildPassword, makeChildUsername } from '@/lib/childLogin';
 import { t as tx, useT, getLanguage, setLanguage, onLanguageChange, LANGUAGES, dateLocale } from '@/i18n';
 import { COLLECTIBLES, ACCESSORIES, getCollectible, getAccessoryAnchor, isAccessoryAllowed, getAccessoryCost, isAccessoryUnlocked } from '@/lib/collectibles';
@@ -764,6 +765,16 @@ export default function FocusBuddyApp() {
     const RECUR_CODES = {'Daily':'DAILY','Weekdays':'WEEKDAYS','Weekly':'WEEKLY','3x a week':'THRICE_WEEKLY'}; // i18n-ignore
     const recurCode = r => RECUR_CODES[r] || String(r || 'DAILY').toUpperCase();
     const noteText = n => n.key ? tx(n.key, n.vars) : (n.msg || '');
+    // Backend notification -> feed item. Text comes from its message code when it
+    // has one (shown in the current language); older rows keep their stored text.
+    const fromBackendNote = n => ({
+      id: n.id, type: n.type, msg: n.message, at: n.scheduled_at,
+      key: n.message_key || null, vars: n.message_params || null,
+    });
+    const noteWhen = n => {
+      const d = apiDate(n.at);
+      return d ? d.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' }) : (n.when || tx('dash.justNow'));
+    };
 
     async function showNotificationsModal() {
       S.notes.forEach(n => { n.read = true; });
@@ -777,13 +788,7 @@ export default function FocusBuddyApp() {
       }
 
       const allNotes = (Array.isArray(backendNotes) && backendNotes.length > 0)
-        ? backendNotes.map(n => ({
-            id: n.id,
-            msg: n.message,
-            when: n.scheduled_at ? new Date(n.scheduled_at).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' }) : tx('dash.notes.recent'),
-            type: n.type,
-            read: true
-          }))
+        ? backendNotes.map(n => ({ ...fromBackendNote(n), read: true }))
         : S.notes;
 
       openDialog(`
@@ -809,7 +814,7 @@ export default function FocusBuddyApp() {
                 </span>
                 <div style="flex:1;">
                   <div style="font-size:0.95rem; font-weight:700; color:var(--text-main, #ffffff); line-height:1.4;">${esc(noteText(n))}</div>
-                  <div style="font-size:0.75rem; color:var(--text-muted, #94a3b8); font-weight:600; margin-top:4px;">${esc(n.when || tx('dash.justNow'))}</div>
+                  <div style="font-size:0.75rem; color:var(--text-muted, #94a3b8); font-weight:600; margin-top:4px;">${esc(noteWhen(n))}</div>
                 </div>
               </div>
             `).join('')}
@@ -1170,7 +1175,7 @@ export default function FocusBuddyApp() {
             ${S.notes.slice(0,4).map(n=>`<div class="note ${n.read?'read':''}">
               <span class="dot"></span>
               <div><div style="font-weight:700; margin-bottom:4px;">${esc(noteText(n))}</div>
-              <div class="small muted">${esc(tx(`notify.${n.type}`))} · ${esc(n.when || tx('dash.justNow'))}</div></div>
+              <div class="small muted">${esc(tx(`notify.${n.type}`))} · ${esc(noteWhen(n))}</div></div>
             </div>`).join('')}
           </div>
         </div>
@@ -1869,7 +1874,8 @@ export default function FocusBuddyApp() {
             const prio = n => n >= 3 ? 'HIGH' : n === 1 ? 'LOW' : 'NORMAL';
             const hhmm = v => {
               if (!v) return '';
-              const d = new Date(v);
+              const d = apiDate(v);
+              if (!d) return '';
               return Number.isNaN(d.getTime()) ? '' :
                 `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
             };
@@ -1929,13 +1935,7 @@ export default function FocusBuddyApp() {
           {
             S.notes = rawNotes.map(n => {
               const st = String(n.status || '').split('.').pop().toUpperCase();
-              const when = n.scheduled_at
-                ? new Date(n.scheduled_at).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })
-                : '';
-              return {
-                id: n.id, type: n.type, msg: n.message, when,
-                read: st === 'READ' || st === 'CANCELLED',
-              };
+              return { ...fromBackendNote(n), read: st === 'READ' || st === 'CANCELLED' };
             });
           }
         }

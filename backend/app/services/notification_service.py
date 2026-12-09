@@ -17,12 +17,22 @@ from app.models.task import Task
 from app.models.child import Child
 from app.models.user import User, UserRole
 from app.workers.queue import schedule_notification, cancel_notification_job
+from app.services import notification_text
 
 logger = logging.getLogger(__name__)
 
 EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
 DEVICE_NOT_REGISTERED = "DeviceNotRegistered"
 
+
+
+def _recipient_language(child: Child, user_id: int | None) -> str:
+    """The child's language when the child receives it. Caregivers choose
+    their language in the browser only, so their stored text is English;
+    the web app shows the message code in the caregiver's language."""
+    if user_id is not None and user_id == child.user_id:
+        return child.language or "en"
+    return "en"
 
 class NotificationService:
     # ---------------------------------------------------------
@@ -198,16 +208,18 @@ class NotificationService:
             return None
 
         target_user_id = child.user_id or child.caregiver_id
+        key, params, message = notification_text.task_reminder(
+            task.title, _recipient_language(child, target_user_id)
+        )
 
         notification = Notification(
             user_id=target_user_id,
             child_id=child.id,
             task_id=task.id,
             type=NotificationType.TASK_REMINDER,
-            message=(
-                f"Reminder: '{task.title}' is scheduled for "
-                f"{task.scheduled_at.strftime('%H:%M')}"
-            ),
+            message=message,
+            message_key=key,
+            message_params=params,
             scheduled_at=task.scheduled_at,
             status=NotificationStatus.PENDING,
         )
@@ -247,11 +259,13 @@ class NotificationService:
         if task.scheduled_at:
             if pending_notifs:
                 for notification in pending_notifs:
-                    notification.scheduled_at = task.scheduled_at
-                    notification.message = (
-                        f"Reminder: '{task.title}' is scheduled for "
-                        f"{task.scheduled_at.strftime('%H:%M')}"
+                    key, params, message = notification_text.task_reminder(
+                        task.title, _recipient_language(child, notification.user_id)
                     )
+                    notification.scheduled_at = task.scheduled_at
+                    notification.message = message
+                    notification.message_key = key
+                    notification.message_params = params
 
                 db.commit()
 

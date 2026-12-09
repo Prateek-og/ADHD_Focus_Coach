@@ -5,6 +5,7 @@ import { useAuth } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import { listChildren, listTasks, deleteTask, breakdownTask, getTaskSteps } from "@/lib/api";
 import { useT, dateLocale, useLanguage } from "@/i18n";
+import { apiDate } from "@/lib/dates";
 
 const PRIORITY_KEYS = { 1: "priority.LOW", 2: "priority.NORMAL", 3: "priority.HIGH" };
 
@@ -273,7 +274,7 @@ export default function TasksPage() {
                   </div>
                   <div className="text-sm font-bold text-text-muted mb-3">
                     {t('common.minutesShort', { n: task.estimated_minutes || '?' })}
-                    {task.scheduled_at ? ` · ${new Date(task.scheduled_at).toLocaleString(dateLocale(lang), { dateStyle: 'short', timeStyle: 'short' })}` : ''}
+                    {task.scheduled_at ? ` · ${apiDate(task.scheduled_at)?.toLocaleString(dateLocale(lang), { dateStyle: 'short', timeStyle: 'short' })}` : ''}
                     {task.recurrence && task.recurrence !== 'NONE' ? ` · ${t(`recurrence.${String(task.recurrence).toUpperCase()}`)}` : ''}
                     {PRIORITY_KEYS[task.priority] && task.priority !== 2 ? ` · ${t(PRIORITY_KEYS[task.priority])}` : ''}
                   </div>

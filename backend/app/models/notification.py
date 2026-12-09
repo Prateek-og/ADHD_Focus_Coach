@@ -1,7 +1,7 @@
 import enum
 from datetime import datetime
 
-from sqlalchemy import DateTime, Enum, ForeignKey, String, Index
+from sqlalchemy import JSON, DateTime, Enum, ForeignKey, String, Index
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -51,6 +51,11 @@ class Notification(Base):
         String(500),
         nullable=False,
     )
+
+    # Message code + parameters so each reader sees it in their language
+    # (app/services/notification_text.py). Null for free-text messages.
+    message_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    message_params: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     scheduled_at: Mapped[datetime] = mapped_column(
         DateTime,

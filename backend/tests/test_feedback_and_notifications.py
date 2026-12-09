@@ -230,3 +230,73 @@ def test_telemetry_rate_limiting(client: TestClient, child_user: User, monkeypat
     response = client.post("/telemetry/events", json=payload, headers=headers)
     assert response.status_code == 429
     assert "rate limit exceeded" in response.json()["detail"].lower()
+
+
+def _schedule_task(client, caregiver, child, title):
+    headers = make_auth_header(caregiver.clerk_user_id)
+    res = client.post(
+        "/tasks",
+        json={"child_id": child.id, "title": title,
+              "scheduled_at": (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat()},
+        headers=headers,
+    )
+    assert res.status_code == 201
+    return res.json()["id"]
+
+
+def test_task_reminder_has_message_code_and_child_language(
+    client: TestClient, caregiver: User, child_user: User, child: Child, db: Session
+):
+    """Reminders carry a code + params for the web app, and stored text in the
+    child's language (the child receives them). No clock time in UTC."""
+    child.language = "hi"
+    db.commit()
+    task_id = _schedule_task(client, caregiver, child, "Pack school bag")
+    notif = db.query(Notification).filter_by(task_id=task_id).first()
+    assert notif.message_key == "notify.msg.TASK_REMINDER"
+    assert notif.message_params == {"title": "Pack school bag"}
+    assert notif.message == '"Pack school bag" का समय हो गया है।'
+
+    # Renaming the task updates the code params and the text.
+    client.patch(f"/tasks/{task_id}", json={"title": "Pack the bag",
+                 "scheduled_at": (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat()},
+                 headers=make_auth_header(caregiver.clerk_user_id))
+    db.refresh(notif)
+    assert notif.message_params == {"title": "Pack the bag"}
+
+    listed = client.get("/notifications", headers=make_auth_header(child_user.clerk_user_id)).json()
+    mine = [n for n in (listed if isinstance(listed, list) else listed.get("items", [])) if n["id"] == notif.id]
+    assert mine and mine[0]["message_key"] == "notify.msg.TASK_REMINDER"
+
+
+def test_reminder_text_is_english_for_an_english_child(
+    client: TestClient, caregiver: User, child: Child, db: Session
+):
+    task_id = _schedule_task(client, caregiver, child, "Read a book")
+    notif = db.query(Notification).filter_by(task_id=task_id).first()
+    assert notif.message == 'It\'s time for "Read a book".'
+
+
+def test_notification_text_catalog_obeys_language_rule():
+    from app.ai.language import matches
+    from app.services.notification_text import _MESSAGES, render
+    for key, texts in _MESSAGES.items():
+        assert set(texts) == {"en", "hi"}, key
+        assert matches(render(key, {"title": "काम"}, "hi"), "hi"), key
+        assert matches(render(key, {"title": "task"}, "en"), "en"), key
+
+
+def test_notification_text_matches_frontend_locales():
+    """The web app's copy of each notification sentence is identical."""
+    import ast
+    import re
+    from pathlib import Path
+    from app.services.notification_text import _MESSAGES
+
+    locales = Path(__file__).resolve().parents[2] / "frontend" / "src" / "i18n" / "locales"
+    for lang in ("en", "hi"):
+        source = (locales / f"{lang}.mjs").read_text(encoding="utf-8")
+        for key, texts in _MESSAGES.items():
+            m = re.search(r"^\s*'" + re.escape(key) + r"':\s*('(?:[^'\\]|\\.)*'),", source, re.M)
+            assert m, (lang, key)
+            assert ast.literal_eval(m.group(1)) == texts[lang], (lang, key)

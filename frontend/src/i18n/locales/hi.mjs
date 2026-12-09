@@ -522,5 +522,8 @@ const hi = {
   'dash.ob.saving': 'प्रोफ़ाइल सहेजी जा रही है…',
   'dash.ob.saved': '{name} की प्रोफ़ाइल सहेजी गई!',
   'dash.ob.failed': 'बच्चे की प्रोफ़ाइल सहेजी नहीं जा सकी। कृपया फिर से कोशिश करें।',
+
+  // Notification messages (same text as backend app/services/notification_text.py)
+  'notify.msg.TASK_REMINDER': '"{title}" का समय हो गया है।',
 };
 export default hi;
