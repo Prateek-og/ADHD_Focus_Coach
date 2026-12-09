@@ -70,3 +70,12 @@ def test_ai_uses_the_childs_language(client: TestClient, caregiver: User, child:
     db.add(t); db.commit()
     r = client.post(f"/tasks/{t.id}/breakdown", headers=make_auth_header(caregiver.clerk_user_id))
     assert [s["description"] for s in r.json()] == [x for x, _ in fallbacks.breakdown_steps("hi")]
+
+
+def test_export_gives_preferences_as_codes(client: TestClient, caregiver: User, child: Child, db: Session):
+    from app.models.child_ai_context import ChildAIContext
+    from app.services.feedback_service import HELPED_BY_PREFERENCES
+    text = "; ".join([HELPED_BY_PREFERENCES["TIMER"], HELPED_BY_PREFERENCES["SMALL_STEPS"]])
+    db.add(ChildAIContext(child_id=child.id, preferences=text)); db.commit()
+    r = client.get(f"/children/{child.id}/export", headers=make_auth_header(caregiver.clerk_user_id))
+    assert r.json()["preference_codes"] == ["TIMER", "SMALL_STEPS"]

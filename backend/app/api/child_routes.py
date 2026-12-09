@@ -35,6 +35,7 @@ from app.models.task import Task, TaskStatus
 from app.models.feedback import Feedback
 from app.models.child_ai_context import ChildAIContext
 from app.models.user import User, UserRole
+from app.services.feedback_service import preference_codes
 from app.schemas.child import (
     ChildCreate,
     ChildUpdate,
@@ -393,4 +394,5 @@ def export_child_data(
         completed_tasks=completed_tasks,
         total_feedback=len(feedbacks),
         preferences=context.preferences if context else None,
+        preference_codes=preference_codes(context.preferences if context else None),
     )

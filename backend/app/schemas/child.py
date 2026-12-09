@@ -67,3 +67,5 @@ class ChildExportResponse(BaseModel):
     completed_tasks: int
     total_feedback: int
     preferences: str | None = None
+    # helped_by codes (SMALL_STEPS, TIMER, ...) for showing preferences in any language.
+    preference_codes: list[str] = []

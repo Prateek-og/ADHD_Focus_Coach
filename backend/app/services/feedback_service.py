@@ -41,6 +41,17 @@ HELPED_BY_PREFERENCES = {
 }
 
 
+def preference_codes(preference_text: str | None) -> list[str]:
+    """
+    The helped_by codes behind a stored preference text, in the same order.
+    Lets the app show learned preferences in the child's language instead of
+    the English sentences kept for the AI prompt.
+    """
+    by_sentence = {sentence: code for code, sentence in HELPED_BY_PREFERENCES.items()}
+    parts = [p.strip() for p in (preference_text or "").split(";")]
+    return [by_sentence[p] for p in parts if p in by_sentence]
+
+
 def derive_preferences(feedback_rows: list[Feedback]) -> list[str]:
     """
     Derive up to three preference rules from newest-first feedback rows.
