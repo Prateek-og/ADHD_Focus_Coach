@@ -11,36 +11,14 @@ import {
   getChildFeedback,
   listTasks,
 } from "@/lib/api";
-
-const HELPED_BY_LABELS = {
-  SMALL_STEPS: "Chhote steps",
-  TIMER: "Timer",
-  ENCOURAGEMENT: "Encouragement",
-  SHORT_BREAKS: "Chhote breaks",
-  QUIET_SPACE: "Quiet space",
-};
-
-const HARDEST_PART_LABELS = {
-  GETTING_STARTED: "Shuru karna",
-  UNDERSTANDING: "Samajhna",
-  STAYING_FOCUSED: "Dhyan rakhna",
-  REMEMBERING_NEXT_STEP: "Agla step yaad rakhna",
-  NOTHING_DIFFICULT: "Kuch mushkil nahi tha",
-};
-
-const FOCUS_LEVEL_LABELS = {
-  ALMOST_WHOLE_TIME: "Lagbhag poora time",
-  MOST_OF_THE_TIME: "Zyada tar time",
-  SOMETIMES: "Kabhi kabhi",
-  LITTLE_OF_THE_TIME: "Thoda sa time",
-  HARD_TO_FOCUS: "Focus mushkil raha",
-};
+import { useT } from "@/i18n";
 
 function asList(data) {
   return Array.isArray(data) ? data : data?.items || data?.children || [];
 }
 
-function topAnswer(rows, key, labels) {
+/** Most common answer for a feedback field: {code, count}. */
+function topAnswer(rows, key) {
   const counts = {};
   rows.forEach((row) => {
     const value = row?.[key];
@@ -48,20 +26,18 @@ function topAnswer(rows, key, labels) {
   });
   const [entry] = Object.entries(counts).sort((a, b) => b[1] - a[1]);
   if (!entry) return null;
-  return {
-    label: labels[entry[0]] || entry[0].replace(/_/g, " ").toLowerCase(),
-    count: entry[1],
-  };
+  return { code: entry[0], count: entry[1] };
 }
 
 function ReportHeader() {
+  const t = useT();
   return (
     <header className="report-header">
       <div>
-        <h1>Progress</h1>
-        <p>Real data from focus sessions and feedback.</p>
+        <h1>{t('progress.title')}</h1>
+        <p>{t('progress.subtitle')}</p>
       </div>
-      <Link className="btn quiet sm report-back" href="/" aria-label="Back to dashboard">←</Link>
+      <Link className="btn quiet sm report-back" href="/" aria-label={t('progress.back')}>←</Link>
     </header>
   );
 }
@@ -81,6 +57,7 @@ function InsightCard({ icon, title, primary, secondary, warn = false }) {
 
 export default function ProgressPage() {
   const { getToken, isLoaded, isSignedIn } = useAuth();
+  const t = useT();
 
   const [children, setChildren] = useState([]);
   const [selectedChildId, setSelectedChildId] = useState(null);
@@ -136,7 +113,7 @@ export default function ProgressPage() {
   }, [fetchData]);
 
   if (!isLoaded || loading) {
-    return <main className="report-main"><div className="report-page">Loading progress…</div></main>;
+    return <main className="report-main"><div className="report-page">{t('progress.loading')}</div></main>;
   }
 
   const total = exportData?.total_tasks ?? summary?.tasks_total ?? 0;
@@ -146,13 +123,12 @@ export default function ProgressPage() {
   const avgMinutes = progress?.average_completion_minutes
     ? Math.round(progress.average_completion_minutes)
     : null;
-  const topHelped = topAnswer(feedback, "helped_by", HELPED_BY_LABELS);
-  const topHardest = topAnswer(feedback, "hardest_part", HARDEST_PART_LABELS);
-  const topFocus = topAnswer(feedback, "focus_level", FOCUS_LEVEL_LABELS);
-  const preferences = exportData?.preferences
-    ? exportData.preferences.split(";").map((s) => s.trim()).filter(Boolean)
-    : [];
-  const recentSummary = summary?.recent_summary || progress?.recent_summary || null;
+  const answer = (field, top) => top
+    ? t("progress.answerCount", { label: t(`feedback.${field}.${top.code}`), n: top.count })
+    : null;
+  const topHelped = topAnswer(feedback, "helped_by");
+  const topHardest = topAnswer(feedback, "hardest_part");
+  const topFocus = topAnswer(feedback, "focus_level");
 
   return (
     <main className="report-main">
@@ -168,72 +144,69 @@ export default function ProgressPage() {
                 onClick={() => setSelectedChildId(c.id)}
                 className={`report-chip${c.id === selectedChildId ? " active" : ""}`}
               >
-                {c.name || `Child #${c.id}`}
+                {c.name || t("progress.childFallback", { id: c.id })}
               </button>
             ))}
           </div>
         )}
 
-        {recentSummary && <div className="glass-card report-summary">{recentSummary}</div>}
-
         <div className="stats report-stats">
           <div className="stat report-stat">
             <div className="v tnum">{total}</div>
-            <div className="k">Total Tasks</div>
+            <div className="k">{t('progress.stat.total')}</div>
           </div>
           <div className="stat report-stat">
             <div className="v tnum">{completed}</div>
-            <div className="k">Completed</div>
+            <div className="k">{t('progress.stat.completed')}</div>
           </div>
           <div className="stat report-stat">
             <div className="v tnum">{summary?.current_streak ?? 0}</div>
-            <div className="k">Current Streak</div>
+            <div className="k">{t('progress.stat.streak')}</div>
           </div>
           <div className="stat report-stat">
             <div className="v tnum">{summary?.steps_completed ?? 0}</div>
-            <div className="k">Steps Done</div>
+            <div className="k">{t('progress.stat.steps')}</div>
           </div>
         </div>
 
-        <h2 className="report-section-title">AI Insights &amp; Analytics</h2>
+        <h2 className="report-section-title">{t('progress.insights')}</h2>
 
         <div className="report-insights">
           <InsightCard
             icon="🎯"
-            title="Completion Rate"
-            primary={completionPct === null ? "Abhi data nahi" : `${completionPct}%`}
-            secondary={completionPct === null ? undefined : `${completed} of ${total} tasks complete`}
+            title={t("progress.completion.title")}
+            primary={completionPct === null ? t("progress.noData") : `${completionPct}%`}
+            secondary={completionPct === null ? undefined : t("progress.completion.secondary", { completed, total })}
           />
           <InsightCard
             icon="⏳"
-            title="Still To Do"
-            primary={`${pending} tasks`}
-            secondary={`${tasks.length} tasks loaded from backend`}
+            title={t("progress.todo.title")}
+            primary={t("progress.todo.primary", { n: pending })}
+            secondary={t("progress.todo.secondary", { n: tasks.length })}
             warn={pending > 0}
           />
           <InsightCard
             icon="🧩"
-            title="Steps Completed"
-            primary={`${summary?.steps_completed ?? 0} steps`}
-            secondary={avgMinutes ? `Avg ${avgMinutes} min from creation to finish` : undefined}
+            title={t("progress.steps.title")}
+            primary={t("progress.steps.primary", { n: summary?.steps_completed ?? 0 })}
+            secondary={avgMinutes ? t("progress.steps.secondary", { n: avgMinutes }) : undefined}
           />
           <InsightCard
             icon="🤝"
-            title="What Helped Most"
-            primary={topHelped ? `${topHelped.label} (${topHelped.count}×)` : "Feedback abhi nahi mila"}
-            secondary={topHelped ? `From ${feedback.length} feedback answers` : "Feedback form complete karne par yahan dikhega."}
+            title={t("progress.helped.title")}
+            primary={answer("helped_by", topHelped) || t("progress.helped.none")}
+            secondary={topHelped ? t("progress.helped.from", { n: feedback.length }) : t("progress.helped.hint")}
           />
           <InsightCard
             icon="🧗"
-            title="Hardest Part"
-            primary={topHardest ? `${topHardest.label} (${topHardest.count}×)` : "Abhi data nahi"}
-            secondary={topHardest ? "Most common answer in post-task feedback" : undefined}
+            title={t("progress.hardest.title")}
+            primary={answer("hardest_part", topHardest) || t("progress.noData")}
+            secondary={topHardest ? t("progress.hardest.secondary") : undefined}
           />
           <InsightCard
             icon="🔍"
-            title="Focus Level"
-            primary={topFocus ? `${topFocus.label} (${topFocus.count}×)` : "Abhi data nahi"}
-            secondary={preferences.length ? `Learned: ${preferences.join(", ")}` : undefined}
+            title={t("progress.focus.title")}
+            primary={answer("focus_level", topFocus) || t("progress.noData")}
           />
         </div>
       </div>

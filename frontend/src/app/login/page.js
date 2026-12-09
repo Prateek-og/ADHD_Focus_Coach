@@ -6,6 +6,8 @@ import { useEffect, useState, useRef, Suspense } from "react";
 import { loginAction, AFTER_SIGN_UP_URL, AFTER_SIGN_IN_URL, SIGN_UP_URL, SIGN_IN_URL } from "@/lib/authFlow";
 import { onboardUser, getMe } from "@/lib/api";
 import { takePendingTicket } from "@/lib/accountSwitch";
+import { useT, useLanguage, setLanguage } from "@/i18n";
+import LanguageSwitch from "@/i18n/LanguageSwitch";
 
 function LoginContent({ defaultMode = "login" }) {
   const router = useRouter();
@@ -15,6 +17,8 @@ function LoginContent({ defaultMode = "login" }) {
   const justSignedUp = searchParams?.get("done") === "1";
   const { isSignedIn, isLoaded, getToken, signOut } = useAuth();
   const { user } = useUser();
+  const t = useT();
+  const lang = useLanguage();
   const [authMode, setAuthMode] = useState(urlMode === "signup" ? "signup" : "login");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -38,25 +42,28 @@ function LoginContent({ defaultMode = "login" }) {
     const pending = takePendingTicket(window.sessionStorage);
     if (!pending) return;
     (async () => {
-      setStatus("Switching account…");
+      setStatus(t("login.switching"));
       const { error: ticketError } = await signIn.ticket({ ticket: pending.ticket });
       if (ticketError) {
+        console.error("Account switch failed:", ticketError.message || ticketError.code);
         setStatus("");
-        setError(`Could not switch account: ${ticketError.message || ticketError.code || "unknown error"}`);
+        setError(t("login.switchFailed"));
         return;
       }
       if (signIn.status === "complete") {
         const { error: finalizeError } = await signIn.finalize();
         if (finalizeError) {
+          console.error("Account switch failed:", finalizeError.message);
           setStatus("");
-          setError(`Could not switch account: ${finalizeError.message || "unknown error"}`);
+          setError(t("login.switchFailed"));
         }
       } else {
+        console.error("Account switch failed, sign-in status:", signIn.status);
         setStatus("");
-        setError(`Could not switch account (sign-in status: ${signIn.status}).`);
+        setError(t("login.switchFailed"));
       }
     })();
-  }, [isLoaded, isSignedIn, signIn]);
+  }, [isLoaded, isSignedIn, signIn, t]);
 
   // After Clerk sign-in completes, onboard and redirect
   useEffect(() => {
@@ -66,7 +73,7 @@ function LoginContent({ defaultMode = "login" }) {
       syncedRef.current = true;
       setSyncing(true);
       setError("");
-      setStatus("Syncing with backend…");
+      setStatus(t("login.syncing"));
 
       try {
         // Existing accounts (including child accounts created by a caregiver)
@@ -91,12 +98,14 @@ function LoginContent({ defaultMode = "login" }) {
 
         const sessionData = {
           email: user?.primaryEmailAddress?.emailAddress || "",
-          name: user?.firstName || user?.username || "User",
+          name: user?.firstName || user?.username || "",
           role: userRole === "CAREGIVER" ? "caregiver" : "child",
           userId: me?.id,
           clerkUserId: me?.clerk_user_id,
         };
         localStorage.setItem("focus-buddy-session", JSON.stringify(sessionData));
+        // A child account always uses the language its caregiver chose.
+        if (me?.child?.language) setLanguage(me.child.language);
 
         // The Family Profile form is a one-time step shown only right after a
         // new caregiver account is created. Store a per-user flag so existing
@@ -109,11 +118,12 @@ function LoginContent({ defaultMode = "login" }) {
           );
         }
 
-        setStatus("Welcome! Redirecting…");
+        setStatus(t("login.welcome"));
         router.push("/");
       } catch (e) {
         syncedRef.current = false;
-        setError(e.message);
+        console.error("Sign-in sync with the backend failed:", e.message);
+        setError(t("login.syncFailed"));
         setStatus("");
       } finally {
         setSyncing(false);
@@ -121,7 +131,7 @@ function LoginContent({ defaultMode = "login" }) {
     }
 
     syncWithBackend();
-  }, [isLoaded, action, getToken, user, justSignedUp, router]);
+  }, [isLoaded, action, getToken, user, justSignedUp, router, t]);
 
   // If already signed in and synced, redirect
   useEffect(() => {
@@ -138,7 +148,7 @@ function LoginContent({ defaultMode = "login" }) {
   if (!isLoaded) {
     return (
       <main style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100vh" }}>
-        <p style={{ fontWeight: 700, color: "#64748b" }}>Loading Focus Buddy…</p>
+        <p style={{ fontWeight: 700, color: "#64748b" }}>{t("login.loading")}</p>
       </main>
     );
   }
@@ -377,7 +387,7 @@ function LoginContent({ defaultMode = "login" }) {
         <div className="auth-brand">
           <div className="brand-header">
             {/* Buddy SVG */}
-            <svg viewBox="0 0 120 120" width="100" height="100" aria-label="Buddy the Dog">
+            <svg viewBox="0 0 120 120" width="100" height="100" aria-label={t("login.buddyAlt")}>
               <ellipse cx="60" cy="112" rx="35" ry="6" fill="currentColor" opacity="0.1" />
               <g>
                 <path d="M30 45C15 25 5 50 15 75Q25 65 35 60Z" fill="#f59e0b" />
@@ -394,9 +404,9 @@ function LoginContent({ defaultMode = "login" }) {
               </g>
             </svg>
 
-            <h1 className="brand-title">Focus Buddy</h1>
+            <h1 className="brand-title">{t("app.name")}</h1>
             <p className="brand-subtitle">
-              Your personal coaching dog for getting things done.
+              {t("login.subtitle")}
             </p>
           </div>
 
@@ -404,22 +414,22 @@ function LoginContent({ defaultMode = "login" }) {
             <div className="feature-card">
               <span className="feature-icon">🐾</span>
               <div>
-                <div className="feature-head">ADHD-Friendly Micro Steps</div>
-                <div className="feature-desc">Breaks big overwhelming tasks into simple, bite-sized actions.</div>
+                <div className="feature-head">{t("login.feature1.head")}</div>
+                <div className="feature-desc">{t("login.feature1.desc")}</div>
               </div>
             </div>
             <div className="feature-card">
               <span className="feature-icon">🐶</span>
               <div>
-                <div className="feature-head">AI Mascot & Buddy Coach</div>
-                <div className="feature-desc">Provides instant help and gentle hints whenever you feel stuck.</div>
+                <div className="feature-head">{t("login.feature2.head")}</div>
+                <div className="feature-desc">{t("login.feature2.desc")}</div>
               </div>
             </div>
             <div className="feature-card">
               <span className="feature-icon">🏆</span>
               <div>
-                <div className="feature-head">Streaks & Motivating Rewards</div>
-                <div className="feature-desc">Celebrates every small victory to keep focus and confidence high.</div>
+                <div className="feature-head">{t("login.feature3.head")}</div>
+                <div className="feature-desc">{t("login.feature3.desc")}</div>
               </div>
             </div>
           </div>
@@ -428,6 +438,7 @@ function LoginContent({ defaultMode = "login" }) {
         {/* RIGHT COLUMN: AUTH PANEL */}
         <div className="auth-panel">
           {/* Mode Switcher */}
+          <LanguageSwitch style={{ alignSelf: "flex-end", marginBottom: 12 }} />
           <div className="auth-toggle-bar">
             <button
               onClick={() => {
@@ -438,7 +449,7 @@ function LoginContent({ defaultMode = "login" }) {
               }}
               className={`toggle-tab ${authMode === "login" ? "active" : ""}`}
             >
-              Log in
+              {t("login.tab.login")}
             </button>
             <button
               onClick={() => {
@@ -449,14 +460,13 @@ function LoginContent({ defaultMode = "login" }) {
               }}
               className={`toggle-tab ${authMode === "signup" ? "active" : ""}`}
             >
-              Create account
+              {t("login.tab.signup")}
             </button>
           </div>
 
           {authMode === "signup" && action === "form" && (
             <div className="auth-status">
-              New accounts are for parents and caregivers. Children get their own login
-              from their caregiver inside Focus Buddy.
+              {t("login.signupNote")}
             </div>
           )}
 
@@ -469,9 +479,7 @@ function LoginContent({ defaultMode = "login" }) {
             {action === "notice" ? (
               <div className="auth-status" id="signed-in-notice">
                 <p>
-                  You are signed in as{" "}
-                  <strong>{user?.username || user?.primaryEmailAddress?.emailAddress || "another account"}</strong>.
-                  Sign out first to create a new account.
+                  {t("login.signedInAs", { name: user?.username || user?.primaryEmailAddress?.emailAddress || t("login.anotherAccount") })}
                 </p>
                 <button
                   className="toggle-tab active"
@@ -483,9 +491,9 @@ function LoginContent({ defaultMode = "login" }) {
                     await signOut({ redirectUrl: SIGN_UP_URL });
                   }}
                 >
-                  {signingOut ? "Signing out…" : "Sign out and create an account"}
+                  {signingOut ? t("login.signingOut") : t("login.signOutAndCreate")}
                 </button>
-                <button className="toggle-tab" onClick={() => router.push("/")}>Back to the app</button>
+                <button className="toggle-tab" onClick={() => router.push("/")}>{t("login.backToApp")}</button>
               </div>
             ) : action === "form" && authMode === "signup" ? (
               <SignUp
@@ -502,8 +510,9 @@ function LoginContent({ defaultMode = "login" }) {
             ) : null}
           </div>
 
+          {lang !== "en" && <p className="auth-footer-note">{t("login.clerkEnglish")}</p>}
           <p className="auth-footer-note">
-            Development mode · Passwords & security handled by Clerk
+            {t("login.footer")}
           </p>
         </div>
       </div>
@@ -511,9 +520,14 @@ function LoginContent({ defaultMode = "login" }) {
   );
 }
 
+function LoadingFallback() {
+  const t = useT();
+  return <div style={{ padding: 40, textAlign: "center" }}>{t("common.loading")}</div>;
+}
+
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div style={{ padding: 40, textAlign: "center" }}>Loading…</div>}>
+    <Suspense fallback={<LoadingFallback />}>
       <LoginContent defaultMode="login" />
     </Suspense>
   );

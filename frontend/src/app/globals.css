@@ -37,8 +37,9 @@
   
   --radius: 24px;
   
-  --f-head: 'Outfit', system-ui, sans-serif;
-  --f-body: 'Nunito', system-ui, sans-serif;
+  /* Baloo 2 + Mukta (Google Fonts, SIL OFL): both cover Latin and Devanagari. */
+  --f-head: var(--font-baloo), 'Baloo 2', system-ui, sans-serif;
+  --f-body: var(--font-mukta), 'Mukta', system-ui, sans-serif;
   
   /* Spacing */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px; --s10: 40px; --s12: 48px;

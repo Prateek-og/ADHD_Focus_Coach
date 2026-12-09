@@ -3,9 +3,10 @@
 import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
-import { listChildren, createTask, listTasks, deleteTask, breakdownTask, getTaskSteps } from "@/lib/api";
+import { listChildren, listTasks, deleteTask, breakdownTask, getTaskSteps } from "@/lib/api";
+import { useT, dateLocale, useLanguage } from "@/i18n";
 
-const PRIORITY_LABELS = { 1: "Low", 2: "Normal", 3: "High" };
+const PRIORITY_KEYS = { 1: "priority.LOW", 2: "priority.NORMAL", 3: "priority.HIGH" };
 
 // Kept outside the component so React's purity check does not flag Date.now().
 function makeBreakdownKey(taskId) {
@@ -14,6 +15,7 @@ function makeBreakdownKey(taskId) {
 
 // ─── Create Task Modal ────────────────────────────────────────
 function CreateTaskModal({ childProfiles, onClose, onCreated, getToken }) {
+  const t = useT();
   const [form, setForm] = useState({
     child_id: childProfiles[0]?.id || '',
     title: '',
@@ -41,7 +43,11 @@ function CreateTaskModal({ childProfiles, onClose, onCreated, getToken }) {
         reward_points: form.reward_points ? Number(form.reward_points) : null,
       });
       onCreated();
-    } catch (e) { setError(e.message); }
+    } catch (e) {
+      // Never pretend it was saved: say so plainly, log the real cause.
+      console.error('Task save failed:', e.message);
+      setError(t('tasks.create.failed'));
+    }
     finally { setSaving(false); }
   };
 
@@ -50,54 +56,49 @@ function CreateTaskModal({ childProfiles, onClose, onCreated, getToken }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 999, padding: 16 }}>
       <div style={{ background: 'white', borderRadius: 24, padding: 28, maxWidth: 420, width: '100%', maxHeight: '90vh', overflowY: 'auto' }}>
-        <h2 style={{ fontWeight: 800, fontSize: '1.3rem', marginBottom: 20 }}>+ Naya Task Banao</h2>
+        <h2 style={{ fontWeight: 800, fontSize: '1.3rem', marginBottom: 20 }}>{t('tasks.create.heading')}</h2>
         {error && <div style={{ background: '#fff1f2', color: '#9f1239', padding: '8px 12px', borderRadius: 10, marginBottom: 12, fontWeight: 600, fontSize: '0.9rem' }}>{error}</div>}
         <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div>
-            <label style={{ fontWeight: 700, fontSize: '0.85rem', color: '#64748b' }}>Child</label>
+            <label style={{ fontWeight: 700, fontSize: '0.85rem', color: '#64748b' }}>{t('tasks.create.child')}</label>
             <select value={form.child_id} onChange={e => setForm({...form, child_id: e.target.value})} style={inp}>
               {childProfiles.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
           <div>
-            <label style={{ fontWeight: 700, fontSize: '0.85rem', color: '#64748b' }}>Task ka naam *</label>
-            <input required value={form.title} onChange={e => setForm({...form, title: e.target.value})} placeholder="e.g. Homework karo" style={inp} />
+            <label style={{ fontWeight: 700, fontSize: '0.85rem', color: '#64748b' }}>{t('tasks.create.name')}</label>
+            <input required value={form.title} onChange={e => setForm({...form, title: e.target.value})} placeholder={t('tasks.create.namePlaceholder')} style={inp} />
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <div>
-              <label style={{ fontWeight: 700, fontSize: '0.85rem', color: '#64748b' }}>Time (min)</label>
+              <label style={{ fontWeight: 700, fontSize: '0.85rem', color: '#64748b' }}>{t('tasks.create.minutes')}</label>
               <input type="number" min="1" max="180" value={form.estimated_minutes} onChange={e => setForm({...form, estimated_minutes: e.target.value})} style={inp} />
             </div>
             <div>
-              <label style={{ fontWeight: 700, fontSize: '0.85rem', color: '#64748b' }}>Priority</label>
+              <label style={{ fontWeight: 700, fontSize: '0.85rem', color: '#64748b' }}>{t('tasks.create.priority')}</label>
               <select value={form.priority} onChange={e => setForm({...form, priority: e.target.value})} style={inp}>
-                <option value="LOW">Low</option>
-                <option value="NORMAL">Normal</option>
-                <option value="HIGH">High</option>
+                {['LOW', 'NORMAL', 'HIGH'].map(p => <option key={p} value={p}>{t(`priority.${p}`)}</option>)}
               </select>
             </div>
           </div>
           <div>
-            <label style={{ fontWeight: 700, fontSize: '0.85rem', color: '#64748b' }}>Scheduled Time (optional)</label>
+            <label style={{ fontWeight: 700, fontSize: '0.85rem', color: '#64748b' }}>{t('tasks.create.scheduled')}</label>
             <input type="datetime-local" value={form.scheduled_time} onChange={e => setForm({...form, scheduled_time: e.target.value})} style={inp} />
           </div>
           <div>
-            <label style={{ fontWeight: 700, fontSize: '0.85rem', color: '#64748b' }}>Reward Points 🏆 (optional)</label>
-            <input type="number" min="1" max="100" value={form.reward_points} onChange={e => setForm({...form, reward_points: e.target.value})} placeholder="e.g. 20" style={inp} />
+            <label style={{ fontWeight: 700, fontSize: '0.85rem', color: '#64748b' }}>{t('tasks.create.reward')}</label>
+            <input type="number" min="1" max="100" value={form.reward_points} onChange={e => setForm({...form, reward_points: e.target.value})} placeholder={t('tasks.create.rewardPlaceholder')} style={inp} />
           </div>
           <div>
-            <label style={{ fontWeight: 700, fontSize: '0.85rem', color: '#64748b' }}>Recurrence</label>
+            <label style={{ fontWeight: 700, fontSize: '0.85rem', color: '#64748b' }}>{t('tasks.create.recurrence')}</label>
             <select value={form.recurrence} onChange={e => setForm({...form, recurrence: e.target.value})} style={inp}>
-              <option value="NONE">Ek baar</option>
-              <option value="DAILY">Daily</option>
-              <option value="WEEKDAYS">Weekdays</option>
-              <option value="WEEKLY">Weekly</option>
+              {['NONE', 'DAILY', 'WEEKDAYS', 'WEEKLY'].map(r => <option key={r} value={r}>{t(`recurrence.${r}`)}</option>)}
             </select>
           </div>
           <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
-            <button type="button" onClick={onClose} style={{ flex: 1, padding: '12px', borderRadius: 12, border: '2px solid #e2e8f0', background: 'white', fontWeight: 700, cursor: 'pointer' }}>Cancel</button>
+            <button type="button" onClick={onClose} style={{ flex: 1, padding: '12px', borderRadius: 12, border: '2px solid #e2e8f0', background: 'white', fontWeight: 700, cursor: 'pointer' }}>{t('common.cancel')}</button>
             <button type="submit" disabled={saving} style={{ flex: 2, padding: '12px', borderRadius: 12, border: 'none', background: saving ? '#e2e8f0' : '#6366f1', color: saving ? '#94a3b8' : 'white', fontWeight: 800, cursor: saving ? 'default' : 'pointer' }}>
-              {saving ? 'Ban raha hai…' : '✅ Task Banao'}
+              {saving ? t('tasks.create.submitting') : t('tasks.create.submit')}
             </button>
           </div>
         </form>
@@ -108,18 +109,19 @@ function CreateTaskModal({ childProfiles, onClose, onCreated, getToken }) {
 
 // ─── Breakdown Modal ──────────────────────────────────────────
 function BreakdownModal({ task, steps, loading, onClose }) {
+  const t = useT();
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 999, padding: 16 }}>
       <div style={{ background: 'white', borderRadius: 24, padding: 28, maxWidth: 400, width: '100%', maxHeight: '80vh', overflowY: 'auto' }}>
-        <h2 style={{ fontWeight: 800, fontSize: '1.2rem', marginBottom: 4 }}>🤖 AI Steps</h2>
+        <h2 style={{ fontWeight: 800, fontSize: '1.2rem', marginBottom: 4 }}>{t('tasks.breakdown.heading')}</h2>
         <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: 20 }}>{task?.title}</p>
         {loading ? (
           <div style={{ textAlign: 'center', padding: 32, color: '#6366f1', fontWeight: 700 }}>
             <div style={{ fontSize: 32, marginBottom: 12 }}>🧠</div>
-            AI steps bana raha hai…
+            {t('tasks.breakdown.loading')}
           </div>
         ) : steps.length === 0 ? (
-          <p style={{ color: '#94a3b8', textAlign: 'center' }}>Koi steps nahi mile.</p>
+          <p style={{ color: '#94a3b8', textAlign: 'center' }}>{t('tasks.breakdown.none')}</p>
         ) : (
           <div>
             {steps.map((s, i) => (
@@ -131,7 +133,7 @@ function BreakdownModal({ task, steps, loading, onClose }) {
           </div>
         )}
         <button onClick={onClose} style={{ width: '100%', marginTop: 16, padding: '12px', borderRadius: 12, border: 'none', background: '#6366f1', color: 'white', fontWeight: 800, cursor: 'pointer' }}>
-          Theek Hai! ✓
+          {t('tasks.breakdown.close')}
         </button>
       </div>
     </div>
@@ -142,6 +144,8 @@ function BreakdownModal({ task, steps, loading, onClose }) {
 export default function TasksPage() {
   const { getToken, isLoaded, isSignedIn } = useAuth();
   const router = useRouter();
+  const t = useT();
+  const lang = useLanguage();
 
   const [tasks, setTasks]           = useState([]);
   const [children, setChildren]     = useState([]);
@@ -170,19 +174,25 @@ export default function TasksPage() {
           else throw e;
         }
       }
-    } catch (e) { setError(e.message); }
+    } catch (e) {
+      console.error('Could not load tasks:', e.message);
+      setError(t('tasks.loadFailed'));
+    }
     finally { setLoading(false); }
-  }, [isLoaded, isSignedIn, getToken, selectedChildId]);
+  }, [isLoaded, isSignedIn, getToken, selectedChildId, t]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
   const handleDelete = async (taskId) => {
-    if (!confirm('Is task ko delete karna chahte ho?')) return;
+    if (!confirm(t('tasks.deleteConfirm'))) return;
     setDeleting(taskId);
     try {
       await deleteTask(getToken, taskId);
-      setTasks(t => t.filter(x => x.id !== taskId));
-    } catch (e) { setError(e.message); }
+      setTasks(list => list.filter(x => x.id !== taskId));
+    } catch (e) {
+      console.error('Task delete failed:', e.message);
+      setError(t('tasks.deleteFailed'));
+    }
     finally { setDeleting(null); }
   };
 
@@ -198,32 +208,34 @@ export default function TasksPage() {
       setBreakdown(b => ({ ...b, steps, loading: false }));
     } catch (e) {
       setBreakdown(b => ({ ...b, loading: false }));
-      setError(e.message);
+      console.error('AI breakdown failed:', e.message);
+      setError(t('tasks.breakdown.failed'));
     }
   };
 
   const statusBadge = (status) => {
     const s = (status || '').split('.').pop().toUpperCase();
     const map = {
-      PENDING:     { bg: '#f1f5f9', color: '#475569', label: 'Pending' },
-      IN_PROGRESS: { bg: '#eef2ff', color: '#4338ca', label: 'In Progress' },
-      COMPLETED:   { bg: '#f0fdf4', color: '#15803d', label: 'Done ✓' },
-      BREAK:       { bg: '#fef9c3', color: '#a16207', label: 'Break ☕' },
+      PENDING:     { bg: '#f1f5f9', color: '#475569' },
+      IN_PROGRESS: { bg: '#eef2ff', color: '#4338ca' },
+      COMPLETED:   { bg: '#f0fdf4', color: '#15803d' },
+      BREAK:       { bg: '#fef9c3', color: '#a16207' },
     };
-    const st = map[s] || map.PENDING;
-    return <span style={{ padding: '4px 10px', borderRadius: 99, background: st.bg, color: st.color, fontWeight: 700, fontSize: '0.75rem' }}>{st.label}</span>;
+    const key = map[s] ? s : 'PENDING';
+    const st = map[key];
+    return <span style={{ padding: '4px 10px', borderRadius: 99, background: st.bg, color: st.color, fontWeight: 700, fontSize: '0.75rem' }}>{t(`taskStatus.${key}`)}</span>;
   };
 
-  if (!isLoaded || loading) return <div className="p-8 text-center">Loading tasks…</div>;
+  if (!isLoaded || loading) return <div className="p-8 text-center">{t('tasks.loading')}</div>;
 
   return (
     <div className="space-y-8 pb-20 md:pb-0">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-        <h1 className="text-4xl md:text-5xl font-extrabold text-text-main">Tasks</h1>
+        <h1 className="text-4xl md:text-5xl font-extrabold text-text-main">{t('tasks.title')}</h1>
         {children.length > 0 && (
           <button onClick={() => setShowCreate(true)}
             className="px-6 py-3 bg-primary text-white font-heading font-extrabold rounded-2xl hover:bg-primary-dark transition-colors shadow-lg shadow-primary/20 w-fit">
-            + Naya Task
+            {t('tasks.new')}
           </button>
         )}
       </div>
@@ -246,41 +258,41 @@ export default function TasksPage() {
       {tasks.length === 0 && !error ? (
         <div className="glass-card p-8 text-center">
           <p className="text-lg text-text-muted">
-            {children.length === 0 ? 'Pehle ek child profile banao.' : 'Koi task nahi hai. Naya task banao!'}
+            {children.length === 0 ? t('tasks.empty.noChild') : t('tasks.empty.noTasks')}
           </p>
         </div>
       ) : (
         <div className="space-y-4">
-          {tasks.map(t => (
-            <div key={t.id} className="glass-card p-6">
+          {tasks.map(task => (
+            <div key={task.id} className="glass-card p-6">
               <div className="flex flex-col md:flex-row md:items-start gap-4">
                 <div className="flex-1">
                   <div className="flex items-center gap-3 mb-2">
-                    <h2 className="text-xl font-extrabold text-text-main">{t.title}</h2>
-                    {statusBadge(t.status)}
+                    <h2 className="text-xl font-extrabold text-text-main">{task.title}</h2>
+                    {statusBadge(task.status)}
                   </div>
                   <div className="text-sm font-bold text-text-muted mb-3">
-                    {t.estimated_minutes || '?'} min
-                    {t.scheduled_at ? ` · ${new Date(t.scheduled_at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}` : ''}
-                    {t.recurrence && t.recurrence !== 'NONE' ? ` · ${t.recurrence}` : ''}
-                    {PRIORITY_LABELS[t.priority] && t.priority !== 2 ? ` · ${PRIORITY_LABELS[t.priority]}` : ''}
+                    {t('common.minutesShort', { n: task.estimated_minutes || '?' })}
+                    {task.scheduled_at ? ` · ${new Date(task.scheduled_at).toLocaleString(dateLocale(lang), { dateStyle: 'short', timeStyle: 'short' })}` : ''}
+                    {task.recurrence && task.recurrence !== 'NONE' ? ` · ${t(`recurrence.${String(task.recurrence).toUpperCase()}`)}` : ''}
+                    {PRIORITY_KEYS[task.priority] && task.priority !== 2 ? ` · ${t(PRIORITY_KEYS[task.priority])}` : ''}
                   </div>
-                  {t.reward_points ? (
-                    <span className="px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-xs font-extrabold">🏆 {t.reward_points} pts</span>
+                  {task.reward_points ? (
+                    <span className="px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-xs font-extrabold">{t('tasks.reward', { n: task.reward_points })}</span>
                   ) : null}
                 </div>
                 <div className="flex gap-2 flex-wrap">
-                  <button onClick={() => handleBreakdown(t)}
+                  <button onClick={() => handleBreakdown(task)}
                     className="px-3 py-2 bg-indigo-50 text-indigo-700 font-bold rounded-xl hover:bg-indigo-100 transition-colors text-sm">
-                    🤖 AI Steps
+                    {t('tasks.aiSteps')}
                   </button>
-                  <button onClick={() => router.push(`/focus/${t.id}`)}
+                  <button onClick={() => router.push(`/focus/${task.id}`)}
                     className="px-3 py-2 bg-green-50 text-green-700 font-bold rounded-xl hover:bg-green-100 transition-colors text-sm">
-                    ▶ Focus
+                    {t('tasks.focus')}
                   </button>
-                  <button onClick={() => handleDelete(t.id)} disabled={deleting === t.id}
+                  <button onClick={() => handleDelete(task.id)} disabled={deleting === task.id}
                     className="px-3 py-2 bg-red-50 text-red-600 font-bold rounded-xl hover:bg-red-100 transition-colors text-sm disabled:opacity-50">
-                    {deleting === t.id ? '…' : 'Delete'}
+                    {deleting === task.id ? '…' : t('common.delete')}
                   </button>
                 </div>
               </div>

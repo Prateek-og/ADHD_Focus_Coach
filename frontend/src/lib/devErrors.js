@@ -9,6 +9,6 @@ export function isDev(env = process.env.NODE_ENV) {
 
 /** "HTTP 503: Safety validation is unavailable. [...]" -> the readable part. */
 export function backendErrorMessage(err) {
-  const text = String(err?.message ?? err ?? 'Unknown error');
+  const text = String(err?.message ?? err ?? 'Unknown error'); // i18n-ignore: shown in development only
   return text.replace(/^HTTP [0-9]+: /, '');
 }

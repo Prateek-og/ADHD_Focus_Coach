@@ -2,7 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { stepsIntro, stepsChip } from '../src/lib/steps.js';
+import { stepsIntro as intro, stepsChip as chip } from '../src/lib/steps.js';
+import en from '../src/i18n/locales/en.mjs';
+import hi from '../src/i18n/locales/hi.mjs';
+
+const tr = (locale) => (key, vars = {}) => locale[key].replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+const stepsIntro = (...a) => intro(tr(en), ...a);
+const stepsChip = (...a) => chip(tr(en), ...a);
 
 test('only AI-made steps are credited to Buddy', () => {
   assert.equal(stepsIntro('ai', 4), 'Buddy split this into 4 small steps.');
@@ -25,4 +31,9 @@ test('page.js no longer hard-codes fake steps or an unconditional "Buddy split" 
   assert.doesNotMatch(src, /manualSteps/);
   assert.doesNotMatch(src, /'Get started'/);
   assert.doesNotMatch(src, /Buddy split this into/);
+});
+
+test('step wording exists in Hindi, without Latin letters', () => {
+  assert.equal(intro(tr(hi), 'ai', 4), 'बडी ने इसे 4 छोटे कदमों में बाँटा है।');
+  assert.doesNotMatch(chip(tr(hi), 'fallback', 3), /[A-Za-z]/);
 });

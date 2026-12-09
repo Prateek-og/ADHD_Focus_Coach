@@ -4,6 +4,7 @@
  * The SVG dog stays the default avatar. Rive files are optional companions
  * that are only fetched when the child actually selects one (see page.js).
  * Accessories are SVG overlays rendered on top of the active avatar.
+ * Names and descriptions are text keys (src/i18n/locales): use t(item.nameKey).
  *
  * accessoryAnchors are per-buddy AND per-accessory because every artboard
  * places its character differently:
@@ -14,19 +15,19 @@
 export const COLLECTIBLES = [
   {
     id: "none",
-    name: "Just Buddy",
+    nameKey: "collectible.none.name",
     icon: "🐶",
     file: null,
-    description: "Your dog buddy on their own.",
+    descriptionKey: "collectible.none.description",
     // The SVG dog uses its native full-stage coordinates, no override needed.
     allowedAccessories: ["cap", "glasses", "scarf", "bow"],
   },
   {
     id: "ducky",
-    name: "Ducky",
+    nameKey: "collectible.ducky.name",
     icon: "🦆",
     file: "/rive/ducky.riv",
-    description: "A cheerful little duck friend (the ice-cream buddy).",
+    descriptionKey: "collectible.ducky.description",
     allowedAccessories: ["cap", "glasses", "scarf", "bow"],
     accessoryAnchor: { x: 0.50, y: 0.45, size: 0.22 },
     accessoryAnchors: {
@@ -38,10 +39,10 @@ export const COLLECTIBLES = [
   },
   {
     id: "robo",
-    name: "Robo",
+    nameKey: "collectible.robo.name",
     icon: "🤖",
     file: "/rive/robo.riv",
-    description: "A tiny robot sidekick.",
+    descriptionKey: "collectible.robo.description",
     // No glasses on Robo — its face is a display, specs look wrong.
     allowedAccessories: ["cap", "scarf", "bow"],
     accessoryAnchor: { x: 0.50, y: 0.55, size: 0.28 },
@@ -53,10 +54,10 @@ export const COLLECTIBLES = [
   },
   {
     id: "snek",
-    name: "Snek",
+    nameKey: "collectible.snek.name",
     icon: "🐍",
     file: "/rive/snek.riv",
-    description: "A wiggly animated snake.",
+    descriptionKey: "collectible.snek.description",
     large: true,
     // Snek already has its own look — no accessories at all.
     allowedAccessories: [],
@@ -65,10 +66,10 @@ export const COLLECTIBLES = [
   },
   {
     id: "sobo",
-    name: "Sobo",
+    nameKey: "collectible.sobo.name",
     icon: "👾",
     file: "/rive/sobo.riv",
-    description: "A big animated buddy (loads on demand).",
+    descriptionKey: "collectible.sobo.description",
     large: true,
     // No hat on Sobo — it already wears its own head pieces.
     allowedAccessories: ["glasses", "scarf", "bow"],
@@ -82,12 +83,12 @@ export const COLLECTIBLES = [
 ];
 
 export const ACCESSORIES = [
-  { id: "none", name: "None", icon: "✖️", description: "No accessory.", unlockPoints: 0 },
+  { id: "none", nameKey: "accessory.none.name", icon: "✖️", descriptionKey: "accessory.none.description", unlockPoints: 0 },
   // Cap and Bow are always free; the rest are earned with focus points.
-  { id: "cap", name: "Cap", icon: "🧢", description: "A bright cap.", unlockPoints: 0 },
-  { id: "glasses", name: "Glasses", icon: "👓", description: "Super-smart specs.", unlockPoints: 200 },
-  { id: "scarf", name: "Scarf", icon: "🧣", description: "Cosy scarf.", unlockPoints: 300 },
-  { id: "bow", name: "Bow tie", icon: "🎀", description: "Fancy bow tie.", unlockPoints: 0 },
+  { id: "cap", nameKey: "accessory.cap.name", icon: "🧢", descriptionKey: "accessory.cap.description", unlockPoints: 0 },
+  { id: "glasses", nameKey: "accessory.glasses.name", icon: "👓", descriptionKey: "accessory.glasses.description", unlockPoints: 200 },
+  { id: "scarf", nameKey: "accessory.scarf.name", icon: "🧣", descriptionKey: "accessory.scarf.description", unlockPoints: 300 },
+  { id: "bow", nameKey: "accessory.bow.name", icon: "🎀", descriptionKey: "accessory.bow.description", unlockPoints: 0 },
 ];
 
 export function getCollectible(id) {

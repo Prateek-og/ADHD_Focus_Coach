@@ -15,6 +15,7 @@ import {
   letsGo,
   submitFeedback,
 } from '@/lib/api';
+import { useT } from '@/i18n';
 
 // ─── Buddy Avatar ────────────────────────────────────────────────────────────
 function Eye({ type, cx, cy }) {
@@ -27,6 +28,7 @@ function Eye({ type, cx, cy }) {
 }
 
 function BuddyAvatar({ mood = 'idle' }) {
+  const t = useT();
   // moods: idle | happy | thinking | excited | sleepy | break
   const moodColors = {
     idle:     { body: '#FFE4B5', ear: '#f59e0b' },
@@ -50,7 +52,7 @@ function BuddyAvatar({ mood = 'idle' }) {
 
   return (
     <div style={{ position: 'relative', width: 120, height: 120, margin: '0 auto 8px' }}>
-      <svg viewBox="0 0 120 120" width="120" height="120" aria-label="Buddy the Dog">
+      <svg viewBox="0 0 120 120" width="120" height="120" aria-label={t('focus.buddyAlt')}>
         <ellipse cx="60" cy="112" rx="35" ry="6" fill="currentColor" opacity="0.1" />
         {/* Ears */}
         <path d="M30 45C15 25 5 50 15 75Q25 65 35 60Z" fill={c.ear} />
@@ -163,97 +165,40 @@ function StepCard({ step, isCurrent, isCompleted }) {
 }
 
 // ─── Feedback Modal ───────────────────────────────────────────────────────────
+// Answer codes match the backend schema (app/schemas/feedback.py); the text
+// comes from feedbackQ.<key> and feedback.<key>.<CODE> in the locale files.
 const FEEDBACK_QUESTIONS = [
-  {
-    key: 'task_difficulty',
-    question: 'Task kaisa tha?',
-    options: [
-      { value: 'SUPER_EASY', label: 'Bohot aasan' },
-      { value: 'A_LITTLE_EASY', label: 'Thoda aasan' },
-      { value: 'JUST_OKAY', label: 'Theek tha' },
-      { value: 'A_LITTLE_DIFFICULT', label: 'Thoda mushkil' },
-      { value: 'VERY_DIFFICULT', label: 'Bohot mushkil' },
-    ],
-  },
-  {
-    key: 'hardest_part',
-    question: 'Sabse mushkil hissa kya tha?',
-    options: [
-      { value: 'GETTING_STARTED', label: 'Shuru karna' },
-      { value: 'UNDERSTANDING', label: 'Samajhna' },
-      { value: 'STAYING_FOCUSED', label: 'Dhyan rakhna' },
-      { value: 'REMEMBERING_NEXT_STEP', label: 'Agla step yaad rakhna' },
-      { value: 'NOTHING_DIFFICULT', label: 'Kuch bhi nahi' },
-    ],
-  },
-  {
-    key: 'helped_by',
-    question: 'Kya madad mili?',
-    options: [
-      { value: 'SMALL_STEPS', label: 'Chhote steps' },
-      { value: 'TIMER', label: 'Timer' },
-      { value: 'ENCOURAGEMENT', label: 'Encouragement' },
-      { value: 'SHORT_BREAKS', label: 'Chhote breaks' },
-      { value: 'QUIET_SPACE', label: 'Quiet space' },
-    ],
-  },
-  {
-    key: 'instruction_clarity',
-    question: 'Instructions saaf the?',
-    options: [
-      { value: 'VERY_CLEAR', label: 'Bohot saaf' },
-      { value: 'MOSTLY_CLEAR', label: 'Zyada tar saaf' },
-      { value: 'NEEDED_EXPLANATION', label: 'Samajhna pada' },
-      { value: 'NEEDED_REPETITION', label: 'Dobara samjhana pada' },
-      { value: 'UNCLEAR', label: 'Saaf nahi the' },
-    ],
-  },
-  {
-    key: 'focus_level',
-    question: 'Kitna focus hua?',
-    options: [
-      { value: 'ALMOST_WHOLE_TIME', label: 'Lagbhag poora' },
-      { value: 'MOST_OF_THE_TIME', label: 'Zyada tar' },
-      { value: 'SOMETIMES', label: 'Kabhi kabhi' },
-      { value: 'LITTLE_OF_THE_TIME', label: 'Thoda sa' },
-      { value: 'HARD_TO_FOCUS', label: 'Focus mushkil' },
-    ],
-  },
-  {
-    key: 'when_stuck',
-    question: 'Stuck hone par kya kiya?',
-    options: [
-      { value: 'TRIED_AGAIN', label: 'Dobara try kiya' },
-      { value: 'CHECKED_INSTRUCTIONS', label: 'Instructions dekhe' },
-      { value: 'ASKED_FOR_HELP', label: 'Madad maangi' },
-      { value: 'TOOK_A_BREAK', label: 'Break liya' },
-      { value: 'DID_NOT_KNOW_WHAT_TO_DO', label: 'Nahi pata tha' },
-    ],
-  },
-  {
-    key: 'next_time',
-    question: 'Agli baar kya chahiye?',
-    options: [
-      { value: 'SMALLER_STEPS', label: 'Chhote steps' },
-      { value: 'TIMER', label: 'Timer' },
-      { value: 'MORE_BREAKS', label: 'Zyada breaks' },
-      { value: 'MORE_ENCOURAGEMENT', label: 'Zyada encouragement' },
-      { value: 'NO_CHANGE', label: 'Kuch nahi' },
-    ],
-  },
+  { key: 'task_difficulty', options: ['SUPER_EASY', 'A_LITTLE_EASY', 'JUST_OKAY', 'A_LITTLE_DIFFICULT', 'VERY_DIFFICULT'] },
+  { key: 'hardest_part', options: ['GETTING_STARTED', 'UNDERSTANDING', 'STAYING_FOCUSED', 'REMEMBERING_NEXT_STEP', 'NOTHING_DIFFICULT'] },
+  { key: 'helped_by', options: ['SMALL_STEPS', 'TIMER', 'ENCOURAGEMENT', 'SHORT_BREAKS', 'QUIET_SPACE'] },
+  { key: 'instruction_clarity', options: ['VERY_CLEAR', 'MOSTLY_CLEAR', 'NEEDED_EXPLANATION', 'NEEDED_REPETITION', 'UNCLEAR'] },
+  { key: 'focus_level', options: ['ALMOST_WHOLE_TIME', 'MOST_OF_THE_TIME', 'SOMETIMES', 'LITTLE_OF_THE_TIME', 'HARD_TO_FOCUS'] },
+  { key: 'when_stuck', options: ['TRIED_AGAIN', 'CHECKED_INSTRUCTIONS', 'ASKED_FOR_HELP', 'TOOK_A_BREAK', 'DID_NOT_KNOW_WHAT_TO_DO'] },
+  { key: 'next_time', options: ['SMALLER_STEPS', 'TIMER', 'MORE_BREAKS', 'MORE_ENCOURAGEMENT', 'NO_CHANGE'] },
 ];
+
+const STUCK_REASONS = ['CONFUSED', 'TOO_HARD', 'NEED_BREAK', 'TOO_LONG'];
 
 function FeedbackModal({ taskId, onClose, getToken }) {
   const [answers, setAnswers] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const t = useT();
   const answeredCount = Object.values(answers).filter(Boolean).length;
 
   const submit = async () => {
     if (answeredCount === 0) return;
     setSubmitting(true);
+    setFailed(false);
     try {
       await submitFeedback(getToken, taskId, answers);
-    } catch {}
+    } catch (e) {
+      // Don't close as if it worked: say so and let the child try again.
+      console.error('Feedback save failed:', e.message);
+      setFailed(true);
+      setSubmitting(false);
+      return;
+    }
     onClose();
   };
 
@@ -267,31 +212,32 @@ function FeedbackModal({ taskId, onClose, getToken }) {
         maxWidth: 400, width: '92%', textAlign: 'center',
       }}>
         <BuddyAvatar mood="excited" />
-        <h2 style={{ fontWeight: 800, fontSize: '1.4rem', marginBottom: 6 }}>🎉 Task Complete!</h2>
+        <h2 style={{ fontWeight: 800, fontSize: '1.4rem', marginBottom: 6 }}>{t('focus.feedback.heading')}</h2>
         <p style={{ color: '#64748b', marginBottom: 16, fontSize: '0.9rem' }}>
-          Buddy ko batavo — 7 chhote sawal. Jo nahi chahiye, skip kar do.
+          {t('focus.feedback.intro')}
         </p>
+        {failed && <p style={{ color: '#9f1239', fontWeight: 700, marginBottom: 12 }}>{t('focus.feedback.failed')}</p>}
         <div style={{ maxHeight: '52vh', overflowY: 'auto', textAlign: 'left', marginBottom: 16, paddingRight: 4 }}>
           {FEEDBACK_QUESTIONS.map(q => (
             <div key={q.key} style={{ marginBottom: 14 }}>
               <div style={{ fontWeight: 800, fontSize: '0.88rem', marginBottom: 6, color: '#334155' }}>
-                {q.question}
+                {t(`feedbackQ.${q.key}`)}
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                {q.options.map(opt => {
-                  const selected = answers[q.key] === opt.value;
+                {q.options.map(code => {
+                  const selected = answers[q.key] === code;
                   return (
                     <button
-                      key={opt.value}
+                      key={code}
                       type="button"
-                      onClick={() => setAnswers(a => ({ ...a, [q.key]: selected ? null : opt.value }))}
+                      onClick={() => setAnswers(a => ({ ...a, [q.key]: selected ? null : code }))}
                       style={{
                         padding: '6px 10px', borderRadius: 99, border: `2px solid ${selected ? '#6366f1' : '#e2e8f0'}`,
                         background: selected ? '#eef2ff' : 'white', fontWeight: 700, fontSize: '0.78rem',
                         cursor: 'pointer', transition: 'all 0.15s',
                       }}
                     >
-                      {opt.label}
+                      {t(`feedback.${q.key}.${code}`)}
                     </button>
                   );
                 })}
@@ -303,13 +249,13 @@ function FeedbackModal({ taskId, onClose, getToken }) {
           <button onClick={onClose} style={{
             flex: 1, padding: '12px', borderRadius: 12, border: '2px solid #e2e8f0',
             background: 'white', fontWeight: 700, cursor: 'pointer',
-          }}>Skip</button>
+          }}>{t('focus.feedback.skip')}</button>
           <button onClick={submit} disabled={answeredCount === 0 || submitting} style={{
             flex: 2, padding: '12px', borderRadius: 12, border: 'none',
             background: answeredCount ? '#6366f1' : '#e2e8f0', color: answeredCount ? 'white' : '#94a3b8',
             fontWeight: 800, cursor: answeredCount ? 'pointer' : 'default', fontSize: '1rem',
           }}>
-            {submitting ? 'Saving…' : `Done! 🐾${answeredCount ? ` (${answeredCount})` : ''}`}
+            {submitting ? t('focus.feedback.saving') : answeredCount ? t('focus.feedback.submitCount', { n: answeredCount }) : t('focus.feedback.submit')}
           </button>
         </div>
       </div>
@@ -322,6 +268,7 @@ export default function FocusPage() {
   const { taskId } = useParams();
   const router = useRouter();
   const { getToken, isLoaded, isSignedIn } = useAuth();
+  const t = useT();
 
   const [task, setTask]           = useState(null);
   const [steps, setSteps]         = useState([]);
@@ -343,61 +290,64 @@ export default function FocusPage() {
       const st = fs.focus_state?.split('.').pop().toUpperCase();
       if (st === 'INACTIVE') {
         setBuddyMood('sleepy');
-        setBuddyMsg('Kya hua? Chalte hain! 👋');
+        setBuddyMsg(t('focus.msg.inactive'));
       } else if (st === 'BREAK') {
         setBuddyMood('break');
-        setBuddyMsg('Break le le. Wapas aane pe ready! ☕');
+        setBuddyMsg(t('focus.msg.break'));
       } else if (st === 'COMPLETED') {
         setBuddyMood('excited');
-        setBuddyMsg('Wah! Tune kar diya! 🎉');
+        setBuddyMsg(t('focus.msg.completed'));
       } else if (st === 'ACTIVE') {
         setBuddyMood('happy');
       }
-    } catch {}
-  }, [getToken, taskId]);
+    } catch (e) {
+      console.warn('Could not refresh focus state:', e.message);
+    }
+  }, [getToken, taskId, t]);
 
   // ── Load task + steps ────────────────────────────────────────
   const loadTask = useCallback(async () => {
     if (!isLoaded || !isSignedIn) return;
     try {
-      const [t, s] = await Promise.all([
+      const [loaded, s] = await Promise.all([
         getTask(getToken, taskId),
         getTaskSteps(getToken, taskId),
       ]);
-      setTask(t);
+      setTask(loaded);
       setSteps(s);
 
-      const taskStatus = t.status?.split('.').pop().toUpperCase();
-      const fsState = t.focus_state?.split('.').pop().toUpperCase();
+      const taskStatus = loaded.status?.split('.').pop().toUpperCase();
+      const fsState = loaded.focus_state?.split('.').pop().toUpperCase();
 
       if (taskStatus === 'COMPLETED' || fsState === 'COMPLETED') {
         setPhase('completed');
         setBuddyMood('excited');
-        setBuddyMsg('Wah! Tune kar diya! 🎉');
+        setBuddyMsg(t('focus.msg.completed'));
       } else if (fsState === 'BREAK') {
         setPhase('break');
         setBuddyMood('break');
-        setBuddyMsg('Break le le. Wapas aane pe ready! ☕');
+        setBuddyMsg(t('focus.msg.break'));
       } else if (fsState === 'ACTIVE' || fsState === 'INACTIVE') {
         setPhase('active');
         setBuddyMood(fsState === 'INACTIVE' ? 'sleepy' : 'happy');
-        setBuddyMsg(fsState === 'INACTIVE' ? 'Kya hua? Chalte hain! 👋' : 'Chalo! Ek step karo! 💪');
+        setBuddyMsg(fsState === 'INACTIVE' ? t('focus.msg.inactive') : t('focus.msg.active'));
         await pollState();
       } else {
         if (s.length === 0) {
           setPhase('no_steps');
           setBuddyMood('thinking');
-          setBuddyMsg('Pehle AI se steps banao! 🤖');
+          setBuddyMsg(t('focus.msg.noSteps'));
         } else {
           setPhase('not_started');
           setBuddyMood('idle');
-          setBuddyMsg(`${s.length} steps ready hain. Shuru karein? 🐾`);
+          setBuddyMsg(t('focus.msg.ready', { n: s.length }));
         }
       }
     } catch (e) {
-      setError(e.message); setPhase('error');
+      console.error('Could not load the task:', e.message);
+      setError(t('focus.loadFailed')); setPhase('error');
     }
-  }, [isLoaded, isSignedIn, getToken, taskId, pollState]);
+  }, [isLoaded, isSignedIn, getToken, taskId, pollState, t]);
 
   useEffect(() => { loadTask(); }, [loadTask]);
 
@@ -416,9 +366,9 @@ export default function FocusPage() {
     try {
       await startFocus(getToken, taskId);
       setPhase('active'); setBuddyMood('happy');
-      setBuddyMsg('Badhiya! Pehla step karo! 🐾');
+      setBuddyMsg(t('focus.msg.started'));
       await pollState();
-    } catch (e) { setError(e.message); }
+    } catch (e) { console.error('Focus action failed:', e.message); setError(t('focus.actionFailed')); }
     finally { setActionLoading(false); }
   };
 
@@ -436,14 +386,14 @@ export default function FocusPage() {
       const outcome = res.result?.split('.').pop().toUpperCase();
       if (outcome === 'TASK_COMPLETED') {
         setPhase('completed'); setBuddyMood('excited');
-        setBuddyMsg('AMAZING! Sab kuch ho gaya! 🎉🏆');
+        setBuddyMsg(t('focus.msg.allDone'));
         setShowFeedback(true);
       } else {
         setBuddyMood('happy');
-        setBuddyMsg('Shandaar! Agla step! 💪');
+        setBuddyMsg(t('focus.msg.nextStep'));
       }
       await loadTask();
-    } catch (e) { setError(e.message); }
+    } catch (e) { console.error('Focus action failed:', e.message); setError(t('focus.actionFailed')); }
     finally { setActionLoading(false); }
   };
 
@@ -453,11 +403,12 @@ export default function FocusPage() {
     try {
       const res = await handleStuck(getToken, taskId, currentStep.id, stuckReason || 'CONFUSED', currentStep.position);
       setBuddyMood('thinking');
-      setBuddyMsg(res.message || 'Koi baat nahi! Dekho yeh try karo 👇');
+      // res.message is an English status line from the API; Buddy speaks the child's language.
+      setBuddyMsg(res?.outcome === 'BREAK' ? t('focus.msg.breakStarted') : t('focus.msg.stuckHelped'));
       setPhase('active');
       setStuckReason('');
       await loadTask();
-    } catch (e) { setError(e.message); }
+    } catch (e) { console.error('Focus action failed:', e.message); setError(t('focus.actionFailed')); }
     finally { setActionLoading(false); }
   };
 
@@ -466,9 +417,9 @@ export default function FocusPage() {
     try {
       await takeBreak(getToken, taskId);
       setPhase('break'); setBuddyMood('break');
-      setBuddyMsg('Break time! ☕ Jab tayyar ho wapas aana!');
+      setBuddyMsg(t('focus.msg.breakStarted'));
       await pollState();
-    } catch (e) { setError(e.message); }
+    } catch (e) { console.error('Focus action failed:', e.message); setError(t('focus.actionFailed')); }
     finally { setActionLoading(false); }
   };
 
@@ -477,9 +428,9 @@ export default function FocusPage() {
     try {
       await resumeFocus(getToken, taskId);
       setPhase('active'); setBuddyMood('happy');
-      setBuddyMsg('Wapas aa gaye! Chalo! 💪');
+      setBuddyMsg(t('focus.msg.resumed'));
       await pollState();
-    } catch (e) { setError(e.message); }
+    } catch (e) { console.error('Focus action failed:', e.message); setError(t('focus.actionFailed')); }
     finally { setActionLoading(false); }
   };
 
@@ -488,22 +439,22 @@ export default function FocusPage() {
     try {
       await letsGo(getToken, taskId);
       setPhase('active'); setBuddyMood('happy');
-      setBuddyMsg('Chalo chalo! 🚀');
+      setBuddyMsg(t('focus.msg.letsGo'));
       await pollState();
-    } catch (e) { setError(e.message); }
+    } catch (e) { console.error('Focus action failed:', e.message); setError(t('focus.actionFailed')); }
     finally { setActionLoading(false); }
   };
 
   // ── Render ───────────────────────────────────────────────────
   if (!isLoaded || phase === 'loading') {
-    return <div style={{ textAlign: 'center', padding: 40 }}>Loading…</div>;
+    return <div style={{ textAlign: 'center', padding: 40 }}>{t('common.loading')}</div>;
   }
 
   if (phase === 'error') {
     return (
       <div style={{ textAlign: 'center', padding: 40 }}>
         <p style={{ color: '#dc2626' }}>{error}</p>
-        <button onClick={() => router.push('/tasks')} style={btnStyle('#6366f1')}>← Tasks pe Wapas</button>
+        <button onClick={() => router.push('/tasks')} style={btnStyle('#6366f1')}>{t('focus.backToTasks')}</button>
       </div>
     );
   }
@@ -518,8 +469,8 @@ export default function FocusPage() {
           background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: '#6366f1',
         }}>←</button>
         <div style={{ flex: 1 }}>
-          <h1 style={{ fontWeight: 800, fontSize: '1.3rem', margin: 0 }}>{task?.title || 'Focus Session'}</h1>
-          <p style={{ color: '#64748b', fontSize: '0.85rem', margin: 0 }}>{task?.estimated_minutes || '?'} min · {steps.length} steps</p>
+          <h1 style={{ fontWeight: 800, fontSize: '1.3rem', margin: 0 }}>{task?.title || t('focus.sessionTitle')}</h1>
+          <p style={{ color: '#64748b', fontSize: '0.85rem', margin: 0 }}>{t('focus.meta', { minutes: task?.estimated_minutes || '?', n: steps.length })}</p>
         </div>
       </div>
 
@@ -527,7 +478,7 @@ export default function FocusPage() {
       {steps.length > 0 && (
         <div style={{ marginBottom: 20 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 700, color: '#64748b', marginBottom: 6 }}>
-            <span>{completedCount}/{steps.length} steps</span>
+            <span>{t('focus.progress', { done: completedCount, total: steps.length })}</span>
             <span>{progress}%</span>
           </div>
           <div style={{ height: 10, background: '#e2e8f0', borderRadius: 99 }}>
@@ -559,7 +510,7 @@ export default function FocusPage() {
             {steps.map(s => <StepCard key={s.id} step={s} isCurrent={false} isCompleted={false} />)}
           </div>
           <button onClick={doStart} disabled={actionLoading} style={btnStyle('#6366f1', actionLoading)}>
-            {actionLoading ? 'Starting…' : '🚀 Shuru Karo!'}
+            {actionLoading ? t('focus.starting') : t('focus.start')}
           </button>
         </>
       )}
@@ -567,8 +518,8 @@ export default function FocusPage() {
       {/* ── NO STEPS (need breakdown first) ── */}
       {phase === 'no_steps' && (
         <div style={{ textAlign: 'center', padding: 24 }}>
-          <p style={{ color: '#64748b', marginBottom: 16 }}>Is task ke liye AI se steps generate karo pehle.</p>
-          <button onClick={() => router.push('/tasks')} style={btnStyle('#6366f1')}>Tasks pe Jao → AI Breakdown</button>
+          <p style={{ color: '#64748b', marginBottom: 16 }}>{t('focus.noSteps')}</p>
+          <button onClick={() => router.push('/tasks')} style={btnStyle('#6366f1')}>{t('focus.goMakeSteps')}</button>
         </div>
       )}
 
@@ -588,13 +539,13 @@ export default function FocusPage() {
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button onClick={doDone} disabled={actionLoading || !currentStep} style={btnStyle('#22c55e', actionLoading || !currentStep)}>
-              ✅ Ho Gaya!
+              {t('focus.done')}
             </button>
             <button onClick={() => setPhase('stuck')} disabled={actionLoading} style={btnStyle('#f59e0b', actionLoading)}>
-              😕 Stuck Hoon
+              {t('focus.stuck')}
             </button>
             <button onClick={doBreak} disabled={actionLoading} style={{ ...btnStyle('#e2e8f0', actionLoading), color: '#475569' }}>
-              ☕ Break
+              {t('focus.break')}
             </button>
           </div>
         </>
@@ -603,28 +554,23 @@ export default function FocusPage() {
       {/* ── STUCK ── */}
       {phase === 'stuck' && (
         <div style={{ textAlign: 'center' }}>
-          <p style={{ fontWeight: 700, marginBottom: 12, color: '#475569' }}>Buddy se madad maango! Kya hua?</p>
+          <p style={{ fontWeight: 700, marginBottom: 12, color: '#475569' }}>{t('focus.stuck.question')}</p>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
-            {[
-              { value: 'CONFUSED',   label: '🤔 Samajh nahi aaya' },
-              { value: 'TOO_HARD',   label: '😓 Bahut mushkil' },
-              { value: 'NEED_BREAK', label: '☕ Break chahiye' },
-              { value: 'TOO_LONG',   label: '😵 Bahut lamba hai' },
-            ].map(opt => (
-              <button key={opt.value} onClick={() => setStuckReason(opt.value)} style={{
+            {STUCK_REASONS.map(reason => (
+              <button key={reason} onClick={() => setStuckReason(reason)} style={{
                 padding: '12px 8px', borderRadius: 12, fontWeight: 700, fontSize: '0.9rem',
-                border: `2px solid ${stuckReason === opt.value ? '#6366f1' : '#e2e8f0'}`,
-                background: stuckReason === opt.value ? '#eef2ff' : 'white',
+                border: `2px solid ${stuckReason === reason ? '#6366f1' : '#e2e8f0'}`,
+                background: stuckReason === reason ? '#eef2ff' : 'white',
                 cursor: 'pointer',
-              }}>{opt.label}</button>
+              }}>{t(`focus.stuck.${reason}`)}</button>
             ))}
           </div>
           <div style={{ display: 'flex', gap: 10 }}>
             <button onClick={() => { setPhase('active'); setStuckReason(''); }} style={{ ...btnStyle('#e2e8f0'), color: '#475569' }}>
-              Cancel
+              {t('common.cancel')}
             </button>
             <button onClick={doStuck} disabled={!stuckReason || actionLoading} style={btnStyle('#6366f1', !stuckReason || actionLoading)}>
-              {actionLoading ? 'Buddy soch raha hai…' : '🤖 Buddy Help Karo!'}
+              {actionLoading ? t('focus.stuck.thinking') : t('focus.stuck.ask')}
             </button>
           </div>
         </div>
@@ -633,9 +579,9 @@ export default function FocusPage() {
       {/* ── BREAK ── */}
       {phase === 'break' && (
         <div style={{ textAlign: 'center' }}>
-          <p style={{ fontWeight: 700, color: '#64748b', marginBottom: 20 }}>Aaram karo. Wapas aane pe Buddy ready hai! 🐶</p>
+          <p style={{ fontWeight: 700, color: '#64748b', marginBottom: 20 }}>{t('focus.breakNote')}</p>
           <button onClick={doResume} disabled={actionLoading} style={btnStyle('#22c55e', actionLoading)}>
-            {actionLoading ? 'Resuming…' : '💪 Wapas Shuru Karo!'}
+            {actionLoading ? t('focus.resuming') : t('focus.resume')}
           </button>
         </div>
       )}
@@ -643,7 +589,7 @@ export default function FocusPage() {
       {/* ── INACTIVE prompt ── */}
       {phase === 'active' && focusState?.focus_state === 'INACTIVE' && (
         <div style={{ textAlign: 'center', marginTop: 16 }}>
-          <button onClick={doLetsGo} style={btnStyle('#f59e0b')}>⚡ Let&apos;s Go!</button>
+          <button onClick={doLetsGo} style={btnStyle('#f59e0b')}>{t('focus.letsGo')}</button>
         </div>
       )}
 
@@ -651,9 +597,9 @@ export default function FocusPage() {
       {phase === 'completed' && (
         <div style={{ textAlign: 'center', padding: 24 }}>
           <div style={{ fontSize: 48, marginBottom: 12 }}>🏆</div>
-          <h2 style={{ fontWeight: 800, fontSize: '1.5rem', marginBottom: 8 }}>Task Complete!</h2>
-          <p style={{ color: '#64748b', marginBottom: 20 }}>Tune itne acche se kiya! Buddy proud hai! 🐾</p>
-          <button onClick={() => router.push('/tasks')} style={btnStyle('#6366f1')}>← Baaki Tasks Dekho</button>
+          <h2 style={{ fontWeight: 800, fontSize: '1.5rem', marginBottom: 8 }}>{t('focus.completed.title')}</h2>
+          <p style={{ color: '#64748b', marginBottom: 20 }}>{t('focus.completed.body')}</p>
+          <button onClick={() => router.push('/tasks')} style={btnStyle('#6366f1')}>{t('focus.completed.more')}</button>
         </div>
       )}
 

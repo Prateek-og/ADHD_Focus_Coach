@@ -1,29 +1,35 @@
-import { Outfit, Nunito } from "next/font/google";
+import { Baloo_2, Mukta } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
+import LanguageSync from "@/i18n/LanguageSync";
+import en from "@/i18n/locales/en.mjs";
 import "./globals.css";
 
-const outfit = Outfit({
-  variable: "--font-outfit",
-  subsets: ["latin"],
+// Free Google Fonts (SIL Open Font License) with Latin AND Devanagari glyphs,
+// so English and Hindi text use the same typefaces.
+const baloo = Baloo_2({
+  variable: "--font-baloo",
+  subsets: ["latin", "devanagari"],
   weight: ["500", "600", "700", "800"],
 });
 
-const nunito = Nunito({
-  variable: "--font-nunito",
-  subsets: ["latin"],
-  weight: ["400", "600", "700", "800"],
+const mukta = Mukta({
+  variable: "--font-mukta",
+  subsets: ["latin", "devanagari"],
+  weight: ["400", "500", "600", "700", "800"],
 });
 
 export const metadata = {
-  title: "Focus Buddy Prototype",
-  description: "Your personal coaching dog for getting things done.",
+  title: en["app.metaTitle"],
+  description: en["app.metaDescription"],
 };
 
 export default function RootLayout({ children }) {
+  // Font variables sit on <html> so the :root tokens in globals.css can use them.
   return (
-    <html lang="en">
-      <body className={`${outfit.variable} ${nunito.variable}`}>
+    <html lang="en" className={`${baloo.variable} ${mukta.variable}`} suppressHydrationWarning>
+      <body>
         <ClerkProvider>
+          <LanguageSync />
           {children}
         </ClerkProvider>
       </body>

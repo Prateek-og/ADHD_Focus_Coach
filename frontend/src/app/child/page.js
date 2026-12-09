@@ -3,6 +3,20 @@
 import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { listChildren, updateChild, createChild, exportChild } from "@/lib/api";
+import { useT, LANGUAGES } from "@/i18n";
+
+function LanguageSelect({ value, onChange, className }) {
+  const t = useT();
+  return (
+    <div className="space-y-1">
+      <label className="text-sm font-bold text-text-muted">{t("child.field.language")}</label>
+      <select value={value} onChange={(e) => onChange(e.target.value)} className={className}>
+        {LANGUAGES.map((l) => <option key={l} value={l}>{t(`language.${l}`)}</option>)}
+      </select>
+      <p className="text-xs text-text-muted">{t("child.field.languageHint")}</p>
+    </div>
+  );
+}
 
 function generateChildCredentials(name) {
   const clean = name.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -13,6 +27,7 @@ function generateChildCredentials(name) {
 
 export default function ChildProfilePage() {
   const { getToken, isLoaded, isSignedIn } = useAuth();
+  const t = useT();
 
   const [children, setChildren] = useState([]);
   const [selectedChildId, setSelectedChildId] = useState(null);
@@ -21,13 +36,14 @@ export default function ChildProfilePage() {
     age: "",
     klass: "",
     description: "",
+    language: "en",
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [showCreateChild, setShowCreateChild] = useState(false);
-  const [newChild, setNewChild] = useState({ name: "", age: 8, klass: "Class 3", description: "" });
+  const [newChild, setNewChild] = useState({ name: "", age: 8, klass: "", description: "", language: "en" });
   const [preferences, setPreferences] = useState([]);
   const [createdCredentials, setCreatedCredentials] = useState(null);
 
@@ -38,8 +54,7 @@ export default function ChildProfilePage() {
     }
     try {
       const data = await exportChild(getToken, childId);
-      const text = data?.preferences || "";
-      setPreferences(text ? text.split(";").map((s) => s.trim()).filter(Boolean) : []);
+      setPreferences(Array.isArray(data?.preference_codes) ? data.preference_codes : []);
     } catch {
       setPreferences([]);
     }
@@ -60,18 +75,20 @@ export default function ChildProfilePage() {
       await createChild(getToken, {
         name: newChild.name.trim(),
         age: Number(newChild.age) || 8,
-        class_name: newChild.klass.trim() || "Class 3",
+        class_name: newChild.klass.trim(),
         description: newChild.description.trim() || null,
+        language: newChild.language,
         username: credentials.username,
         password: credentials.password,
       });
-      setStatus("Child profile created successfully!");
-      setCreatedCredentials(credentials);
+      setStatus(t("child.create.done"));
+      setCreatedCredentials({ ...credentials, name: newChild.name.trim() });
       setShowCreateChild(false);
-      setNewChild({ name: "", age: 8, klass: "Class 3", description: "" });
+      setNewChild({ name: "", age: 8, klass: "", description: "", language: "en" });
       await fetchChildren();
     } catch (err) {
-      setError(err.message || "Could not create child profile.");
+      console.error("Child profile create failed:", err.message);
+      setError(t("child.create.failed"));
     } finally {
       setSaving(false);
     }
@@ -96,14 +113,16 @@ export default function ChildProfilePage() {
           age: String(first.age || ""),
           klass: first.class_name || "",
           description: first.description || "",
+          language: first.language || "en",
         });
       }
     } catch (e) {
-      setError(e.message);
+      console.error("Could not load children:", e.message);
+      setError(t("child.loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, [isLoaded, isSignedIn, getToken, selectedChildId]);
+  }, [isLoaded, isSignedIn, getToken, selectedChildId, t]);
 
   useEffect(() => {
     fetchChildren();
@@ -117,6 +136,7 @@ export default function ChildProfilePage() {
       age: String(child.age || ""),
       klass: child.class_name || "",
       description: child.description || "",
+      language: child.language || "en",
     });
     setStatus("");
     setError("");
@@ -125,7 +145,7 @@ export default function ChildProfilePage() {
   const copyCredential = async (text) => {
     try {
       await navigator.clipboard.writeText(text);
-      setStatus("Copied!");
+      setStatus(t("child.credentials.copied"));
     } catch {
       setStatus("");
     }
@@ -145,57 +165,59 @@ export default function ChildProfilePage() {
         age: Number(formData.age),
         class_name: formData.klass.trim(),
         description: formData.description.trim() || null,
+        language: formData.language,
       });
-      setStatus("Profile saved!");
+      setStatus(t("child.saved"));
       // Refresh the list
       await fetchChildren();
     } catch (e) {
-      setError(e.message);
+      console.error("Child profile save failed:", e.message);
+      setError(t("child.saveFailed"));
     } finally {
       setSaving(false);
     }
   };
 
   if (!isLoaded) {
-    return <div className="p-8 text-center">Loading…</div>;
+    return <div className="p-8 text-center">{t("common.loading")}</div>;
   }
 
   if (loading) {
-    return <div className="p-8 text-center">Loading children…</div>;
+    return <div className="p-8 text-center">{t("child.loading")}</div>;
   }
 
   return (
     <div className="space-y-8 pb-20 md:pb-0">
       <header className="mb-8 flex items-center justify-between">
-        <h1 className="text-4xl md:text-5xl font-extrabold text-text-main">Child Profile</h1>
+        <h1 className="text-4xl md:text-5xl font-extrabold text-text-main">{t("child.title")}</h1>
         <button
           onClick={() => setShowCreateChild(!showCreateChild)}
           className="px-6 py-3 bg-primary text-white font-bold rounded-2xl hover:bg-primary-dark transition-colors shadow-lg shadow-primary/20"
         >
-          {showCreateChild ? "Close" : "+ Add Child"}
+          {showCreateChild ? t("child.close") : t("child.add")}
         </button>
       </header>
 
       {/* Create Child Modal / Card */}
       {(showCreateChild || children.length === 0) && (
         <div className="glass-card p-8 mb-8 border-2 border-primary/20">
-          <h2 className="text-2xl font-extrabold text-text-main mb-2">🧒 Create Child Profile</h2>
-          <p className="text-text-muted mb-6">Enter your child&apos;s details so Focus Buddy can tailor the tasks and motivation.</p>
+          <h2 className="text-2xl font-extrabold text-text-main mb-2">{t("child.create.heading")}</h2>
+          <p className="text-text-muted mb-6">{t("child.create.intro")}</p>
           <form onSubmit={handleCreateChild} className="space-y-4 max-w-xl">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="md:col-span-2 space-y-1">
-                <label className="text-sm font-bold text-text-muted">Child&apos;s Name *</label>
+                <label className="text-sm font-bold text-text-muted">{t("child.field.nameRequired")}</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Aarav"
+                  placeholder={t("child.field.namePlaceholder")}
                   value={newChild.name}
                   onChange={(e) => setNewChild({ ...newChild, name: e.target.value })}
                   className="w-full bg-slate-50 border-2 border-black/10 rounded-2xl p-3 text-lg font-bold focus:border-primary focus:outline-none"
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-sm font-bold text-text-muted">Age *</label>
+                <label className="text-sm font-bold text-text-muted">{t("child.field.ageRequired")}</label>
                 <input
                   type="number"
                   min="3"
@@ -209,9 +231,11 @@ export default function ChildProfilePage() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-sm font-bold text-text-muted">Class / Grade</label>
+              <label className="text-sm font-bold text-text-muted">{t("child.field.class")}</label>
               <input
                 type="text"
+                required
+                placeholder={t("child.field.classPlaceholder")}
                 value={newChild.klass}
                 onChange={(e) => setNewChild({ ...newChild, klass: e.target.value })}
                 className="w-full bg-slate-50 border-2 border-black/10 rounded-2xl p-3 text-lg font-bold focus:border-primary focus:outline-none"
@@ -219,22 +243,28 @@ export default function ChildProfilePage() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-sm font-bold text-text-muted">What should Coach Buddy know about your child?</label>
+              <label className="text-sm font-bold text-text-muted">{t("child.field.about")}</label>
               <textarea
                 rows={3}
-                placeholder="e.g. Gets overwhelmed with large tasks, loves dogs, needs short breaks"
+                placeholder={t("child.field.aboutPlaceholder")}
                 value={newChild.description}
                 onChange={(e) => setNewChild({ ...newChild, description: e.target.value })}
                 className="w-full bg-slate-50 border-2 border-black/10 rounded-2xl p-3 text-base focus:border-primary focus:outline-none resize-none"
               />
             </div>
 
+            <LanguageSelect
+              value={newChild.language}
+              onChange={(language) => setNewChild({ ...newChild, language })}
+              className="w-full bg-slate-50 border-2 border-black/10 rounded-2xl p-3 text-lg font-bold focus:border-primary focus:outline-none"
+            />
+
             <button
               type="submit"
               disabled={saving}
               className="px-8 py-4 bg-primary text-white font-extrabold text-lg rounded-2xl hover:bg-primary-dark transition-colors shadow-lg shadow-primary/20 disabled:opacity-50"
             >
-              {saving ? "Creating Profile…" : "🚀 Create Child Profile"}
+              {saving ? t("child.create.submitting") : t("child.create.submit")}
             </button>
           </form>
         </div>
@@ -253,7 +283,7 @@ export default function ChildProfilePage() {
                   : "bg-slate-100 text-slate-700 hover:bg-slate-200"
               }`}
             >
-              {c.name || `Child #${c.id}`}
+              {c.name || t("progress.childFallback", { id: c.id })}
             </button>
           ))}
         </div>
@@ -262,7 +292,7 @@ export default function ChildProfilePage() {
       {children.length === 0 && (
         <div className="glass-card p-8 text-center">
           <p className="text-lg text-text-muted">
-            No children linked to your account yet. Create a child account from the dashboard.
+            {t("child.none")}
           </p>
         </div>
       )}
@@ -284,7 +314,7 @@ export default function ChildProfilePage() {
             <form onSubmit={handleSave} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="md:col-span-2 space-y-2">
-                  <label className="text-sm font-bold text-text-muted ml-1">Name</label>
+                  <label className="text-sm font-bold text-text-muted ml-1">{t("child.field.name")}</label>
                   <input
                     type="text"
                     value={formData.name}
@@ -293,7 +323,7 @@ export default function ChildProfilePage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-bold text-text-muted ml-1">Age</label>
+                  <label className="text-sm font-bold text-text-muted ml-1">{t("child.field.age")}</label>
                   <input
                     type="number"
                     value={formData.age}
@@ -304,7 +334,7 @@ export default function ChildProfilePage() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-bold text-text-muted ml-1">Class</label>
+                <label className="text-sm font-bold text-text-muted ml-1">{t("child.field.class")}</label>
                 <input
                   type="text"
                   value={formData.klass}
@@ -315,7 +345,7 @@ export default function ChildProfilePage() {
 
               <div className="space-y-2">
                 <label className="text-sm font-bold text-text-muted ml-1">
-                  What should the coach know?
+                  {t("child.field.about")}
                 </label>
                 <textarea
                   value={formData.description}
@@ -325,39 +355,44 @@ export default function ChildProfilePage() {
                 />
               </div>
 
+              <LanguageSelect
+                value={formData.language}
+                onChange={(language) => setFormData({ ...formData, language })}
+                className="w-full bg-slate-50 border-2 border-black/10 rounded-2xl p-3 text-lg font-bold focus:border-primary focus:outline-none"
+              />
+
               <button
                 type="submit"
                 disabled={saving}
                 className="px-8 py-4 bg-primary text-white font-heading font-extrabold text-lg rounded-2xl hover:bg-primary-dark transition-colors shadow-lg shadow-primary/20 disabled:opacity-50"
               >
-                {saving ? "Saving…" : "Save Profile"}
+                {saving ? t("common.saving") : t("child.save")}
               </button>
             </form>
           </div>
 
           {/* AI Learned Preferences */}
           <div className="glass-card p-8 h-fit">
-            <h2 className="text-2xl font-extrabold mb-6">What the coach has learned</h2>
+            <h2 className="text-2xl font-extrabold mb-6">{t("child.learned.title")}</h2>
 
             <div className="flex flex-wrap gap-3 mb-6">
-              {preferences.map((p, i) => (
+              {preferences.map((code) => (
                 <div
-                  key={i}
+                  key={code}
                   className="flex items-center gap-2 px-4 py-2 bg-purple-100 text-purple-800 rounded-full font-bold"
                 >
-                  {p}
+                  {t(`feedback.helped_by.${code}`)}
                 </div>
               ))}
               {preferences.length === 0 && (
                 <span className="text-sm text-text-muted">
-                  Abhi koi preference nahi mili. Feedback do, Buddy seekh jaayega.
+                  {t("child.learned.none")}
                 </span>
               )}
             </div>
 
             <p className="text-sm text-text-muted leading-relaxed">
-              Kept to three at most, counted from the child&apos;s answers during Focus sessions.
-              You can remove any of them if they are no longer relevant.
+              {t("child.learned.hint")}
             </p>
           </div>
         </div>
@@ -366,13 +401,13 @@ export default function ChildProfilePage() {
       {createdCredentials && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-3xl p-8 max-w-md w-full text-center">
-            <h2 className="text-2xl font-extrabold mb-2">🔐 Child Login Details</h2>
+            <h2 className="text-2xl font-extrabold mb-2">{t("child.credentials.heading", { name: createdCredentials.name })}</h2>
             <p className="text-text-muted mb-6 text-sm">
-              Ye details sirf ek baar dikh rahe hain. Inhe save kar lo — password dobara nahi dikhega.
+              {t("child.credentials.intro")}
             </p>
             <div className="space-y-3 text-left mb-6">
               <div>
-                <div className="text-xs font-bold text-text-muted mb-1">Username</div>
+                <div className="text-xs font-bold text-text-muted mb-1">{t("child.credentials.username")}</div>
                 <div className="flex items-center gap-2">
                   <input
                     readOnly
@@ -384,12 +419,12 @@ export default function ChildProfilePage() {
                     onClick={() => copyCredential(createdCredentials.username)}
                     className="px-3 py-2 bg-slate-100 rounded-xl font-bold text-sm"
                   >
-                    Copy
+                    {t("child.credentials.copy")}
                   </button>
                 </div>
               </div>
               <div>
-                <div className="text-xs font-bold text-text-muted mb-1">Password</div>
+                <div className="text-xs font-bold text-text-muted mb-1">{t("child.credentials.password")}</div>
                 <div className="flex items-center gap-2">
                   <input
                     readOnly
@@ -401,7 +436,7 @@ export default function ChildProfilePage() {
                     onClick={() => copyCredential(createdCredentials.password)}
                     className="px-3 py-2 bg-slate-100 rounded-xl font-bold text-sm"
                   >
-                    Copy
+                    {t("child.credentials.copy")}
                   </button>
                 </div>
               </div>
@@ -410,7 +445,7 @@ export default function ChildProfilePage() {
               onClick={() => setCreatedCredentials(null)}
               className="px-8 py-4 bg-primary text-white font-extrabold text-lg rounded-2xl w-full"
             >
-              Save kar liya ✅
+              {t("child.credentials.ok")}
             </button>
           </div>
         </div>
