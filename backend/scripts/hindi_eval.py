@@ -1,17 +1,23 @@
-"""Run the backend's real prompts (app/ai/prompts.py) through local Ollama models
-in English and Hindi, and score script purity of the returned text values.
+"""Run the backend's real prompts (app/ai/prompts.py) through the configured AI
+provider (AI_PROVIDER in backend/.env, i.e. Gemini) in English and Hindi, and
+score script purity of the returned text values.
 
-Usage: python hindi_eval.py <backend_dir> <out_json> model [model ...]
+Run from backend/ so .env is found:
+    .venv/Scripts/python.exe scripts/hindi_eval.py . out.json
 """
 import json
 import re
 import sys
 import time
 
-backend_dir, out_path, *models = sys.argv[1:]
+backend_dir, out_path = sys.argv[1:3]
 sys.path.insert(0, backend_dir)
 from app.ai import prompts as P  # noqa: E402  (the real prompt templates)
-import ollama  # noqa: E402
+from app.ai.registry import create_provider  # noqa: E402
+from app.core.config import settings  # noqa: E402
+
+provider = create_provider()
+models = [f"{settings.ai_provider}:{settings.ai_model}"]
 
 # Appended for the Hindi runs only. The current prompts have no language control.
 HINDI_RULE = (
@@ -69,16 +75,9 @@ for model in models:
             t0 = time.perf_counter()
             row = {"model": model, "lang": lang, "case": name}
             try:
-                r = ollama.chat(
-                    model=model, format="json",
-                    messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
-                    options={"temperature": 0.3, "num_predict": 400, "num_ctx": 4096},
-                    keep_alive="10m",
-                )
+                data = provider.generate_json(system, user)
                 row["seconds"] = round(time.perf_counter() - t0, 1)
-                raw = r.message.content
-                row["raw"] = raw
-                data = json.loads(raw)
+                row["raw"] = data
                 text = " ".join(text_values(data))
                 d, l = len(DEVA.findall(text)), len(LATIN.findall(text))
                 row["devanagari_share"] = round(d / (d + l), 3) if d + l else None

@@ -1,9 +1,9 @@
 """
-Gemini AIProvider implementation (selected with AI_PROVIDER=gemini).
+Gemini AIProvider implementation (AI_PROVIDER=gemini, the default).
 
-The file keeps its historical name; "openai" is a legacy alias for this
-provider in AI_PROVIDER. See docs/ai-provider-decision.md before enabling it:
-Gemini's API terms restrict apps directed at or likely accessed by under-18s.
+Registered in app/ai/registry.py. The owner chose Gemini knowing its API terms
+restrict services directed at or likely accessed by under-18s; see
+docs/ai-provider-decision.md.
 """
 
 import json
@@ -18,7 +18,7 @@ class GeminiProvider(AIProvider):
         if not settings.gemini_api_key:
             raise ValueError("AI_PROVIDER=gemini but GEMINI_API_KEY is not configured")
 
-        # Imported lazily so Ollama-only setups never load the Google SDK.
+        # Imported lazily so tests never load the Google SDK.
         from google import genai
 
         self.client = genai.Client(api_key=settings.gemini_api_key)
@@ -52,7 +52,3 @@ class GeminiProvider(AIProvider):
             raise ValueError("Expected a JSON object from Gemini")
 
         return result
-
-
-# Backwards-compatible name.
-OpenAIProvider = GeminiProvider

@@ -46,7 +46,6 @@ mypy_extensions==1.1.0
 nemoguardrails==0.24.1
 nest-asyncio==1.6.0
 numpy==2.5.3
-ollama==0.6.2
 onnxruntime==1.30.0
 openai==3.17.0
 packaging==26.3

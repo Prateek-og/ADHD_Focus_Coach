@@ -25,7 +25,6 @@ rq
 
 # AI providers
 openai
-ollama
 nemoguardrails
 google-genai
 

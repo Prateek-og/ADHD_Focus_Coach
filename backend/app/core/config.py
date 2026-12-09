@@ -9,17 +9,13 @@ class Settings(BaseSettings):
     # "development" adds the underlying error to AI/safety 503 responses.
     APP_ENV: str = "development"
 
-    # AI_PROVIDER: "ollama" (local, default) or "gemini".
-    # "openai" is accepted as a legacy alias for "gemini": the code behind it
-    # has always called Gemini, never OpenAI.
-    AI_PROVIDER: str = "ollama"
-    OLLAMA_MODEL: str = "qwen2.5:7b"
-    OLLAMA_BASE_URL: str = "http://127.0.0.1:11434"
+    # AI_PROVIDER picks an entry in app/ai/registry.py. Gemini is the only
+    # provider (see docs/ai-provider-decision.md). "openai" is a legacy alias.
+    AI_PROVIDER: str = "gemini"
     GEMINI_MODEL: str = "gemini-3.1-flash-lite"
     GEMINI_API_KEY: str = ""
     # Legacy: older .env files put the Gemini key here.
     OPENAI_API_KEY: str = ""
-    OPENAI_MODEL: str = "gpt-4o-mini"  # unused; kept so old .env files still load
     AI_BREAKDOWN_DAILY_LIMIT: int = 10
     AI_RESPONSE_CACHE_TTL_SECONDS: int = 2592000
     AI_PROMPT_VERSION: str = "v2"
@@ -29,13 +25,9 @@ class Settings(BaseSettings):
 
     @property
     def ai_provider(self) -> str:
-        """Normalised provider name: "ollama" or "gemini"."""
-        name = self.AI_PROVIDER.strip().lower()
-        if name in ("gemini", "openai"):
-            return "gemini"
-        if name == "ollama":
-            return "ollama"
-        raise ValueError(f"Unsupported AI_PROVIDER: {self.AI_PROVIDER!r} (use 'ollama' or 'gemini')")
+        """Normalised provider name, validated against app/ai/registry.py."""
+        from app.ai.registry import provider_name
+        return provider_name(self)
 
     @property
     def gemini_api_key(self) -> str:
@@ -43,7 +35,8 @@ class Settings(BaseSettings):
 
     @property
     def ai_model(self) -> str:
-        return self.OLLAMA_MODEL if self.ai_provider == "ollama" else self.GEMINI_MODEL
+        from app.ai.registry import provider_spec
+        return provider_spec(self).model(self)
 
     @property
     def is_dev(self) -> bool:

@@ -12,7 +12,7 @@ accessory Market.
 - **Python 3.11+** (a virtualenv already exists at `backend/.venv`)
 - **PostgreSQL** and **Redis** reachable from the backend
 - **Clerk** keys (frontend publishable key + backend secret key / JWKS URL)
-- **Ollama** with `qwen2.5:7b`, or an OpenAI API key
+- A **Gemini API key** (the only AI provider; see `docs/ai-provider-decision.md`)
 
 ---
 
@@ -33,12 +33,13 @@ DATABASE_URL=postgresql+psycopg://user:password@host:5432/dbname
 REDIS_URL=redis://localhost:6379/0
 CLERK_SECRET_KEY=sk_test_...
 CLERK_JWKS_URL=https://your-instance.clerk.accounts.dev/.well-known/jwks.json
-AI_PROVIDER=ollama
-OLLAMA_MODEL=qwen2.5:7b
+AI_PROVIDER=gemini
+GEMINI_API_KEY=...
+GEMINI_MODEL=gemini-3.1-flash-lite
 ```
 
-Optional: `OPENAI_API_KEY`, `OPENAI_MODEL`, `AI_BREAKDOWN_DAILY_LIMIT`,
-`AI_PROMPT_VERSION`, `AI_RESPONSE_CACHE_TTL_SECONDS`.
+Optional: `AI_BREAKDOWN_DAILY_LIMIT`, `AI_PROMPT_VERSION`,
+`AI_RESPONSE_CACHE_TTL_SECONDS`. Template: `backend/.env.example`.
 
 > **Important:** `Settings` loads `.env` from the **current working directory**.
 > Always start uvicorn from inside `backend/`, not from the repository root.

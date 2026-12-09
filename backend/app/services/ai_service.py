@@ -20,8 +20,9 @@ from app.models.ai_usage_daily import AIUsageDaily
 from app.models.task_step import TaskStep, TaskStepStatus
 from app.models.child import Child
 from app.models.child_ai_context import ChildAIContext
+from app.ai import fallbacks
 from app.ai.provider import AIProvider
-from app.core.errors import unavailable_detail
+from app.ai.registry import create_provider
 from app.ai.prompts import (
     BREAKDOWN_SYSTEM_PROMPT,
     BREAKDOWN_USER_PROMPT,
@@ -35,25 +36,57 @@ from app.ai.validators import (
     validate_adapted_step_output,
     validate_decomposed_steps_output,
 )
-from app.schemas.ai import AITaskBreakdown, AIAdaptedStep, AITaskStep
+from app.schemas.ai import AITaskBreakdown, AITaskStep
 
 logger = logging.getLogger(__name__)
 
 
 def get_ai_provider() -> AIProvider:
-    """Instantiate the configured AI provider (see Settings.ai_provider)."""
-    provider = settings.ai_provider
-    if provider == "ollama":
-        from app.ai.ollama_provider import OllamaProvider
-        return OllamaProvider()
-    if provider == "gemini":
-        from app.ai.openai_provider import GeminiProvider
-        return GeminiProvider()
-    raise ValueError(f"Unsupported AI provider: {provider}")
-
+    """Instantiate the configured AI provider (see app/ai/registry.py)."""
+    return create_provider(settings)
 
 
 class AIService:
+    @staticmethod
+    def _input_checked(text: str) -> bool:
+        """
+        Run the input safety check. Blocked input still raises 400.
+        Returns False when the check itself is unavailable: the caller then
+        skips the AI call and uses the fixed fallback lines.
+        """
+        try:
+            GuardrailsService.check_input(text)
+            return True
+        except HTTPException as exc:
+            if exc.status_code == status.HTTP_400_BAD_REQUEST:
+                raise
+            logger.error("Input safety check unavailable, using fallback: %s", exc.detail)
+            return False
+
+    @staticmethod
+    def _generate(kind: str, system_prompt: str, user_prompt: str, validate, to_text):
+        """
+        Ask the provider (one retry), validate, then run the output safety
+        check. Returns None on any failure so the caller uses its fallback.
+        """
+        result = None
+        for attempt in (1, 2):
+            try:
+                raw = get_ai_provider().generate_json(system_prompt, user_prompt)
+                result = validate(raw)
+                break
+            except Exception as exc:
+                logger.warning("AI %s attempt %d failed: %s", kind, attempt, exc)
+        if result is None:
+            logger.error("AI %s failed after retry; using fallback.", kind)
+            return None
+        try:
+            GuardrailsService.check_output(to_text(result))
+        except HTTPException as exc:
+            logger.error("AI %s output not shown (%s); using fallback.", kind, exc.detail)
+            return None
+        return result
+
     @staticmethod
     def _breakdown_cache_key(
         child_id: int, title: str, description: str, age: int, preferences: str
@@ -178,76 +211,50 @@ class AIService:
         cached_template = get_ai_response_cache(cache_key)
         mark("AI response cache lookup")
 
-        GuardrailsService.check_input(
-            f"Task title: {task.title}\n"
-            f"Task description: {task.description or ''}\n"
-            f"Child preferences: {preferences}"
-        )
-        user_prompt = BREAKDOWN_USER_PROMPT.format(
-            title=task.title,
-            description=task.description or "",
-            age=age,
-            preferences=preferences,
-        )
-        mark("Input guardrails and prompt construction")
-
         breakdown_data: AITaskBreakdown | None = None
         steps_source = "ai"
 
         if cached_template:
+            # Cached entries passed the output safety check when stored.
             breakdown_data = validate_breakdown_output(cached_template)
             mark("Cached response validation")
-        else:
-            try:
-                provider = get_ai_provider()
-                raw = provider.generate_json(BREAKDOWN_SYSTEM_PROMPT, user_prompt)
-                mark("AI generation attempt 1")
-                breakdown_data = validate_breakdown_output(raw)
-                mark("AI output validation attempt 1")
-            except Exception as first_error:
-                logger.warning("AI breakdown attempt 1 failed: %s. Retrying once...", first_error)
-                try:
-                    provider = get_ai_provider()
-                    raw = provider.generate_json(BREAKDOWN_SYSTEM_PROMPT, user_prompt)
-                    mark("AI generation attempt 2")
-                    breakdown_data = validate_breakdown_output(raw)
-                    mark("AI output validation attempt 2")
-                except Exception as retry_error:
-                    logger.error(
-                        "AI breakdown retry failed: %s. Using deterministic fallback.",
-                        retry_error,
-                    )
-                    steps_source = "fallback"
-                    breakdown_data = AITaskBreakdown(
-                        steps=[
-                            AITaskStep(
-                                description=f"Start by preparing what you need for {task.title}",
-                                estimated_minutes=3,
-                            ),
-                            AITaskStep(
-                                description=f"Work on the next small part of {task.title}",
-                                estimated_minutes=3,
-                            ),
-                            AITaskStep(
-                                description=f"Check and finish {task.title}",
-                                estimated_minutes=3,
-                            ),
-                        ]
-                    )
-            # Cache only real AI output (never the generic fallback, which
-            # would otherwise be served as "AI" for 30 days), and never IDs.
-            if steps_source == "ai":
+        elif AIService._input_checked(
+            f"Task title: {task.title}\n"
+            f"Task description: {task.description or ''}\n"
+            f"Child preferences: {preferences}"
+        ):
+            mark("Input guardrails")
+            user_prompt = BREAKDOWN_USER_PROMPT.format(
+                title=task.title,
+                description=task.description or "",
+                age=age,
+                preferences=preferences,
+            )
+            breakdown_data = AIService._generate(
+                "breakdown",
+                BREAKDOWN_SYSTEM_PROMPT,
+                user_prompt,
+                validate_breakdown_output,
+                lambda b: "\n".join(step.description for step in b.steps),
+            )
+            mark("AI generation and output guardrails")
+            # Cache only real, safety-checked AI output (never the fallback,
+            # which would otherwise be served as "AI" for 30 days).
+            if breakdown_data is not None:
                 store_ai_response_cache(
                     cache_key,
                     breakdown_data.model_dump(),
                     ttl=settings.AI_RESPONSE_CACHE_TTL_SECONDS,
                 )
-            mark("AI response cache store")
 
-        GuardrailsService.check_output(
-            "\n".join(step.description for step in breakdown_data.steps)
-        )
-        mark("Output guardrails")
+        if breakdown_data is None:
+            steps_source = "fallback"
+            breakdown_data = AITaskBreakdown(
+                steps=[
+                    AITaskStep(description=text, estimated_minutes=minutes)
+                    for text, minutes in fallbacks.BREAKDOWN_STEPS
+                ]
+            )
         # Persist generated steps
         created_steps: list[TaskStep] = []
         for idx, step_item in enumerate(breakdown_data.steps, start=1):
@@ -302,7 +309,7 @@ class AIService:
             if cached:
                 db.refresh(step)
                 return step
-        GuardrailsService.check_input(
+        input_ok = AIService._input_checked(
             f"Current step: {step.description}\n"
             f"Reason for adaptation: {reason}"
         )
@@ -333,30 +340,21 @@ class AIService:
             preferences=preferences,
         )
 
-        try:
-            provider = get_ai_provider()
-            raw = provider.generate_json(REFINE_SYSTEM_PROMPT, user_prompt)
-            adapted = validate_adapted_step_output(raw)
+        adapted = None
+        if input_ok:
+            adapted = AIService._generate(
+                "refine",
+                REFINE_SYSTEM_PROMPT,
+                user_prompt,
+                validate_adapted_step_output,
+                lambda a: a.description,
+            )
+        if adapted is not None:
             step.description = adapted.description
             step.estimated_minutes = adapted.estimated_minutes
-        except Exception as e:
-            logger.warning(f"AI refine failed: {e}. Retrying once...")
-            try:
-                provider = get_ai_provider()
-                raw = provider.generate_json(REFINE_SYSTEM_PROMPT, user_prompt)
-                adapted = validate_adapted_step_output(raw)
-                step.description = adapted.description
-                step.estimated_minutes = adapted.estimated_minutes
-            except Exception as retry_error:
-                logger.exception(
-                    "AI refinement failed after retry for step %s",
-                    step.id,
-                )
-                raise HTTPException(
-                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                    detail=unavailable_detail("AI refinement failed after retry.", retry_error),
-                ) from retry_error
-        GuardrailsService.check_output(step.description)
+        else:
+            step.description = fallbacks.REFINE_PREFIX + step.description
+            step.estimated_minutes = min(step.estimated_minutes, fallbacks.REFINE_MINUTES)
         step.adaptation_count += 1  # legacy per-step metric only
         locked_task.refinement_count += 1
         db.commit()
@@ -396,7 +394,7 @@ class AIService:
                         .order_by(TaskStep.position.asc())
                     ).scalars().all()
                 )
-        GuardrailsService.check_input(
+        input_ok = AIService._input_checked(
             f"Current step: {step.description}\n"
             f"Reason for decomposition: {reason}"
         )
@@ -424,28 +422,24 @@ class AIService:
             preferences=preferences,
         )
 
-        try:
-            provider = get_ai_provider()
-            raw = provider.generate_json(DECOMPOSE_SYSTEM_PROMPT, user_prompt)
-            decomposed_items = validate_decomposed_steps_output(raw)
-        except Exception as e:
-            logger.warning(f"AI decompose failed: {e}. Retrying once...")
-            try:
-                provider = get_ai_provider()
-                raw = provider.generate_json(DECOMPOSE_SYSTEM_PROMPT, user_prompt)
-                decomposed_items = validate_decomposed_steps_output(raw)
-            except Exception as retry_error:
-                logger.exception(
-                    "AI decomposition failed after retry for step %s",
-                    step.id,
-                )
-                raise HTTPException(
-                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                    detail=unavailable_detail("AI decomposition failed after retry.", retry_error),
-                ) from retry_error
-        GuardrailsService.check_output(
-            "\n".join(item.description for item in decomposed_items)
-        )
+        decomposed_items = None
+        if input_ok:
+            decomposed_items = AIService._generate(
+                "decompose",
+                DECOMPOSE_SYSTEM_PROMPT,
+                user_prompt,
+                validate_decomposed_steps_output,
+                lambda items: "\n".join(item.description for item in items),
+            )
+        if decomposed_items is None:
+            text, minutes = fallbacks.DECOMPOSE_FIRST_STEP
+            decomposed_items = [
+                AITaskStep(description=text, estimated_minutes=minutes),
+                AITaskStep(
+                    description=step.description,
+                    estimated_minutes=min(max(step.estimated_minutes, 1), 4),
+                ),
+            ]
         # Shift downstream steps right by (len(decomposed_items) - 1)
         original_position = step.position
         all_steps = list(

@@ -14,7 +14,7 @@ end-to-end prototype (Phases 0–5).
 | Database | PostgreSQL (`DATABASE_URL`) | external |
 | Cache / idempotency / rate limits | Redis (`REDIS_URL`) | external |
 | Auth | Clerk (`CLERK_SECRET_KEY`, `CLERK_JWKS_URL`) | external |
-| AI | Ollama (default) or OpenAI, NeMo Guardrails | `backend/app/ai/`, `backend/app/guardrails/` |
+| AI | Gemini (via the provider registry in `app/ai/registry.py`), NeMo Guardrails | `backend/app/ai/`, `backend/app/guardrails/` |
 | Avatar | SVG dog (default) + Rive collectibles | `frontend/public/rive/` |
 
 The frontend is a prototype shell backed by **real** task, focus, feedback,
@@ -28,7 +28,7 @@ and progress APIs. Authentication still uses Clerk.
 - Python 3.11+ (Windows venv already present at `backend/.venv`)
 - PostgreSQL and Redis reachable from the backend
 - Clerk keys (frontend publishable key + backend secret key / JWKS URL)
-- Ollama with `qwen2.5:7b` (or set `AI_PROVIDER=openai`)
+- A Gemini API key (the only AI provider; see `docs/ai-provider-decision.md`)
 
 ---
 
@@ -49,12 +49,13 @@ DATABASE_URL=postgresql+psycopg://...
 REDIS_URL=redis://...
 CLERK_SECRET_KEY=sk_test_...
 CLERK_JWKS_URL=https://.../.well-known/jwks.json
-AI_PROVIDER=ollama
-OLLAMA_MODEL=qwen2.5:7b
+AI_PROVIDER=gemini
+GEMINI_API_KEY=...
+GEMINI_MODEL=gemini-3.1-flash-lite
 ```
 
-Optional: `OPENAI_API_KEY`, `OPENAI_MODEL`, `AI_BREAKDOWN_DAILY_LIMIT`,
-`AI_PROMPT_VERSION`, `AI_RESPONSE_CACHE_TTL_SECONDS`.
+Optional: `AI_BREAKDOWN_DAILY_LIMIT`, `AI_PROMPT_VERSION`,
+`AI_RESPONSE_CACHE_TTL_SECONDS`. Template: `backend/.env.example`.
 
 > **Important:** `Settings` reads `.env` from the **current working directory**.
 > Always start uvicorn from `backend/`, not from the repository root.
@@ -122,7 +123,7 @@ the Supabase schema is migrated before uvicorn serves requests.
 
 ## 5. Verification
 
-### Backend tests (hermetic — no Ollama, Guardrails, or Clerk calls)
+### Backend tests (hermetic — no Gemini, Guardrails, or Clerk calls)
 
 ```powershell
 cd ADHD_Focus_Coach\backend

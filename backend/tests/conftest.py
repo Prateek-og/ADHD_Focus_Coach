@@ -180,7 +180,7 @@ def mock_redis_and_queues(monkeypatch):
 # ---------------------------------------------------------------------------
 
 class DeterministicAIProvider:
-    """Offline, deterministic AI provider for tests: no Ollama/OpenAI network calls."""
+    """Offline, deterministic AI provider for tests: no Gemini network calls."""
 
     def generate_json(self, system_prompt: str, user_prompt: str) -> dict:
         if "Simplify and clarify" in system_prompt or "refin" in system_prompt.lower():

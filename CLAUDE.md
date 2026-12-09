@@ -31,12 +31,12 @@ Hindi in Devanagari script.**
 | DB | PostgreSQL (team: Supabase; local: see below). Postgres-only SQL is used (`INSERT … ON CONFLICT`), so **SQLite won't work** outside tests. | |
 | Cache / queue | Redis + RQ (cache, idempotency, rate limits, notification queue) | `app/core/redis.py`, `app/workers/` |
 | Auth | Clerk. Backend checks JWTs against Clerk JWKS. `User.role` is CAREGIVER or CHILD. Children get their own Clerk username/password account. | `app/core/security.py` |
-| AI | `AIProvider` abstraction: `ollama` (default) or `gemini`. NeMo Guardrails self-check rails; the judge model follows `AI_PROVIDER` (set in code, not `config.yml`). | `app/ai/`, `app/guardrails/` |
+| AI | Gemini only (owner's decision). `AIProvider` + registry (`app/ai/registry.py`) picked by `AI_PROVIDER`. NeMo Guardrails self-check rails use the same provider (set in code, not `config.yml`). On any AI/safety failure, fixed lines from `app/ai/fallbacks.py`. | `app/ai/`, `app/guardrails/` |
 | Mobile | Expo / React Native shell (not wired to the API) | `mobile/` |
 
 Request flow: browser → `NEXT_PUBLIC_API_URL` (FastAPI :8001) with a Clerk
 Bearer token → Clerk JWKS verification → Postgres; Redis optional; AI calls go
-through guardrails, then the provider. Both use the same `AI_PROVIDER` (Ollama or Gemini).
+through guardrails, then the provider. Both use the same `AI_PROVIDER` (Gemini).
 
 ## Run locally (Windows, PowerShell)
 
@@ -63,7 +63,7 @@ npm install                                  # first time only
 npm run dev                                  # http://localhost:3000
 
 # Tests
-cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 62 passed (README's "16 passed" is stale)
+cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 108 passed (README's "16 passed" is stale)
 ```
 
 Don't run `npm run build` while `npm run dev` is running (they share `.next`).
@@ -78,9 +78,8 @@ Don't run `npm run build` while `npm run dev` is running (they share `.next`).
 | `REDIS_URL` | yes (must parse) | `app/workers/queue.py` builds a client at import time, so an empty value crashes startup. Locally `redis://127.0.0.1:6379/0` with nothing listening: features fail open, notification scheduling logs a traceback. |
 | `CLERK_SECRET_KEY` | yes | Dev instance `sk_test_…`. Used to create child accounts. |
 | `CLERK_JWKS_URL` | yes | `https://<instance>.clerk.accounts.dev/.well-known/jwks.json`. App refuses to import without it. |
-| `AI_PROVIDER` | no | `ollama` (default) or `gemini` (`openai` = legacy alias for gemini). **Generation and the guardrails safety check both follow it**, so with `ollama` nothing goes to Google. |
-| `OLLAMA_MODEL` / `OLLAMA_BASE_URL` | no | default `qwen2.5:7b` / `http://127.0.0.1:11434`. |
-| `GEMINI_API_KEY` / `GEMINI_MODEL` | only for gemini | `OPENAI_API_KEY` is still read as a fallback key for old `.env` files. `OPENAI_MODEL` is unused. |
+| `AI_PROVIDER` | no | `gemini` (default and only registered provider; `openai` = legacy alias). **Generation and the guardrails safety check both use it.** |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` | yes / no | Model default `gemini-3.1-flash-lite`. `OPENAI_API_KEY` is still read as a fallback key for old `.env` files. |
 | `APP_ENV` | no | `development` (default) puts the real cause into AI/safety 503 errors; set `production` for generic messages. |
 | `FRONTEND_URL` | no | Comma-separated CORS origins. Default `http://localhost:3000,http://127.0.0.1:3000`. |
 | `AI_BREAKDOWN_DAILY_LIMIT`, `AI_PROMPT_VERSION`, `AI_RESPONSE_CACHE_TTL_SECONDS` | no | |
@@ -91,11 +90,11 @@ Don't run `npm run build` while `npm run dev` is running (they share `.next`).
 
 ## Decisions
 
-- **AI provider:** open, see `docs/ai-provider-decision.md`. Gemini's API terms
-  forbid use in services "directed towards or … likely to be accessed by"
-  under-18s. That's flagged for the owner's decision; don't build new Gemini
-  dependencies. The local Hindi quality test hasn't been run yet (the machine ran
-  out of memory); use `backend/scripts/hindi_eval.py` when it is.
+- **AI provider: Gemini only** (decided 2026-12-09, see `docs/ai-provider-decision.md`).
+  The owner is aware that Gemini's API terms forbid use in services "directed
+  towards or … likely to be accessed by" under-18s. Ollama was removed from the
+  project (not from the machine). Keep new providers behind `app/ai/registry.py`.
+  Hindi quality test: `backend/scripts/hindi_eval.py`.
 - **Caregiver lock:** see `docs/caregiver-lock-options.md`. Recommended:
   separate child and caregiver logins (what the backend already enforces),
   optionally with a caregiver PIN that switches the Clerk session on shared
@@ -125,10 +124,10 @@ Auth / child mode
 5. Child Clerk accounts have no email, so Clerk new-device verification could lock a child out.
 
 AI
-6. "I'm stuck" returns `503 Safety validation is unavailable`: guardrails call
-   Gemini, with no key configured. UI hides it with a local split.
-7. Guardrails are hard-wired to Gemini even when `AI_PROVIDER=ollama`.
-8. `AI_PROVIDER=openai` is Gemini; `OPENAI_MODEL` is ignored.
+6. ~~"I'm stuck" returns 503~~ Fixed: Gemini key configured; on any AI/safety failure
+   the backend now returns fixed fallback lines instead of 503.
+7. ~~Guardrails hard-wired to Gemini~~ Fixed: guardrails use the registry provider.
+8. ~~`OPENAI_MODEL` ignored~~ Removed; `openai` is only a legacy alias for `gemini`.
 9. The web task form never calls `/tasks/{id}/breakdown`. It saves 3 hard-coded
    generic steps, yet the child UI says "Buddy split this into 3 small steps".
 10. No prompt has language control; there's no feedback-based buddy-comment prompt;

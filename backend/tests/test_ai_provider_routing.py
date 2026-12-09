@@ -1,11 +1,13 @@
 """AI_PROVIDER decides where generation AND the safety check send text.
 
-With AI_PROVIDER=ollama nothing may be configured to reach Google.
+Gemini is the only registered provider; providers are chosen by config from
+app/ai/registry.py.
 """
 
 import pytest
 from fastapi import HTTPException
 
+from app.ai import registry
 from app.core.config import settings
 from app.guardrails import guardrails_service as gs
 # Captured at import, before conftest's autouse fixture swaps in a fake provider.
@@ -21,15 +23,23 @@ def provider(monkeypatch):
     return _set
 
 
-def test_ollama_guardrails_stay_local(provider):
-    provider("ollama")
-    spec = gs.main_model_spec()
-    assert spec["engine"] == "ollama"
-    assert spec["parameters"]["base_url"].startswith("http://127.0.0.1:11434")
-    assert "googleapis" not in repr(spec)
-    cfg = gs.build_rails_config()
-    assert [m.engine for m in cfg.models] == ["ollama"]
-    assert "googleapis" not in repr(cfg.models)
+def test_default_provider_is_gemini():
+    from app.core.config import Settings
+    assert Settings.model_fields["AI_PROVIDER"].default == "gemini"
+
+
+def test_only_gemini_is_registered():
+    assert list(registry.PROVIDERS) == ["gemini"]
+
+
+def test_no_ollama_left_in_app_code():
+    from pathlib import Path
+    app_dir = Path(registry.__file__).resolve().parents[1]
+    hits = [
+        str(p) for p in app_dir.rglob("*")
+        if p.suffix in (".py", ".yml") and "ollama" in p.read_text(encoding="utf-8").lower()
+    ]
+    assert hits == []
 
 
 def test_rails_config_file_has_no_hardcoded_model():
@@ -37,12 +47,13 @@ def test_rails_config_file_has_no_hardcoded_model():
     assert "googleapis" not in text and "gemini" not in text.lower().split("#")[0]
 
 
-def test_gemini_guardrails_only_when_explicit(provider):
+def test_gemini_guardrails_use_gemini_endpoint(provider):
     provider("gemini", key="test-key")
     spec = gs.main_model_spec()
     assert spec["engine"] == "openai"
     assert "generativelanguage.googleapis.com" in spec["parameters"]["base_url"]
     assert spec["parameters"]["api_key"] == "test-key"
+    assert settings.ai_model == settings.GEMINI_MODEL
 
 
 def test_openai_is_a_legacy_alias_for_gemini(provider):
@@ -54,39 +65,53 @@ def test_gemini_without_key_fails_clearly(provider):
     provider("gemini")
     with pytest.raises(gs.GuardrailsNotConfigured, match="GEMINI_API_KEY"):
         gs.main_model_spec()
-
-
-def test_unknown_provider_rejected(provider):
-    provider("mystery")
-    with pytest.raises(ValueError, match="Unsupported AI_PROVIDER"):
-        _ = settings.ai_provider
-
-
-def test_get_ai_provider_follows_setting(provider):
-    provider("ollama")
-    from app.ai.ollama_provider import OllamaProvider
-    assert isinstance(real_get_ai_provider(), OllamaProvider)
-    provider("gemini")
     with pytest.raises(ValueError, match="GEMINI_API_KEY"):
         real_get_ai_provider()
 
 
+@pytest.mark.parametrize("name", ["ollama", "mystery"])
+def test_unregistered_provider_rejected(provider, name):
+    provider(name)
+    with pytest.raises(ValueError, match="Unsupported AI_PROVIDER"):
+        _ = settings.ai_provider
+
+
+def test_new_provider_is_added_by_registry_entry_only(provider, monkeypatch):
+    class Dummy:
+        pass
+
+    import sys
+    import types
+    mod = types.ModuleType("dummy_provider_mod")
+    mod.DummyProvider = Dummy
+    monkeypatch.setitem(sys.modules, "dummy_provider_mod", mod)
+    monkeypatch.setitem(registry.PROVIDERS, "dummy", registry.ProviderSpec(
+        provider_class="dummy_provider_mod:DummyProvider",
+        model=lambda s: "dummy-1",
+        guardrails_model=lambda s: {"type": "main", "engine": "dummy", "model": "dummy-1"},
+    ))
+    provider("dummy")
+    assert isinstance(real_get_ai_provider(), Dummy)
+    assert gs.main_model_spec()["engine"] == "dummy"
+    assert settings.ai_model == "dummy-1"
+
+
 def _broken():
-    raise ConnectionError("connection refused to 127.0.0.1:11434")
+    raise ConnectionError("connection refused")
 
 
 def test_guardrail_error_shows_real_cause_in_dev(provider, monkeypatch):
-    provider("ollama")
+    provider("gemini", key="k")
     monkeypatch.setattr(settings, "APP_ENV", "development")
     monkeypatch.setattr(gs, "get_guardrails", _broken)
     with pytest.raises(HTTPException) as exc:
         gs.GuardrailsService.check_input("tidy my desk")
     assert exc.value.status_code == 503
-    assert "ConnectionError" in exc.value.detail and "ollama" in exc.value.detail
+    assert "ConnectionError" in exc.value.detail and "gemini" in exc.value.detail
 
 
 def test_guardrail_error_is_generic_in_production(provider, monkeypatch):
-    provider("ollama")
+    provider("gemini", key="k")
     monkeypatch.setattr(settings, "APP_ENV", "production")
     monkeypatch.setattr(gs, "get_guardrails", _broken)
     with pytest.raises(HTTPException) as exc:
