@@ -21,3 +21,9 @@ test('the dashboard no longer fakes AI help when the backend fails', () => {
   const page = sources.find(([f]) => path.normalize(f) === 'page.js')[1];
   assert.doesNotMatch(page, /simulateAI|second half|first half/);
 });
+
+test('feedback never invents a "hardest part" from a yes/no answer', () => {
+  const page = sources.find(([f]) => path.normalize(f) === 'page.js')[1];
+  assert.doesNotMatch(page, /'YES'\)\s*payload\.hardest_part/);
+  assert.match(page, /qKey:'feedbackQ\.hardest_part'/);
+});

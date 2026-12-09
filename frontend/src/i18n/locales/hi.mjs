@@ -346,7 +346,6 @@ const hi = {
   'dash.celebrate.adultFeedback': 'प्रतिक्रिया दें',
   'dash.fb.question': 'सवाल {n} / {total}',
   'dash.fb.feel': 'यह कैसा लगा?',
-  'dash.fb.hard': 'क्या कोई कदम कठिन था?',
   'dash.fb.other': 'कुछ और',
   'dash.fb.thanks': 'धन्यवाद!',
   'dash.fb.remember': 'बडी यह याद रखेगा।',

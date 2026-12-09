@@ -346,7 +346,6 @@ const en = {
   'dash.celebrate.adultFeedback': 'Give feedback',
   'dash.fb.question': 'Question {n} of {total}',
   'dash.fb.feel': 'How did that feel?',
-  'dash.fb.hard': 'Was any step difficult?',
   'dash.fb.other': 'Something else',
   'dash.fb.thanks': 'Thanks!',
   'dash.fb.remember': 'Buddy will remember that.',

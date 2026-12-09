@@ -306,9 +306,8 @@ export default function FocusBuddyApp() {
       const payload = {};
       if(acc.feel) payload.task_difficulty = acc.feel;
       if(acc.helped && acc.helped !== 'OTHER') payload.helped_by = acc.helped;
-      // "Was any step difficult?" yes/no -> the closest hardest_part answer.
-      if(acc.hard === 'YES') payload.hardest_part = 'GETTING_STARTED';
-      if(acc.hard === 'NO') payload.hardest_part = 'NOTHING_DIFFICULT';
+      // The child picks the hardest part directly: nothing is guessed.
+      if(acc.hard) payload.hardest_part = acc.hard;
       return payload;
     };
     const rebuildSessionItems = (t, steps, state) => {
@@ -690,7 +689,9 @@ export default function FocusBuddyApp() {
        label:c=>tx(`feedback.task_difficulty.${c}`)},
       {k:'helped', qKey:'feedbackQ.helped_by', a:['SMALL_STEPS','ENCOURAGEMENT','TIMER','OTHER'],
        label:c=>c==='OTHER' ? tx('dash.fb.other') : tx(`feedback.helped_by.${c}`)},
-      {k:'hard', qKey:'dash.fb.hard', a:['YES','NO'], label:c=>tx(c==='YES'?'common.yes':'common.no')},
+      {k:'hard', qKey:'feedbackQ.hardest_part',
+       a:['GETTING_STARTED','UNDERSTANDING','STAYING_FOCUSED','REMEMBERING_NEXT_STEP','NOTHING_DIFFICULT'],
+       label:c=>tx(`feedback.hardest_part.${c}`)},
     ];
     function askFeedback(task, i=0, acc={}){
       const q=FB[i];
