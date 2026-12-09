@@ -66,7 +66,7 @@ def test_breakdown_uses_fixed_fallback(failure, client: TestClient, caregiver: U
     r = client.post(f"/tasks/{t.id}/breakdown", headers=h)
     assert r.status_code == 200
     texts = [s["description"] for s in r.json()]
-    assert texts == [text for text, _ in fallbacks.BREAKDOWN_STEPS]
+    assert texts == [text for text, _ in fallbacks.breakdown_steps("en")]
 
 
 def test_stuck_refine_uses_fixed_fallback(failure, client: TestClient, child_user: User,
@@ -75,7 +75,7 @@ def test_stuck_refine_uses_fixed_fallback(failure, client: TestClient, child_use
     r = _stuck(client, child_user, task, step, "TOO_HARD")
     assert r.status_code == 200
     updated = r.json()["updated_step"]
-    assert updated["description"] == fallbacks.REFINE_PREFIX + "Pack your school bag"
+    assert updated["description"] == fallbacks.refine_prefix("en") + "Pack your school bag"
     assert updated["estimated_minutes"] == fallbacks.REFINE_MINUTES
 
 
@@ -85,7 +85,7 @@ def test_stuck_decompose_uses_fixed_fallback(failure, client: TestClient, child_
     r = _stuck(client, child_user, task, step, "TOO_LONG")
     assert r.status_code == 200
     texts = [s["description"] for s in r.json()["new_steps"]]
-    assert texts == [fallbacks.DECOMPOSE_FIRST_STEP[0], "Pack your school bag"]
+    assert texts == [fallbacks.decompose_first_step("en")[0], "Pack your school bag"]
 
 
 def test_blocked_input_is_still_refused(client: TestClient, caregiver: User, child: Child,

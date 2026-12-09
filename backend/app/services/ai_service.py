@@ -21,6 +21,12 @@ from app.models.task_step import TaskStep, TaskStepStatus
 from app.models.child import Child
 from app.models.child_ai_context import ChildAIContext
 from app.ai import fallbacks
+from app.ai.language import (
+    check_language,
+    language_instruction,
+    matches as language_matches,
+    normalize as normalize_language,
+)
 from app.ai.provider import AIProvider
 from app.ai.registry import create_provider
 from app.ai.prompts import (
@@ -39,6 +45,11 @@ from app.ai.validators import (
 from app.schemas.ai import AITaskBreakdown, AITaskStep
 
 logger = logging.getLogger(__name__)
+
+
+def child_language(child: Child | None) -> str:
+    """The language the child's AI text must be in ("en" or "hi")."""
+    return normalize_language(getattr(child, "language", None))
 
 
 def get_ai_provider() -> AIProvider:
@@ -64,16 +75,20 @@ class AIService:
             return False
 
     @staticmethod
-    def _generate(kind: str, system_prompt: str, user_prompt: str, validate, to_text):
+    def _generate(kind: str, system_prompt: str, user_prompt: str, validate, to_texts, language: str):
         """
-        Ask the provider (one retry), validate, then run the output safety
-        check. Returns None on any failure so the caller uses its fallback.
+        Ask the provider in the target language (one retry), validate the JSON
+        and the language rule, then run the output safety check. Returns None
+        on any failure so the caller uses its fixed fallback lines.
         """
+        system_prompt = system_prompt + language_instruction(language)
         result = None
         for attempt in (1, 2):
             try:
                 raw = get_ai_provider().generate_json(system_prompt, user_prompt)
-                result = validate(raw)
+                candidate = validate(raw)
+                check_language(to_texts(candidate), language)
+                result = candidate
                 break
             except Exception as exc:
                 logger.warning("AI %s attempt %d failed: %s", kind, attempt, exc)
@@ -81,7 +96,7 @@ class AIService:
             logger.error("AI %s failed after retry; using fallback.", kind)
             return None
         try:
-            GuardrailsService.check_output(to_text(result))
+            GuardrailsService.check_output("\n".join(to_texts(result)))
         except HTTPException as exc:
             logger.error("AI %s output not shown (%s); using fallback.", kind, exc.detail)
             return None
@@ -89,7 +104,8 @@ class AIService:
 
     @staticmethod
     def _breakdown_cache_key(
-        child_id: int, title: str, description: str, age: int, preferences: str
+        child_id: int, title: str, description: str, age: int, preferences: str,
+        language: str = "en",
     ) -> str:
         """Child-scoped exact-match cache; never shared across children."""
         payload = {
@@ -98,6 +114,7 @@ class AIService:
             "description": " ".join((description or "").lower().split()),
             "age": age,
             "preferences": " ".join((preferences or "").lower().split()),
+            "language": language,
             "provider": settings.ai_provider,
             "model": settings.ai_model,
             "prompt_version": settings.AI_PROMPT_VERSION,
@@ -192,6 +209,7 @@ class AIService:
             select(ChildAIContext).where(ChildAIContext.child_id == task.child_id)
         ).scalar_one_or_none()
         preferences = context.preferences if context else ""
+        language = child_language(child)
         caregiver_id = child.caregiver_id if child else None
         mark("Child and preferences queries")
         if caregiver_id is None:
@@ -206,7 +224,7 @@ class AIService:
         mark("Quota reservation")
 
         cache_key = AIService._breakdown_cache_key(
-            task.child_id, task.title, task.description or "", age, preferences
+            task.child_id, task.title, task.description or "", age, preferences, language
         )
         cached_template = get_ai_response_cache(cache_key)
         mark("AI response cache lookup")
@@ -235,7 +253,8 @@ class AIService:
                 BREAKDOWN_SYSTEM_PROMPT,
                 user_prompt,
                 validate_breakdown_output,
-                lambda b: "\n".join(step.description for step in b.steps),
+                lambda b: [step.description for step in b.steps],
+                language,
             )
             mark("AI generation and output guardrails")
             # Cache only real, safety-checked AI output (never the fallback,
@@ -252,7 +271,7 @@ class AIService:
             breakdown_data = AITaskBreakdown(
                 steps=[
                     AITaskStep(description=text, estimated_minutes=minutes)
-                    for text, minutes in fallbacks.BREAKDOWN_STEPS
+                    for text, minutes in fallbacks.breakdown_steps(language)
                 ]
             )
         # Persist generated steps
@@ -331,6 +350,7 @@ class AIService:
             select(ChildAIContext).where(ChildAIContext.child_id == task.child_id)
         ).scalar_one_or_none()
         preferences = context.preferences if context else ""
+        language = child_language(child)
 
         user_prompt = REFINE_USER_PROMPT.format(
             step_description=step.description,
@@ -347,13 +367,17 @@ class AIService:
                 REFINE_SYSTEM_PROMPT,
                 user_prompt,
                 validate_adapted_step_output,
-                lambda a: a.description,
+                lambda a: [a.description],
+                language,
             )
         if adapted is not None:
             step.description = adapted.description
             step.estimated_minutes = adapted.estimated_minutes
         else:
-            step.description = fallbacks.REFINE_PREFIX + step.description
+            # Only prefix when the step is already in the child's language,
+            # so the result never mixes scripts.
+            if language_matches(step.description, language):
+                step.description = fallbacks.refine_prefix(language) + step.description
             step.estimated_minutes = min(step.estimated_minutes, fallbacks.REFINE_MINUTES)
         step.adaptation_count += 1  # legacy per-step metric only
         locked_task.refinement_count += 1
@@ -415,6 +439,7 @@ class AIService:
             select(ChildAIContext).where(ChildAIContext.child_id == task.child_id)
         ).scalar_one_or_none()
         preferences = context.preferences if context else ""
+        language = child_language(child)
         user_prompt = DECOMPOSE_USER_PROMPT.format(
             step_description=step.description,
             reason=reason,
@@ -429,10 +454,11 @@ class AIService:
                 DECOMPOSE_SYSTEM_PROMPT,
                 user_prompt,
                 validate_decomposed_steps_output,
-                lambda items: "\n".join(item.description for item in items),
+                lambda items: [item.description for item in items],
+                language,
             )
         if decomposed_items is None:
-            text, minutes = fallbacks.DECOMPOSE_FIRST_STEP
+            text, minutes = fallbacks.decompose_first_step(language)
             decomposed_items = [
                 AITaskStep(description=text, estimated_minutes=minutes),
                 AITaskStep(

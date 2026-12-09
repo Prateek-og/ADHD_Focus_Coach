@@ -19,23 +19,21 @@ from app.core.config import settings  # noqa: E402
 provider = create_provider()
 models = [f"{settings.ai_provider}:{settings.ai_model}"]
 
-# Appended for the Hindi runs only. The current prompts have no language control.
-HINDI_RULE = (
-    "\n\nLanguage rule: Write every user-facing text value in formal, standard Hindi "
-    "using Devanagari script only (शुद्ध मानक हिंदी, देवनागरी लिपि). Do not use Hinglish, "
-    "Roman/Latin letters, or English words. Keep the JSON keys exactly as specified in English."
-)
+# The same language rule the backend appends to every prompt.
+from app.ai.language import language_instruction, matches  # noqa: E402
+HINDI_RULE = language_instruction("hi")
+ENGLISH_RULE = language_instruction("en")
 
 CASES = {
     "en": [
-        ("breakdown", P.BREAKDOWN_SYSTEM_PROMPT, P.BREAKDOWN_USER_PROMPT.format(
+        ("breakdown", P.BREAKDOWN_SYSTEM_PROMPT + ENGLISH_RULE, P.BREAKDOWN_USER_PROMPT.format(
             title="Finish maths homework",
             description="Do the 10 addition sums on page 12 and check the answers",
             age=8, preferences="loves dogs; gets overwhelmed by long lists")),
-        ("refine", P.REFINE_SYSTEM_PROMPT, P.REFINE_USER_PROMPT.format(
+        ("refine", P.REFINE_SYSTEM_PROMPT + ENGLISH_RULE, P.REFINE_USER_PROMPT.format(
             step_description="Solve sums 1 to 5 on page 12", estimated_minutes=4,
             reason="too hard", age=8, preferences="loves dogs")),
-        ("decompose", P.DECOMPOSE_SYSTEM_PROMPT, P.DECOMPOSE_USER_PROMPT.format(
+        ("decompose", P.DECOMPOSE_SYSTEM_PROMPT + ENGLISH_RULE, P.DECOMPOSE_USER_PROMPT.format(
             step_description="Pack your school bag for tomorrow",
             reason="too many things", age=9, preferences="")),
     ],
@@ -83,12 +81,13 @@ for model in models:
                 row["devanagari_share"] = round(d / (d + l), 3) if d + l else None
                 row["latin_words"] = sorted(set(re.findall(r"[A-Za-z]{2,}", text)))
                 row["json_ok"] = True
+                row["passes_language_rule"] = all(matches(t, lang) for t in text_values(data))
             except Exception as e:  # keep going; record the failure
                 row["seconds"] = round(time.perf_counter() - t0, 1)
                 row["error"] = f"{type(e).__name__}: {e}"[:300]
                 row["json_ok"] = False
             results.append(row)
-            print(json.dumps({k: row.get(k) for k in ("model", "lang", "case", "seconds", "json_ok", "devanagari_share", "latin_words", "error")}, ensure_ascii=False), flush=True)
+            print(json.dumps({k: row.get(k) for k in ("model", "lang", "case", "seconds", "json_ok", "devanagari_share", "latin_words", "passes_language_rule", "error")}, ensure_ascii=False), flush=True)
 
 with open(out_path, "w", encoding="utf-8") as f:
     json.dump(results, f, ensure_ascii=False, indent=2)

@@ -52,8 +52,19 @@ different terms through Vertex AI or an enterprise agreement.
 ## Language rule (applies to whichever provider is used)
 
 User-facing AI text must be English or formal/standard Hindi in Devanagari.
-No Hinglish, no romanized Hindi. See the language handling in
-`backend/app/ai/` and the Hindi quality test below.
+No Hinglish, no romanized Hindi. `backend/app/ai/language.py`:
+
+- every prompt gets a language instruction for the child's language;
+- Hindi replies with any Latin letter (or no Devanagari) are rejected, and
+  English replies with Devanagari are rejected; one retry, then the fixed
+  fallback lines in that language (`app/ai/fallbacks.py`, English + Hindi);
+- the breakdown cache key includes the language.
+
+Live run of `hindi_eval.py` on 2026-12-09 (`gemini-3.1-flash-lite`): all 6
+cases (breakdown, simplify, split in English and Hindi) returned valid JSON
+and passed the rule; Hindi outputs were 100% Devanagari. Still needs a fluent
+reader. Note: Gemini wrote the polite "आप" form (करें) while the fixed lines
+use "तुम" (करो); pick one register.
 
 ## How to run the Hindi test
 
