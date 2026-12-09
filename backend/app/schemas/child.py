@@ -1,10 +1,16 @@
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
+
+# English, or formal Hindi in Devanagari. Nothing else is supported.
+Language = Literal["en", "hi"]
 
 class ChildCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     age: int = Field(ge=1, le=120)
     class_name: str = Field(min_length=1, max_length=50)
     description: str | None = None
+    language: Language = "en"
     username: str = Field(min_length=4, max_length=64)
     password: SecretStr = Field(min_length=15)
 
@@ -14,6 +20,7 @@ class ChildUpdate(BaseModel):
     age: int | None = None
     class_name: str | None = None
     description: str | None = None
+    language: Language | None = None
 
 
 class ChildResponse(BaseModel):
@@ -26,6 +33,7 @@ class ChildResponse(BaseModel):
     age: int
     class_name: str
     description: str | None = None
+    language: Language = "en"
 
 
 class ChildLoginResponse(BaseModel):

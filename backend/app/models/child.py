@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -42,6 +42,14 @@ class Child(Base):
         String(1000),
         nullable=True,
     )
+    # UI and AI language for this child: "en" (English) or "hi" (formal Hindi).
+    language: Mapped[str] = mapped_column(
+        String(2),
+        nullable=False,
+        default="en",
+        server_default=text("'en'"),
+    )
+
     is_deleted: Mapped[bool] = mapped_column(
         Boolean,
         default=False,

@@ -209,6 +209,7 @@ def create_child(
             age=data.age,
             class_name=data.class_name,
             description=data.description,
+            language=data.language,
         )
         db.add(child)
         db.commit()
@@ -284,6 +285,8 @@ def update_child(
         child.class_name = data.class_name
     if data.description is not None:
         child.description = data.description
+    if data.language is not None:
+        child.language = data.language
 
     db.commit()
     db.refresh(child)

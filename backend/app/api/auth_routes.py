@@ -102,12 +102,23 @@ def onboard_user(
 #     """Return the authenticated application user's identity and role."""
 #     return UserResponse.model_validate(current_user)
 @router.get("/me")
-def get_me(current_user: User = Depends(get_current_user)):
-    return {
+def get_me(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    me = {
         "id": current_user.id,
         "clerk_user_id": current_user.clerk_user_id,
         "role": str(current_user.role),
     }
+    # A child account also gets its own profile basics, so the app can show
+    # the child's language without caregiver-only endpoints.
+    child = db.execute(
+        select(Child).where(Child.user_id == current_user.id, Child.is_deleted.is_(False))
+    ).scalar_one_or_none()
+    if child is not None:
+        me["child"] = {"id": child.id, "name": child.name, "language": child.language}
+    return me
 
 # ---------------------------------------------------------------------------
 # Optional caregiver PIN (switching back from a child's session)

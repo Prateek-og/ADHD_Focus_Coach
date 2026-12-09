@@ -49,7 +49,7 @@ logger = logging.getLogger(__name__)
 
 def child_language(child: Child | None) -> str:
     """The language the child's AI text must be in ("en" or "hi")."""
-    return normalize_language(getattr(child, "language", None))
+    return normalize_language(child.language if child else None)
 
 
 def get_ai_provider() -> AIProvider:
