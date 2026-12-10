@@ -397,8 +397,16 @@ export default function FocusPage() {
     finally { setActionLoading(false); }
   };
 
+  // The backend allows one break per task: say so instead of "try again".
+  const breakUsed = Boolean(focusState?.break_started_at);
+  const sayBreakUsed = () => {
+    setError(''); setPhase('active'); setStuckReason('');
+    setBuddyMood('happy'); setBuddyMsg(t('focus.msg.breakUsed'));
+  };
+
   const doStuck = async () => {
     if (!currentStep) return;
+    if (stuckReason === 'NEED_BREAK' && breakUsed) return sayBreakUsed();
     setActionLoading(true); setError('');
     try {
       const res = await handleStuck(getToken, taskId, currentStep.id, stuckReason || 'CONFUSED', currentStep.position);
@@ -413,7 +421,8 @@ export default function FocusPage() {
   };
 
   const doBreak = async () => {
-    setActionLoading(true);
+    if (breakUsed) return sayBreakUsed();
+    setActionLoading(true); setError('');
     try {
       await takeBreak(getToken, taskId);
       setPhase('break'); setBuddyMood('break');

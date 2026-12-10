@@ -404,7 +404,7 @@ export default function FocusBuddyApp() {
 
     async function startSession(taskId){
       const t=S.tasks.find(x=>x.id===taskId); if(!t || t.done) return;
-      let items=null, progress=0, backend=false;
+      let items=null, progress=0, backend=false, breakUsed=false;
 
       if(t.backendId){
         try {
@@ -461,6 +461,7 @@ export default function FocusBuddyApp() {
           }));
           progress = Math.min(1, done/total);
           backend = true;
+          breakUsed = Boolean(state?.break_started_at);
           say(tx('dash.synced'));
         } catch(err) {
           console.error('Could not start the focus session:', err.message);
@@ -484,7 +485,7 @@ export default function FocusBuddyApp() {
         progress=0;
       }
       session={
-        taskId, backend, backendId: t.backendId || null,
+        taskId, backend, backendId: t.backendId || null, breakUsed,
         fsm:'INITIATED', items, progress,
         left:0, tick:null, idle:null, stuck:[], overtime:false,
         totalSteps: items.length,
@@ -540,6 +541,15 @@ export default function FocusBuddyApp() {
     }
     function takeBreak(){
       if(!session) return;
+      // The backend allows one break per task. Say so instead of showing a
+      // second break that it refuses.
+      if(session.backend && session.breakUsed){
+        openDialog(`<h2 id="dlg-title">${tx('dash.breakUsed.title')}</h2><p>${tx('dash.breakUsed.body')}</p>
+          <button class="btn block" id="break-used-ok">${tx('common.ok')}</button>`, { focus: '#break-used-ok' });
+        dlg.querySelector('#break-used-ok').onclick = closeDialog;
+        return;
+      }
+      session.breakUsed=true;
       session.fsm='BREAK'; clearTimeout(session.idle); render(); say(tx('dash.onBreak'));
       if(session.backend){
         apiTakeBreak(getToken, session.backendId).catch(err => {
