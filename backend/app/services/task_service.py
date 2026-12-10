@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
-from app.models.task import Task, TaskStatus, FocusState
+from app.models.task import Task, TaskStatus, FocusState, SafetyStatus
 from app.models.task_step import TaskStep, TaskStepStatus
 from app.models.child import Child
 from app.models.user import User, UserRole
@@ -45,6 +45,8 @@ class TaskService:
             reward_points=data.reward_points,
             status=TaskStatus.PENDING,
             focus_state=FocusState.INITIATED,
+            # Checked by the AI breakdown, or else by app/services/safety_recheck.py.
+            safety_status=SafetyStatus.PENDING,
         )
         db.add(task)
         db.flush()
@@ -135,7 +137,8 @@ class TaskService:
                     select(Task)
                     .where(
                         Task.child_id == child.id,
-                        Task.is_deleted.is_(False)
+                        Task.is_deleted.is_(False),
+                        Task.safety_status.notin_(SafetyStatus.HIDDEN),
                     )
                     .order_by(Task.priority.desc(), Task.id.asc())
                 ).scalars().all()
@@ -169,12 +172,16 @@ class TaskService:
         """
 
         scheduled_changed = False
+        old_text = (task.title, task.description)
 
         if data.title is not None:
             task.title = data.title
 
         if "description" in data.model_fields_set:
             task.description = data.description
+
+        if (task.title, task.description) != old_text:
+            task.reopen_safety_check()
 
         if data.priority is not None:
             task.priority = data.priority

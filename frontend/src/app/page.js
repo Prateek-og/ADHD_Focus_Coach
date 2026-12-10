@@ -10,8 +10,8 @@ import { getMe, listChildren, createChild, updateChild, getNotifications,
          getChildLogin, resetChildPassword, getChildSignInTicket,
          getCaregiverPinStatus, setCaregiverPin, removeCaregiverPin, caregiverUnlock, getTask } from '@/lib/api';
 import { savePendingTicket, uiRoleFor } from '@/lib/accountSwitch';
-import { isDev, backendErrorMessage } from '@/lib/devErrors';
-import { stepsIntro, stepsChip } from '@/lib/steps';
+import { isDev, backendErrorMessage, isNotFound } from '@/lib/devErrors';
+import { stepsIntro, stepsChip, safetyLabel, safetyOpen } from '@/lib/steps';
 import { indiaDay, localTime, showTime, timeToApi } from '@/lib/dates';
 import { stepSeconds, idleSeconds, breakSeconds, clockText } from '@/lib/focusTimer';
 import { POINTS } from '@/lib/points';
@@ -283,6 +283,8 @@ export default function FocusBuddyApp() {
     const life = new AbortController();
     const { signal } = life;
     stopRef.current = () => { life.abort(); endSession(); };
+    let safetyPoll = null;
+    signal.addEventListener('abort', () => clearInterval(safetyPoll));
     function load(){ try{const r=localStorage.getItem(KEY); return r?JSON.parse(r):null;}catch(e){return null;} }
     function save(){ try{localStorage.setItem(KEY, JSON.stringify(S));}catch(e){} }
 
@@ -465,6 +467,7 @@ export default function FocusBuddyApp() {
           say(tx('dash.synced'));
         } catch(err) {
           console.error('Could not start the focus session:', err.message);
+          if (isNotFound(err)) { taskGone(taskId); return; }
           if (isDev()) {
             openDialog(`<h2 id="dlg-title">${tx('dash.dev.startFailed')}</h2><p class="small">${esc(backendErrorMessage(err))}</p>
               <button class="btn block" id="start-err-ok">${tx('common.ok')}</button>`, { focus: '#start-err-ok' });
@@ -491,6 +494,16 @@ export default function FocusBuddyApp() {
         totalSteps: items.length,
       };
       go('focus');
+    }
+    // The task was deleted, or hidden by the safety check, while the child had
+    // it on screen: take it off the list kindly instead of "try again".
+    function taskGone(taskId){
+      endSession();
+      S.tasks=S.tasks.filter(x=>x.id!==taskId);
+      go('today');
+      openDialog(`<h2 id="dlg-title">${tx('task.gone')}</h2>
+        <button class="btn block" id="gone-ok">${tx('common.ok')}</button>`, { focus: '#gone-ok' });
+      dlg.querySelector('#gone-ok').onclick = closeDialog;
     }
     function beginStep(){
       session.fsm='ACTIVE'; session.overtime=false;
@@ -599,6 +612,7 @@ export default function FocusBuddyApp() {
           }
         } catch(err) {
           console.error('Could not save step completion:', err.message);
+          if (isNotFound(err)) { taskGone(session.taskId); return; }
           session.busy=false;
           showSaveError(tx('dash.stepNotSaved'));
           return;
@@ -666,6 +680,7 @@ export default function FocusBuddyApp() {
             say(tx('dash.stepChanged'));
           } catch(err) {
             closeDialog();
+            if (isNotFound(err)) { taskGone(session.taskId); return; }
             if (isDev()) {
               // Show the real failure (e.g. AI provider or safety check down)
               // instead of faking an AI answer with a local split.
@@ -853,7 +868,7 @@ export default function FocusBuddyApp() {
             ` : allNotes.map(n => `
               <div style="padding:14px 16px; border-radius:16px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); display:flex; gap:12px; align-items:flex-start;">
                 <span style="font-size:1.2rem; line-height:1; margin-top:2px;">
-                  ${n.type === 'TASK_REMINDER' ? '⏰' : n.type === 'CAREGIVER_UPDATE' ? '🎉' : '🔔'}
+                  ${n.key === 'notify.msg.TASK_BLOCKED' ? '⚠️' : n.type === 'TASK_REMINDER' ? '⏰' : n.type === 'CAREGIVER_UPDATE' ? '🎉' : '🔔'}
                 </span>
                 <div style="flex:1;">
                   <div style="font-size:0.95rem; font-weight:700; color:var(--text-main, #ffffff); line-height:1.4;">${esc(noteText(n))}</div>
@@ -1186,6 +1201,10 @@ export default function FocusBuddyApp() {
     }
 
     /* ---------- CAREGIVER: Home ---------- */
+    const safetyNote = t => {
+      const label = safetyLabel(tx, t.safety);
+      return label ? `<span class="small" data-safety="${t.safety}" style="display:block; margin-top:6px; font-weight:700; color:var(--${label.tone}-ink);">${esc(label.text)}</span>` : '';
+    };
     function scHome(){
       const done=S.tasks.filter(t=>t.done).length;
       return `
@@ -1204,7 +1223,7 @@ export default function FocusBuddyApp() {
           <div class="card-body">
             ${S.tasks.map(t=>`<div class="rowitem" style="padding:16px; margin-bottom:var(--s3);">
               ${t.at?`<span class="chip ${t.done?'ok':''}">${esc(t.at)}</span>`:''}
-              <span class="push" style="font-weight:700;">${esc(t.title)}</span>
+              <span class="push" style="font-weight:700;">${esc(t.title)}${safetyNote(t)}</span>
               ${t.done?`<span class="chip ok">${tx('common.done')}</span>`:`<span class="chip">${tx(`priority.${t.priority}`)}</span>`}
             </div>`).join('')}
           </div>
@@ -1239,6 +1258,7 @@ export default function FocusBuddyApp() {
                   tx('dash.tasks.priority', {p: tx(`priority.${t.priority}`)}),
                   t.reward ? tx('common.points', {n:t.reward}) : ''].filter(Boolean).join(' • ')}</div>
                 <div class="s" style="margin-top:8px;"><span class="chip">${esc(stepsChip(tx, t.stepsSource, t.steps.length))}</span>${t.backendId && !t.steps.length ? ` <button class="btn sm soft" data-mksteps="${t.id}">${tx('dash.tasks.makeSteps')}</button>` : ''}${t.desc?` <span style="margin-left:8px;">${esc(t.desc)}</span>`:''}</div>
+                ${safetyNote(t)}
               </div>
               <div class="row" style="gap:12px;">
                 <button class="iconbtn" style="min-width:40px;min-height:40px" data-edit="${t.id}" aria-label="${tx('dash.tasks.edit')}">${icon('edit',18)}</button>
@@ -1254,15 +1274,22 @@ export default function FocusBuddyApp() {
     async function makeStepsWithAI(taskBackendId){
       try {
         const steps = await breakdownTask(getToken, taskBackendId, `create-${taskBackendId}`);
-        let source = null;
-        try { source = (await getTask(getToken, taskBackendId))?.steps_source || null; } catch(e) {}
-        return { steps: steps || [], source, error: null };
+        const fresh = await getTask(getToken, taskBackendId).catch(() => null);
+        return { steps: steps || [], source: fresh?.steps_source || null, safety: fresh?.safety_status || null, error: null };
       } catch (err) {
         console.error('AI breakdown failed:', err.message);
-        return { steps: [], source: null, error: backendErrorMessage(err) };
+        const fresh = await getTask(getToken, taskBackendId).catch(() => null);
+        return { steps: [], source: null, safety: fresh?.safety_status || null, error: backendErrorMessage(err) };
       }
     }
-    function showStepsError(reason){
+    function showStepsError({error: reason, safety}){
+      if (safety === 'blocked') {
+        openDialog(`<h2 id="dlg-title">${tx('safety.blockedTitle')}</h2>
+          <p>${tx('safety.blocked')}</p>
+          <button class="btn block" id="steps-err-ok">${tx('common.ok')}</button>`, { focus: '#steps-err-ok' });
+        dlg.querySelector('#steps-err-ok').onclick = closeDialog;
+        return;
+      }
       openDialog(`<h2 id="dlg-title">${tx('dash.tasks.noStepsTitle')}</h2>
         <p>${tx('dash.tasks.noStepsBody')}</p>
         ${isDev() ? `<p class="small">${esc(reason)}</p>` : ''}
@@ -1317,11 +1344,11 @@ export default function FocusBuddyApp() {
         if(btn){ btn.disabled=true; btn.textContent=tx('common.saving'); }
         try{
           if(t){
-            await updateTask(getToken, t.backendId, backendBody);
-            Object.assign(t, rec, { scheduledAt: backendBody.scheduled_at });
+            const saved = await updateTask(getToken, t.backendId, backendBody);
+            Object.assign(t, rec, { scheduledAt: backendBody.scheduled_at, safety: saved?.safety_status || null });
             save(); render(); say(tx('dash.task.saved'));
           } else {
-            let created=null, backendSteps=[], stepsSource=null, breakdownError=null;
+            let created=null, backendSteps=[], stepsSource=null;
             let childId=S.childId;
             if(!childId){
               try{
@@ -1338,7 +1365,7 @@ export default function FocusBuddyApp() {
             // Throws on failure: handled below, nothing is kept locally.
             created=await createTask(getToken,{ child_id:childId, ...backendBody });
             const made = await makeStepsWithAI(created.id);
-            backendSteps = made.steps; stepsSource = made.source; breakdownError = made.error;
+            backendSteps = made.steps; stepsSource = made.source;
             const localSteps = backendSteps.map(mapStep);
             S.tasks.push({
               id: created.id,
@@ -1350,12 +1377,13 @@ export default function FocusBuddyApp() {
               ...rec, scheduledAt: backendBody.scheduled_at, done:false,
               steps: localSteps,
               stepsSource,
+              safety: made.safety,
               backendSteps: backendSteps.length ? backendSteps : [],
               stepsLoaded: true,
             });
             save(); render();
             say(tx('dash.task.added'));
-            if (breakdownError) showStepsError(breakdownError);
+            if (made.error) showStepsError(made);
           }
         }catch(err){
           console.error('Task save failed:', err.message);
@@ -1494,7 +1522,8 @@ export default function FocusBuddyApp() {
         const t=S.tasks.find(x=>String(x.id)===b.dataset.mksteps); if(!t?.backendId) return;
         b.disabled=true; b.textContent=tx('dash.tasks.makingSteps');
         const made = await makeStepsWithAI(t.backendId);
-        if (made.error) { b.disabled=false; b.textContent=tx('dash.tasks.makeSteps'); showStepsError(made.error); return; }
+        if (made.safety) t.safety = made.safety;
+        if (made.error) { save(); render(); showStepsError(made); return; }
         t.backendSteps = made.steps; t.steps = made.steps.map(mapStep); t.stepsSource = made.source;
         save(); render(); say(tx('dash.tasks.stepsReady'));
       });
@@ -1931,6 +1960,7 @@ export default function FocusBuddyApp() {
                 currentStepPosition: t.current_step_position,
                 steps,
                 stepsSource: t.steps_source || null,
+                safety: t.safety_status || null,
                 backendSteps: rawSteps,
                 stepsLoaded: true,
               };
@@ -1967,6 +1997,23 @@ export default function FocusBuddyApp() {
             });
           }
         }
+
+        // The backend finishes open safety checks by itself: show the caregiver
+        // the result without a reload. Never redraws over an open form.
+        if (backendRole === 'CAREGIVER' && !signal.aborted) safetyPoll = setInterval(async () => {
+          if (!S.tasks.some(t => safetyOpen(t.safety))) return;
+          try {
+            const [list, notes] = await Promise.all([listTasks(getToken, S.childId), getNotifications(getToken)]);
+            const now = new Map(asList(list).map(t => [t.id, t.safety_status]));
+            const changed = S.tasks.filter(t => now.has(t.backendId) && now.get(t.backendId) !== t.safety);
+            if (!changed.length) return;
+            changed.forEach(t => { t.safety = now.get(t.backendId); });
+            const known = new Set(S.notes.map(n => n.id));
+            S.notes.unshift(...asList(notes).filter(n => !known.has(n.id)).map(n => ({ ...fromBackendNote(n), read: false })));
+            save();
+            if (S.screen === 'home' || (S.screen === 'tasks' && !document.querySelector('#task-form-container > *'))) render();
+          } catch (err) { console.warn('Could not refresh the safety checks:', err.message); }
+        }, 30000);
 
         save();
         render();

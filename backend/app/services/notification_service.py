@@ -13,7 +13,7 @@ from app.models.notification import (
     NotificationStatus,
     NotificationType,
 )
-from app.models.task import Task
+from app.models.task import SafetyStatus, Task
 from app.models.child import Child
 from app.models.user import User, UserRole
 from app.workers.queue import schedule_notification, cancel_notification_job
@@ -148,6 +148,11 @@ class NotificationService:
         notification: Notification,
     ) -> bool:
         """Dispatch one pending notification to all active recipient devices."""
+        task = db.get(Task, notification.task_id) if notification.task_id else None
+        if task is not None and task.hidden_from_child:
+            logger.info("Notification %s not sent: its task is hidden", notification.id)
+            return False
+
         sent_count = NotificationService.send_to_user_devices(
             db,
             notification.user_id,
@@ -237,6 +242,29 @@ class NotificationService:
             )
 
         return notification
+
+    # ---------------------------------------------------------
+    # Task refused by the safety check
+    # ---------------------------------------------------------
+
+    @staticmethod
+    def add_task_blocked(db: Session, task: Task, child: Child) -> None:
+        """Tell the caregiver (in the app) that a task is now hidden. The caller commits."""
+        key, params, message = notification_text.task_blocked(
+            task.title, _recipient_language(child, child.caregiver_id)
+        )
+        db.add(Notification(
+            user_id=child.caregiver_id,
+            child_id=child.id,
+            task_id=task.id,
+            type=NotificationType.CAREGIVER_UPDATE,
+            message=message,
+            message_key=key,
+            message_params=params,
+            scheduled_at=datetime.utcnow(),
+            # Not PENDING: those are reminders, rewritten when the task's time changes.
+            status=NotificationStatus.SENT,
+        ))
 
     # ---------------------------------------------------------
     # Update task reminder
@@ -359,10 +387,16 @@ class NotificationService:
                 ).scalars().all()
             )
 
+        # A reminder contains the task's title: leave out tasks hidden from the child.
+        hidden = select(Task.id).where(Task.safety_status.in_(SafetyStatus.HIDDEN))
         return list(
             db.execute(
                 select(Notification)
-                .where(Notification.user_id == user.id, *visible)
+                .where(
+                    Notification.user_id == user.id,
+                    Notification.task_id.is_(None) | Notification.task_id.notin_(hidden),
+                    *visible,
+                )
                 .order_by(Notification.scheduled_at.desc())
             ).scalars().all()
         )

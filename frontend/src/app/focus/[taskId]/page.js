@@ -17,6 +17,7 @@ import {
 } from '@/lib/api';
 import { useT } from '@/i18n';
 import { apiDate } from '@/lib/dates';
+import { isNotFound } from '@/lib/devErrors';
 import { clockText } from '@/lib/focusTimer';
 
 // ─── Buddy Avatar ────────────────────────────────────────────────────────────
@@ -301,6 +302,14 @@ export default function FocusPage() {
   const [error, setError]         = useState('');
   const pollRef = useRef(null);
 
+  // A failed action. A task that was deleted, or hidden by the safety check,
+  // while on screen gets its own kind message instead of "try again".
+  const fail = useCallback((e, message) => {
+    console.error('Focus action failed:', e.message);
+    if (isNotFound(e)) { setError(t('task.gone')); setPhase('error'); setShowFeedback(false); }
+    else setError(message);
+  }, [t]);
+
   // ── Poll focus state ─────────────────────────────────────────
   const pollState = useCallback(async () => {
     try {
@@ -320,9 +329,10 @@ export default function FocusPage() {
         setBuddyMood('happy');
       }
     } catch (e) {
-      console.warn('Could not refresh focus state:', e.message);
+      if (isNotFound(e)) fail(e);
+      else console.warn('Could not refresh focus state:', e.message);
     }
-  }, [getToken, taskId, t]);
+  }, [getToken, taskId, t, fail]);
 
   // ── Load task + steps ────────────────────────────────────────
   const loadTask = useCallback(async () => {
@@ -364,10 +374,9 @@ export default function FocusPage() {
         }
       }
     } catch (e) {
-      console.error('Could not load the task:', e.message);
-      setError(t('focus.loadFailed')); setPhase('error');
+      fail(e, t('focus.loadFailed')); setPhase('error');
     }
-  }, [isLoaded, isSignedIn, getToken, taskId, pollState, t]);
+  }, [isLoaded, isSignedIn, getToken, taskId, pollState, t, fail]);
 
   useEffect(() => { loadTask(); }, [loadTask]);
 
@@ -388,7 +397,7 @@ export default function FocusPage() {
       setPhase('active'); setBuddyMood('happy');
       setBuddyMsg(t('focus.msg.started'));
       await pollState();
-    } catch (e) { console.error('Focus action failed:', e.message); setError(t('focus.actionFailed')); }
+    } catch (e) { fail(e, t('focus.actionFailed')); }
     finally { setActionLoading(false); }
   };
 
@@ -413,7 +422,7 @@ export default function FocusPage() {
         setBuddyMsg(t('focus.msg.nextStep'));
       }
       await loadTask();
-    } catch (e) { console.error('Focus action failed:', e.message); setError(t('focus.actionFailed')); }
+    } catch (e) { fail(e, t('focus.actionFailed')); }
     finally { setActionLoading(false); }
   };
 
@@ -436,7 +445,7 @@ export default function FocusPage() {
       setPhase('active');
       setStuckReason('');
       await loadTask();
-    } catch (e) { console.error('Focus action failed:', e.message); setError(t('focus.actionFailed')); }
+    } catch (e) { fail(e, t('focus.actionFailed')); }
     finally { setActionLoading(false); }
   };
 
@@ -448,7 +457,7 @@ export default function FocusPage() {
       setPhase('break'); setBuddyMood('break');
       setBuddyMsg(t('focus.msg.breakStarted'));
       await pollState();
-    } catch (e) { console.error('Focus action failed:', e.message); setError(t('focus.actionFailed')); }
+    } catch (e) { fail(e, t('focus.actionFailed')); }
     finally { setActionLoading(false); }
   };
 
@@ -459,7 +468,7 @@ export default function FocusPage() {
       setPhase('active'); setBuddyMood('happy');
       setBuddyMsg(t('focus.msg.resumed'));
       await pollState();
-    } catch (e) { console.error('Focus action failed:', e.message); setError(t('focus.actionFailed')); }
+    } catch (e) { fail(e, t('focus.actionFailed')); }
     finally { setActionLoading(false); }
   };
 
@@ -470,7 +479,7 @@ export default function FocusPage() {
       setPhase('active'); setBuddyMood('happy');
       setBuddyMsg(t('focus.msg.letsGo'));
       await pollState();
-    } catch (e) { console.error('Focus action failed:', e.message); setError(t('focus.actionFailed')); }
+    } catch (e) { fail(e, t('focus.actionFailed')); }
     finally { setActionLoading(false); }
   };
 

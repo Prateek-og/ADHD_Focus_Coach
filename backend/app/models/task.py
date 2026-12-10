@@ -21,6 +21,19 @@ class FocusState(str, enum.Enum):
     COMPLETED = "COMPLETED"
 
 
+class SafetyStatus:
+    """Result of the safety check on a task's title and description."""
+
+    UNCHECKED = "unchecked"  # older tasks from before this was recorded
+    PENDING = "pending"      # not checked yet (Gemini down, or text edited): visible, no AI
+    PASSED = "passed"
+    BLOCKED = "blocked"      # refused: hidden from the child
+    HELD = "held"            # refused, then edited: hidden until the new text passes
+
+    OPEN = (PENDING, HELD)      # the automatic re-check picks these up
+    HIDDEN = (BLOCKED, HELD)    # the child can't see these
+
+
 class Task(Base):
     __tablename__ = "tasks"
 
@@ -86,6 +99,14 @@ class Task(Base):
     # The UI only credits the buddy/AI when this is "ai".
     steps_source: Mapped[str | None] = mapped_column(String(16), nullable=True)
 
+    # One of SafetyStatus.
+    safety_status: Mapped[str] = mapped_column(
+        String(16),
+        default=SafetyStatus.UNCHECKED,
+        server_default=text("'unchecked'"),
+        nullable=False,
+    )
+
     focus_state: Mapped[FocusState] = mapped_column(
         Enum(FocusState),
         default=FocusState.INITIATED,
@@ -127,6 +148,14 @@ class Task(Base):
         DateTime(timezone=True),
         nullable=True
     )
+
+    @property
+    def hidden_from_child(self) -> bool:
+        return self.safety_status in SafetyStatus.HIDDEN
+
+    def reopen_safety_check(self) -> None:
+        """The text needs a (new) check. A hidden task stays hidden until it passes."""
+        self.safety_status = SafetyStatus.HELD if self.hidden_from_child else SafetyStatus.PENDING
 
     # Worker indexes for efficient lookup
     __table_args__ = (

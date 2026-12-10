@@ -304,6 +304,12 @@ def verify_task_access(
         )
 
     get_child_for_user(task.child_id, current_user, db)
+    # Refused by the safety check: for the child it doesn't exist.
+    if current_user.role == UserRole.CHILD and task.hidden_from_child:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Task not found",
+        )
     return task
 
 

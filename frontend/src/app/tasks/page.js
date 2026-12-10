@@ -5,7 +5,7 @@ import { useAuth } from "@clerk/nextjs";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getMe, listChildren, listTasks, deleteTask, breakdownTask, getTask, getTaskSteps } from "@/lib/api";
-import { stepsChip } from "@/lib/steps";
+import { safetyLabel, stepsChip } from "@/lib/steps";
 import { useT, dateLocale, useLanguage } from "@/i18n";
 import { localToApi, showDateTime } from "@/lib/dates";
 import { uiRoleFor } from "@/lib/accountSwitch";
@@ -223,10 +223,14 @@ export default function TasksPage() {
       // Says whether the AI or the fixed fallback made the steps.
       const fresh = await getTask(getToken, task.id);
       setBreakdown(b => ({ ...b, task: fresh || task, steps, loading: false }));
+      if (fresh) setTasks(list => list.map(x => x.id === fresh.id ? fresh : x));
     } catch (e) {
-      setBreakdown(b => ({ ...b, loading: false }));
       console.error('AI breakdown failed:', e.message);
-      setError(t('tasks.breakdown.failed'));
+      // The safety check may have refused the task: its label then says so.
+      const fresh = await getTask(getToken, task.id).catch(() => null);
+      if (fresh) setTasks(list => list.map(x => x.id === fresh.id ? fresh : x));
+      setBreakdown({ show: false, task: null, steps: [], loading: false });
+      setError(t(fresh?.safety_status === 'blocked' ? 'safety.blockedTitle' : 'tasks.breakdown.failed'));
     }
   };
 
@@ -278,7 +282,9 @@ export default function TasksPage() {
         </div>
       ) : (
         <div className="tasklist">
-          {tasks.map(task => (
+          {tasks.map(task => {
+            const safety = isChild ? null : safetyLabel(t, task.safety_status);
+            return (
             <div key={task.id} className="task">
               <div className="meta">
                 <div className="row wrap">
@@ -292,6 +298,7 @@ export default function TasksPage() {
                   {PRIORITY_KEYS[task.priority] && task.priority !== 2 ? ` · ${t(PRIORITY_KEYS[task.priority])}` : ''}
                   {task.reward_points ? ` · ${t('tasks.reward', { n: task.reward_points })}` : ''}
                 </div>
+                {safety && <div className="small" style={{ marginTop: 6, fontWeight: 700, color: `var(--${safety.tone}-ink)` }}>{safety.text}</div>}
               </div>
               <div className="row wrap">
                 {/* Only the child's own account can run a focus session. */}
@@ -307,7 +314,8 @@ export default function TasksPage() {
                 )}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

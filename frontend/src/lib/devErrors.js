@@ -12,3 +12,8 @@ export function backendErrorMessage(err) {
   const text = String(err?.message ?? err ?? 'Unknown error'); // i18n-ignore: shown in development only
   return text.replace(/^HTTP [0-9]+: /, '');
 }
+
+/** The task was deleted, or hidden by the safety check, while it was on screen. */
+export function isNotFound(err) {
+  return /^HTTP 404\b/.test(String(err?.message ?? ''));
+}

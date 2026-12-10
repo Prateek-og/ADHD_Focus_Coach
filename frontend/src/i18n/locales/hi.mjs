@@ -23,6 +23,11 @@ const hi = {
   'steps.intro.none': 'इस काम के अभी कोई कदम नहीं हैं। किसी बड़े से कदम बनाने को कहो।',
   'steps.intro.ai': 'बडी ने इसे {count} छोटे कदमों में बाँटा है।',
   'steps.intro.other': 'इस काम में {count} कदम हैं।',
+  'safety.pending': 'सुरक्षा जाँच बाकी है',
+  'safety.held': 'सुरक्षा जाँच बाकी है। जाँच पूरी होने तक यह काम बच्चे को नहीं दिखेगा।',
+  'safety.blocked': 'सुरक्षा जाँच ने इसे रोक दिया है। यह काम बच्चे को नहीं दिखता। कृपया इसे बदलें या हटाएँ।',
+  'safety.blockedTitle': 'यह काम रोक दिया गया',
+  'task.gone': 'यह काम अब यहाँ नहीं है। चलो, कोई दूसरा काम चुनो!',
   'steps.chip.none': 'अभी कोई कदम नहीं',
   'steps.chip.ai': '{count} कदम (एआई)',
   'steps.chip.fallback': '{count} सामान्य कदम (एआई उपलब्ध नहीं)',
@@ -492,6 +497,7 @@ const hi = {
   'dash.ob.failed': 'बच्चे की प्रोफ़ाइल सहेजी नहीं जा सकी। कृपया फिर से कोशिश करें।',
 
   // Notification messages (same text as backend app/services/notification_text.py)
+  'notify.msg.TASK_BLOCKED': 'सुरक्षा जाँच ने "{title}" को रोक दिया है। यह काम अब आपके बच्चे को नहीं दिखता। कृपया इसे बदलें या हटाएँ।',
   'notify.msg.TASK_REMINDER': '"{title}" का समय हो गया है।',
 };
 export default hi;

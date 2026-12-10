@@ -11,12 +11,18 @@ The web app's copy of these sentences is in frontend/src/i18n/locales.
 from app.ai.language import normalize
 
 TASK_REMINDER = "notify.msg.TASK_REMINDER"
+TASK_BLOCKED = "notify.msg.TASK_BLOCKED"
 
 _MESSAGES = {
     # Sent at the scheduled time, so no clock time is needed in the text.
     TASK_REMINDER: {
         "en": 'It\'s time for "{title}".',
         "hi": '"{title}" का समय हो गया है।',
+    },
+    # To the caregiver, when a delayed safety check refuses a task.
+    TASK_BLOCKED: {
+        "en": 'The safety check stopped "{title}". Your child can\'t see this task now. Please edit or delete it.',
+        "hi": 'सुरक्षा जाँच ने "{title}" को रोक दिया है। यह काम अब आपके बच्चे को नहीं दिखता। कृपया इसे बदलें या हटाएँ।',
     },
 }
 
@@ -30,3 +36,9 @@ def task_reminder(title: str, language: str | None) -> tuple[str, dict, str]:
     """(message_key, message_params, message) for a task reminder."""
     params = {"title": title}
     return TASK_REMINDER, params, render(TASK_REMINDER, params, language)
+
+
+def task_blocked(title: str, language: str | None) -> tuple[str, dict, str]:
+    """(message_key, message_params, message) for a task refused by the safety check."""
+    params = {"title": title}
+    return TASK_BLOCKED, params, render(TASK_BLOCKED, params, language)

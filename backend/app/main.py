@@ -1,5 +1,7 @@
 """ADHD Focus Coach FastAPI application."""
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -12,8 +14,17 @@ from app.api.progress_routes import router as progress_router
 from app.api.device_routes import router as device_router
 from app.api.telemetry_routes import router as telemetry_router
 from app.core.config import settings
+from app.services.safety_recheck import background_recheck
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    with background_recheck():
+        yield
+
 
 app = FastAPI(
+    lifespan=lifespan,
     title="ADHD Focus Coach API",
     version="1.1",
     description="Authoritative API route layer for ADHD Focus Coach modular monolith.",

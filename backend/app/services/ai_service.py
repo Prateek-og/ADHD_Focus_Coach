@@ -15,7 +15,7 @@ from fastapi import HTTPException, status
 from app.guardrails.guardrails_service import GuardrailsService
 from app.core.config import settings
 from app.core.redis import (get_idempotent_result, store_idempotent_result, get_ai_response_cache, store_ai_response_cache)
-from app.models.task import Task
+from app.models.task import SafetyStatus, Task
 from app.models.ai_usage_daily import AIUsageDaily
 from app.models.task_step import TaskStep, TaskStepStatus
 from app.models.child import Child
@@ -54,6 +54,15 @@ def child_language(child: Child | None) -> str:
     return normalize_language(child.language if child else None)
 
 
+def task_safety_text(title: str, description: str | None, preferences: str = "") -> str:
+    """The text of a task as the input safety check sees it."""
+    return (
+        f"Task title: {title}\n"
+        f"Task description: {description or ''}\n"
+        f"Child preferences: {preferences}"
+    )
+
+
 def get_ai_provider() -> AIProvider:
     """Instantiate the configured AI provider (see app/ai/registry.py)."""
     return create_provider(settings)
@@ -75,6 +84,27 @@ class AIService:
                 raise
             logger.error("Input safety check unavailable, using fallback: %s", exc.detail)
             return False
+
+    @staticmethod
+    def _task_checked(db: Session, task: Task, preferences: str) -> bool:
+        """
+        Safety check of a task's own text, recorded on the task. Refused text
+        raises 400 and hides the task from the child. Returns False when the
+        check is unavailable: the check stays open and is tried again later.
+        """
+        try:
+            checked = AIService._input_checked(
+                task_safety_text(task.title, task.description, preferences)
+            )
+        except HTTPException:
+            task.safety_status = SafetyStatus.BLOCKED
+            db.commit()
+            raise
+        if checked:
+            task.safety_status = SafetyStatus.PASSED
+        else:
+            task.reopen_safety_check()
+        return checked
 
     @staticmethod
     def _generate(kind: str, system_prompt: str, user_prompt: str, validate, to_texts, language: str,
@@ -263,12 +293,9 @@ class AIService:
         if cached_template:
             # Cached entries passed the output safety check when stored.
             breakdown_data = validate_breakdown_output(cached_template)
+            task.safety_status = SafetyStatus.PASSED
             mark("Cached response validation")
-        elif AIService._input_checked(
-            f"Task title: {task.title}\n"
-            f"Task description: {task.description or ''}\n"
-            f"Child preferences: {preferences}"
-        ):
+        elif AIService._task_checked(db, task, preferences):
             mark("Input guardrails")
             user_prompt = BREAKDOWN_USER_PROMPT.format(
                 title=task.title,
@@ -363,7 +390,8 @@ class AIService:
             if cached:
                 db.refresh(step)
                 return step
-        input_ok = AIService._input_checked(
+        # No AI while the task's own safety check is still open.
+        input_ok = task.safety_status not in SafetyStatus.OPEN and AIService._input_checked(
             f"Current step: {step.description}\n"
             f"Reason for adaptation: {reason}"
         )
@@ -454,7 +482,7 @@ class AIService:
                         .order_by(TaskStep.position.asc())
                     ).scalars().all()
                 )
-        input_ok = AIService._input_checked(
+        input_ok = task.safety_status not in SafetyStatus.OPEN and AIService._input_checked(
             f"Current step: {step.description}\n"
             f"Reason for decomposition: {reason}"
         )

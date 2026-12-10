@@ -23,6 +23,11 @@ const en = {
   'steps.intro.none': 'This task doesn\'t have steps yet. Ask a grown-up to make them.',
   'steps.intro.ai': 'Buddy split this into {count} small steps.',
   'steps.intro.other': 'This task has {count} steps.',
+  'safety.pending': 'Safety check pending',
+  'safety.held': 'Safety check pending. Hidden from your child until it passes.',
+  'safety.blocked': 'Stopped by the safety check. Your child can\'t see this task. Please edit or delete it.',
+  'safety.blockedTitle': 'This task was stopped',
+  'task.gone': 'This task isn\'t here any more. Let\'s pick another one!',
   'steps.chip.none': 'No steps yet',
   'steps.chip.ai': '{count} AI steps',
   'steps.chip.fallback': '{count} generic steps (AI unavailable)',
@@ -492,6 +497,7 @@ const en = {
   'dash.ob.failed': 'Could not save the child profile. Please try again.',
 
   // Notification messages (same text as backend app/services/notification_text.py)
+  'notify.msg.TASK_BLOCKED': 'The safety check stopped "{title}". Your child can\'t see this task now. Please edit or delete it.',
   'notify.msg.TASK_REMINDER': 'It\'s time for "{title}".',
 };
 export default en;

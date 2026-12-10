@@ -17,11 +17,15 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.config import settings
 from app.core.database import Base, get_db
 from app.main import app
 from app.models.child import Child
 from app.models.user import User, UserRole
 
+
+# No background thread in tests: it would use the real database and Gemini.
+settings.SAFETY_RECHECK_SECONDS = 0
 
 # ---------------------------------------------------------------------------
 # In-memory Database setup

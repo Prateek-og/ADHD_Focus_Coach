@@ -301,10 +301,11 @@ def test_reminder_text_is_english_for_an_english_child(
 
 def test_notification_text_catalog_obeys_language_rule():
     from app.ai.language import matches
-    from app.services.notification_text import _MESSAGES, render
+    from app.services.notification_text import _MESSAGES, TASK_BLOCKED, render
     for key, texts in _MESSAGES.items():
         assert set(texts) == {"en", "hi"}, key
-        assert matches(render(key, {"title": "काम"}, "hi"), "hi"), key
+        audience = "caregiver" if key == TASK_BLOCKED else "child"
+        assert matches(render(key, {"title": "काम"}, "hi"), "hi", audience), key
         assert matches(render(key, {"title": "task"}, "en"), "en"), key
 
 
