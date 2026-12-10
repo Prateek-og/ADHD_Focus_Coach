@@ -11,6 +11,14 @@ export function apiDate(value) {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+/**
+ * The calendar day in India ("2026-12-15") for a Date. Streak days are Indian
+ * days, whatever the device's zone (backend: app/algorithms/streak.py).
+ */
+export function indiaDay(date) {
+  return new Date(date.getTime() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 /** A local "2026-12-15T18:30" (datetime-local input) -> UTC ISO text for the API. */
 export function localToApi(value) {
   if (!value) return null;

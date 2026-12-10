@@ -1,15 +1,28 @@
 """
 Sliding-window streak calculation.
 
-An active day is a calendar date on which the child completed
-at least one task.
+An active day is a calendar date, in the child's local time, on which
+the child completed at least one task.
 
 Returns:
 (current_streak, longest_streak)
 """
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Iterable
+
+# Asia/Kolkata. India has no daylight saving, so a fixed offset is exact and
+# needs no time zone database. Same offset as indiaDay in frontend/src/lib/dates.js.
+CHILD_TIMEZONE = timezone(timedelta(hours=5, minutes=30), "Asia/Kolkata")
+
+
+def local_day(value: date | datetime) -> date:
+    """The child's calendar day for a time. Times without a zone are UTC."""
+    if not isinstance(value, datetime):
+        return value
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(CHILD_TIMEZONE).date()
 
 
 def calculate_streak(
@@ -26,13 +39,10 @@ def calculate_streak(
     """
 
     if today is None:
-        today = date.today()
+        today = local_day(datetime.now(timezone.utc))
 
     # Normalize timestamps to unique calendar dates.
-    active_days = sorted({
-        value.date() if isinstance(value, datetime) else value
-        for value in completion_dates
-    })
+    active_days = sorted({local_day(value) for value in completion_dates})
 
     if not active_days:
         return 0, 0

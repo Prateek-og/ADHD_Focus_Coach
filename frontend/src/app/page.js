@@ -12,7 +12,7 @@ import { getMe, listChildren, createChild, updateChild, getNotifications,
 import { savePendingTicket, uiRoleFor } from '@/lib/accountSwitch';
 import { isDev, backendErrorMessage } from '@/lib/devErrors';
 import { stepsIntro, stepsChip } from '@/lib/steps';
-import { localTime, showTime, timeToApi } from '@/lib/dates';
+import { indiaDay, localTime, showTime, timeToApi } from '@/lib/dates';
 import { stepSeconds, idleSeconds } from '@/lib/focusTimer';
 import { POINTS } from '@/lib/points';
 import { generateChildPassword, makeChildUsername } from '@/lib/childLogin';
@@ -241,7 +241,7 @@ export default function FocusBuddyApp() {
     // STATE
     // ============================================================
     const KEY='focus-buddy-proto-v2';
-    const todayKey=(o=0)=>{const d=new Date();d.setDate(d.getDate()-o);return d.toISOString().slice(0,10);};
+    const todayKey=()=>indiaDay(new Date());
 
     // Only real data from the backend is shown. No sample tasks, updates,
     // feedback or counts. v4: answers, priorities and repeats are codes
@@ -771,7 +771,7 @@ export default function FocusBuddyApp() {
       if(typeof S.backendStreak === 'number') return S.backendStreak;
       let n=0, d=new Date();
       if(!S.done[todayKey()]) d.setDate(d.getDate()-1);
-      for(;;){ const k=d.toISOString().slice(0,10); if(S.done[k]){n++; d.setDate(d.getDate()-1);} else break; }
+      for(;;){ const k=indiaDay(d); if(S.done[k]){n++; d.setDate(d.getDate()-1);} else break; }
       return n;
     }
     const unread=()=>S.notes.filter(n=>!n.read).length;

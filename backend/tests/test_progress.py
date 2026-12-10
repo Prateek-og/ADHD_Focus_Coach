@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta, timezone
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.algorithms.streak import calculate_streak
+from app.algorithms.streak import calculate_streak, local_day
 from app.models.child import Child
 from app.models.task import FocusState, Task, TaskStatus
 from app.models.task_step import TaskStep, TaskStepStatus
@@ -59,6 +59,23 @@ def test_streak_consecutive_days_and_gaps():
     past_streak = [today - timedelta(days=i) for i in range(20, 15, -1)]  # 5 days
     current_part = [today - timedelta(days=1), today]  # 2 days
     assert calculate_streak(past_streak + current_part, today=today) == (2, 5)
+
+
+def test_streak_days_are_indian_days_not_utc_days():
+    """00:00 to 05:30 in India is still the day before in UTC."""
+    utc = timezone.utc
+    early_10th = datetime(2026, 12, 9, 19, 0, tzinfo=utc)     # 10 Dec 00:30 in India
+    evening_10th = datetime(2026, 12, 10, 14, 0, tzinfo=utc)  # 10 Dec 19:30 in India
+    late_9th = datetime(2026, 12, 9, 18, 29, tzinfo=utc)      # 9 Dec 23:59 in India
+    today = date(2026, 12, 10)
+
+    # Both on the 10th: one day, although UTC has them on two.
+    assert calculate_streak([early_10th, evening_10th], today=today) == (1, 1)
+    # A minute before and half an hour after midnight: two days, one in UTC.
+    assert calculate_streak([late_9th, early_10th], today=today) == (2, 2)
+    # Times without a zone are UTC; times in any other zone give the same day.
+    assert local_day(early_10th.replace(tzinfo=None)) == today
+    assert local_day(early_10th.astimezone(timezone(timedelta(hours=-8)))) == today
 
 
 # ---------------------------------------------------------------------------
