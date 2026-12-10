@@ -669,7 +669,7 @@ export default function FocusBuddyApp() {
         const k=todayKey(); S.done[k]=(S.done[k]||0)+1;
         S.notes.unshift({id:Date.now(),type:'CAREGIVER_UPDATE', key:'dash.note.finished', vars:{name:S.child.name, title:t.title}, when:'', read:false});
       }
-      earn(POINTS.task);
+      earn(POINTS.task + (rewardPoints(t?.reward) || 0));
       save(); render(); if(t) celebrate(t);
     }
     function endSession(){ if(session){clearInterval(session.tick); clearTimeout(session.idle);} session=null; }

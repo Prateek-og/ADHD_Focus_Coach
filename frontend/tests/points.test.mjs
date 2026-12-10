@@ -11,6 +11,11 @@ test('the browser and the backend give the same points', () => {
   assert.equal(Number(py.match(/POINTS_PER_TASK = (\d+)/)[1]), POINTS.task);
 });
 
+test('finishing a task also adds its reward points, like the backend', () => {
+  assert.match(read('../src/app/page.js'), /earn\(POINTS\.task \+ \(rewardPoints\(t\?\.reward\) \|\| 0\)\)/);
+  assert.match(read('../../backend/app/services/progress_service.py'), /func\.sum\(Task\.reward_points\)/);
+});
+
 test('points come from the backend, not from whoever used this browser before', () => {
   const page = read('../src/app/page.js');
   assert.match(page, /S\.points = summaryRes\.value\.points/);

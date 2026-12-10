@@ -104,20 +104,21 @@ class ProgressService:
     @staticmethod
     def points_earned(db: Session, child_id: int) -> int:
         """
-        Points for the Market. Deleted tasks still count: a child never loses
-        points because a caregiver tidied up the list.
+        Points for the Market: steps, finished tasks, and the reward points the
+        caregiver set on each finished task. Deleted tasks still count: a child
+        never loses points because a caregiver tidied up the list.
         """
         steps = db.execute(
             select(func.count(TaskStep.id))
             .join(Task, Task.id == TaskStep.task_id)
             .where(Task.child_id == child_id, TaskStep.status == TaskStepStatus.COMPLETED)
         ).scalar_one()
-        tasks = db.execute(
-            select(func.count(Task.id)).where(
-                Task.child_id == child_id, Task.status == TaskStatus.COMPLETED
-            )
-        ).scalar_one()
-        return steps * POINTS_PER_STEP + tasks * POINTS_PER_TASK
+        tasks, rewards = db.execute(
+            select(
+                func.count(Task.id), func.coalesce(func.sum(Task.reward_points), 0)
+            ).where(Task.child_id == child_id, Task.status == TaskStatus.COMPLETED)
+        ).one()
+        return steps * POINTS_PER_STEP + tasks * POINTS_PER_TASK + rewards
 
     @staticmethod
     def get_streak(

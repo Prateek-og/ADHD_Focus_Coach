@@ -198,3 +198,17 @@ def test_points_count_steps_and_tasks_and_survive_deletion(
     task.is_deleted = True
     db.commit()
     assert client.get("/progress/summary", headers=headers).json()["points"] == 60
+
+
+def test_reward_points_count_only_for_finished_tasks(
+    client: TestClient, child_user: User, child: Child, db: Session
+):
+    """A finished task adds its reward points; an unfinished or rewardless one adds none."""
+    db.add_all([
+        Task(child_id=child.id, title="Pack bag", status=TaskStatus.COMPLETED, reward_points=25),
+        Task(child_id=child.id, title="Brush teeth", status=TaskStatus.COMPLETED),
+        Task(child_id=child.id, title="Read", status=TaskStatus.IN_PROGRESS, reward_points=50),
+    ])
+    db.commit()
+    headers = make_auth_header(child_user.clerk_user_id)
+    assert client.get("/progress/summary", headers=headers).json()["points"] == 40 + 25 + 40
