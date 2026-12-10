@@ -24,7 +24,8 @@ AUDIENCES = ("child", "caregiver")
 # under an older rule are not served from the cache.
 # 2: Hindi तुम for the child, आप for the caregiver
 # 3: polite verb forms (करें, लिखिए) are rejected for the child too
-RULE_VERSION = "3"
+# 4: the prompt asks more clearly for gender-neutral Hindi (not checked)
+RULE_VERSION = "4"
 
 LATIN = re.compile(r"[A-Za-z]")
 DEVANAGARI = re.compile(r"[ऀ-ॿ]")
@@ -49,9 +50,12 @@ _HINDI_REGISTER = {
     "child": (
         " The reader is a child: address them as तुम (for example करो, लिखो, देखो), "
         "never आप or तू. Never use polite verb forms such as करें, लिखें, रखें, जाएँ or "
-        "कीजिए: write करो, लिखो, रखो, जाओ, करो instead. The child's gender is not known, so avoid gendered verb "
-        "forms about the child (such as गया/गई, सकता/सकती, रहा/रही); prefer short "
-        "instructions and impersonal phrasing."
+        "कीजिए: write करो, लिखो, रखो, जाओ, करो instead. The child may be a girl or a boy, so "
+        "prefer gender-neutral phrasing about the child: short instructions (करो, देखो) and "
+        "impersonal sentences. Avoid verb forms that show the child's gender, such as "
+        "कर रहे हो, कर सकते हो, आए, गए, थक गए, चाहते हो. For example, write "
+        "'फिर से स्वागत है' instead of 'तुम लौट आए', 'जो किताब चाहिए' instead of "
+        "'जो किताब तुम पढ़ रहे हो', and 'यह काम आसान है' instead of 'तुम यह कर सकते हो'."
     ),
     "caregiver": (
         " The reader is a parent or caregiver: address them respectfully as आप "
