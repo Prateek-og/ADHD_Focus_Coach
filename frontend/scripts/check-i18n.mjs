@@ -17,6 +17,8 @@
  *     - any other string that reads like a sentence ("Saved for later", "Try
  *       again later.") outside console.*() and Error messages,
  *     - any Devanagari text at all (Hindi belongs in hi.mjs only).
+ * The one exception is LANGUAGE_NAMES in src/i18n/languageNames.mjs: each
+ * language's name in its own script, checked by checkLanguageNames().
  * Add `// i18n-ignore` on a line to allow a deliberate exception.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -59,6 +61,16 @@ export function checkLocales(en, hi) {
   return errors;
 }
 
+/** Language names are shown in their own script, whatever the app language. */
+export const LANGUAGE_NAMES_FILE = 'src/i18n/languageNames.mjs';
+export function checkLanguageNames(names) {
+  const errors = [];
+  if (Object.keys(names).sort().join(',') !== 'en,hi') errors.push(`${LANGUAGE_NAMES_FILE}: must have exactly the keys en and hi`);
+  if (DEVANAGARI.test(names.en) || !LATIN.test(names.en)) errors.push(`${LANGUAGE_NAMES_FILE}: "en" must be written in Latin letters`);
+  if (LATIN.test(names.hi) || !DEVANAGARI.test(names.hi)) errors.push(`${LANGUAGE_NAMES_FILE}: "hi" must be written in Devanagari`);
+  return errors;
+}
+
 /** Text outside HTML tags, plus text attribute values, from a template string. */
 function htmlTextParts(html) {
   const parts = [];
@@ -98,12 +110,13 @@ const isLogOrError = (node) =>
   || ((node?.type === 'NewExpression' || node?.type === 'CallExpression') && /Error$/.test(node.callee?.name || ''))
   || node?.type === 'ThrowStatement' || node?.type === 'ImportDeclaration';
 
-export function checkSource(code, file = 'input.js') {
+/** `allow`: exact strings that may appear in this file (only used for LANGUAGE_NAMES). */
+export function checkSource(code, file = 'input.js', allow = []) {
   const errors = [];
   const lines = code.split(/\r?\n/);
   const ignored = (node) => /i18n-ignore/.test(lines[node.loc.start.line - 1] || '');
   const report = (node, what, text) => {
-    if (ignored(node)) return;
+    if (ignored(node) || allow.includes(text)) return;
     errors.push(`${file}:${node.loc.start.line}: ${what}: ${JSON.stringify(text.replace(/\u0000/g, '${…}').trim().slice(0, 80))}`);
   };
   const checkString = (node, what) => {
@@ -212,6 +225,8 @@ async function main() {
   const localeDir = path.join(root, 'src', 'i18n', 'locales');
   const load = async (f) => (await import(pathToFileURL(path.join(localeDir, f)).href)).default;
   const errors = checkLocales(await load('en.mjs'), await load('hi.mjs'));
+  const { LANGUAGE_NAMES } = await import(pathToFileURL(path.join(root, LANGUAGE_NAMES_FILE)).href);
+  errors.push(...checkLanguageNames(LANGUAGE_NAMES));
   const files = sourceFiles(path.join(root, 'src'), (f) => f.startsWith(localeDir));
   for (const file of files) {
     const rel = path.relative(root, file).replace(/\\/g, '/');
@@ -219,7 +234,7 @@ async function main() {
       console.warn(`Language check: SKIPPING ${rel} (temporary exception, see TEMPORARY_EXCEPTIONS)`);
       continue;
     }
-    errors.push(...checkSource(readFileSync(file, 'utf8'), rel));
+    errors.push(...checkSource(readFileSync(file, 'utf8'), rel, rel === LANGUAGE_NAMES_FILE ? Object.values(LANGUAGE_NAMES) : []));
   }
   if (errors.length) {
     console.error(`Language check failed (${errors.length}):\n` + errors.map((e) => `  - ${e}`).join('\n'));

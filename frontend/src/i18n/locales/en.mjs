@@ -20,8 +20,6 @@ const en = {
   'common.redirecting': 'Redirecting to sign up…',
   'common.tryAgain': 'Something went wrong. Please try again.',
   'common.language': 'Language',
-  'language.en': 'English',
-  'language.hi': 'Hindi',
   'steps.intro.none': 'This task doesn\'t have steps yet. Ask a grown-up to make them.',
   'steps.intro.ai': 'Buddy split this into {count} small steps.',
   'steps.intro.other': 'This task has {count} steps.',

@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { listChildren, updateChild, createChild, exportChild } from "@/lib/api";
-import { useT, LANGUAGES } from "@/i18n";
+import { useT, LANGUAGES, LANGUAGE_NAMES } from "@/i18n";
 
 function LanguageSelect({ value, onChange, className }) {
   const t = useT();
@@ -11,7 +11,7 @@ function LanguageSelect({ value, onChange, className }) {
     <div className="space-y-1">
       <label className="text-sm font-bold text-text-muted">{t("child.field.language")}</label>
       <select value={value} onChange={(e) => onChange(e.target.value)} className={className}>
-        {LANGUAGES.map((l) => <option key={l} value={l}>{t(`language.${l}`)}</option>)}
+        {LANGUAGES.map((l) => <option key={l} value={l} lang={l}>{LANGUAGE_NAMES[l]}</option>)}
       </select>
       <p className="text-xs text-text-muted">{t("child.field.languageHint")}</p>
     </div>

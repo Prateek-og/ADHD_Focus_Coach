@@ -20,8 +20,6 @@ const hi = {
   'common.redirecting': 'खाता बनाने वाले पेज पर ले जाया जा रहा है…',
   'common.tryAgain': 'कुछ गड़बड़ हो गई। कृपया फिर से प्रयास करें।',
   'common.language': 'भाषा',
-  'language.en': 'अंग्रेज़ी',
-  'language.hi': 'हिन्दी',
   'steps.intro.none': 'इस काम के अभी कोई कदम नहीं हैं। किसी बड़े से कदम बनाने को कहो।',
   'steps.intro.ai': 'बडी ने इसे {count} छोटे कदमों में बाँटा है।',
   'steps.intro.other': 'इस काम में {count} कदम हैं।',

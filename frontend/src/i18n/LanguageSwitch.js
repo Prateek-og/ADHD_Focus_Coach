@@ -1,5 +1,5 @@
 'use client';
-import { LANGUAGES, setLanguage, useLanguage, useT } from '@/i18n';
+import { LANGUAGES, LANGUAGE_NAMES, setLanguage, useLanguage, useT } from '@/i18n';
 
 /**
  * Language picker for caregivers and for the sign-in screen. A child account
@@ -13,7 +13,7 @@ export default function LanguageSwitch({ className = '', style }) {
       <span>{t('common.language')}</span>
       <select value={lang} onChange={(e) => setLanguage(e.target.value)} aria-label={t('common.language')}
         style={{ padding: '4px 8px', borderRadius: 10, fontWeight: 700 }}>
-        {LANGUAGES.map((l) => <option key={l} value={l}>{t(`language.${l}`)}</option>)}
+        {LANGUAGES.map((l) => <option key={l} value={l} lang={l}>{LANGUAGE_NAMES[l]}</option>)}
       </select>
     </label>
   );

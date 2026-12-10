@@ -14,7 +14,7 @@ import { isDev, backendErrorMessage } from '@/lib/devErrors';
 import { stepsIntro, stepsChip } from '@/lib/steps';
 import { apiDate } from '@/lib/dates';
 import { generateChildPassword, makeChildUsername } from '@/lib/childLogin';
-import { t as tx, useT, getLanguage, setLanguage, onLanguageChange, LANGUAGES, dateLocale } from '@/i18n';
+import { t as tx, useT, getLanguage, setLanguage, onLanguageChange, LANGUAGES, LANGUAGE_NAMES, dateLocale } from '@/i18n';
 import { COLLECTIBLES, ACCESSORIES, getCollectible, getAccessoryAnchor, isAccessoryAllowed, getAccessoryCost, isAccessoryUnlocked } from '@/lib/collectibles';
 
 export default function FocusBuddyApp() {
@@ -760,7 +760,7 @@ export default function FocusBuddyApp() {
     const BADGES=[{n:'dash.badge.firstStep',p:50,i:'check'},{n:'dash.badge.streak3',p:150,i:'flame'},
                   {n:'dash.badge.tenTasks',p:300,i:'star'},{n:'dash.badge.helper',p:500,i:'gift'}];
     const langOptions = sel => LANGUAGES.map(l =>
-      `<option value="${l}" ${l===sel?'selected':''}>${esc(tx(`language.${l}`))}</option>`).join('');
+      `<option value="${l}" lang="${l}" ${l===sel?'selected':''}>${LANGUAGE_NAMES[l]}</option>`).join('');
     // Old saves and older tasks stored repeats as English words.
     const RECUR_CODES = {'Daily':'DAILY','Weekdays':'WEEKDAYS','Weekly':'WEEKLY','3x a week':'THRICE_WEEKLY'}; // i18n-ignore
     const recurCode = r => RECUR_CODES[r] || String(r || 'DAILY').toUpperCase();

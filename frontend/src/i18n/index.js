@@ -12,6 +12,9 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import en from './locales/en.mjs';
 import hi from './locales/hi.mjs';
+import { LANGUAGE_NAMES } from './languageNames.mjs';
+
+export { LANGUAGE_NAMES };
 
 export const LANGUAGES = ['en', 'hi'];
 const LOCALES = { en, hi };
