@@ -70,7 +70,7 @@ const hi = {
   'tasks.deleteConfirm': 'क्या यह काम हटाना है?',
   'tasks.deleteFailed': 'काम हटाया नहीं जा सका। कृपया फिर से प्रयास करें।',
   'tasks.aiSteps': '🤖 एआई कदम',
-  'tasks.focus': '▶ शुरू करें',
+  'tasks.focus': '▶ शुरू करो',
   'tasks.reward': '🏆 {n} अंक',
   'tasks.create.heading': '+ नया काम बनाएँ',
   'tasks.create.child': 'बच्चा',

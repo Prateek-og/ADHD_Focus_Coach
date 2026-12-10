@@ -447,22 +447,23 @@ export default function FocusPage() {
 
   // ── Render ───────────────────────────────────────────────────
   if (!isLoaded || phase === 'loading') {
-    return <div style={{ textAlign: 'center', padding: 40 }}>{t('common.loading')}</div>;
+    return <main className="report-main" style={{ textAlign: 'center' }}>{t('common.loading')}</main>;
   }
 
   if (phase === 'error') {
     return (
-      <div style={{ textAlign: 'center', padding: 40 }}>
+      <main className="report-main" style={{ textAlign: 'center', alignItems: 'center', gap: 16 }}>
         <p style={{ color: '#dc2626' }}>{error}</p>
-        <button onClick={() => router.push('/tasks')} style={btnStyle('#6366f1')}>{t('focus.backToTasks')}</button>
-      </div>
+        <button onClick={() => router.push('/tasks')} style={{ ...btnStyle('#6366f1'), flex: 'none' }}>{t('focus.backToTasks')}</button>
+      </main>
     );
   }
 
   const progress = steps.length > 0 ? Math.round((completedCount / steps.length) * 100) : 0;
 
   return (
-    <div style={{ maxWidth: 480, margin: '0 auto', padding: '24px 16px 80px' }}>
+    <main className="report-main">
+    <div style={{ width: '100%', maxWidth: 480, margin: '0 auto', paddingBottom: 60 }}>
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
         <button onClick={() => router.push('/tasks')} style={{
@@ -612,6 +613,7 @@ export default function FocusPage() {
         />
       )}
     </div>
+    </main>
   );
 }
 
