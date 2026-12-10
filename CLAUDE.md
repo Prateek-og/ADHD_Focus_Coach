@@ -23,7 +23,8 @@ Hindi in Devanagari script.**
   fails on hardcoded text or Latin letters in Hindi. Keep `TEMPORARY_EXCEPTIONS` empty.
 - Hindi register: **तुम** for the child (gender-neutral: the child's gender is not
   stored), **आप** for the caregiver. The AI follows the same rule (`app/ai/language.py`,
-  audience "child" | "caregiver"); child-facing Hindi with आप is rejected.
+  audience "child" | "caregiver"); child-facing Hindi with आप or a polite verb form
+  (करें, लिखिए; known verbs in `app/ai/hindi_register.py`) is rejected.
 - Notifications store a message code + params (`app/services/notification_text.py`);
   the web app shows them from `notify.msg.*` in the reader's language.
 
@@ -68,8 +69,8 @@ npm install                                  # first time only
 npm run dev                                  # http://localhost:3000
 
 # Tests
-cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 143 passed (README's "16 passed" is stale)
-cd frontend; npm test; npm run check:i18n                    # 64 passed; language check
+cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 178 passed (README's "16 passed" is stale)
+cd frontend; npm test; npm run check:i18n                    # 69 passed; language check
 # One-time: sh scripts/install-hooks.sh  -> the pre-commit hook runs scripts/verify.sh
 # (backend + frontend tests, language check, lint) and blocks the commit on failure.
 ```
@@ -158,9 +159,16 @@ Data / UI
 14b. Clerk's forms follow the app language (`clerk-hi.mjs`: Clerk's `hi-IN` plus our corrections).
     Only Clerk's own footer ("Secured by", "Development mode") and some icon labels stay English.
 14c. Avatar, accessory and "read" marks are stored only in the browser and shared by everyone on
-    that device. Points and streak come from the backend. A task's reward points are not added to them.
-14d. Streak days are UTC days: a task finished before 05:30 in India counts for the day before.
+    that device. **Phase 5:** save avatar and accessory per child on the backend. Points and streak
+    come from the backend; a finished task's reward points are included.
+14d. ~~Streak days are UTC days~~ Fixed: days in Asia/Kolkata (`app/algorithms/streak.py`, `indiaDay`).
+    The daily AI limit still counts UTC days (it resets at 05:30 in India).
 14e. When Gemini is overloaded (503) the fixed fallback lines are used within `AI_TIMEOUT_SECONDS` per call.
+    These don't count towards the daily AI limit. `gemini-3.1-flash-lite` was overloaded most of the
+    evening of 2026-12-10; comparison with `gemini-3.5-flash-lite` in `docs/ai-provider-decision.md`.
+14f. While the safety check is unavailable, an unsafe task text is not refused: it is saved with the
+    generic fallback steps, and the child sees its title.
+14g. One break per task (backend rule). Both focus screens explain this when a second one is asked for.
 
 Setup / repo
 15. `requirements_win.txt` needs Python ≥ 3.12 (README says 3.11+). `google-genai` was missing (now pinned).
@@ -169,8 +177,11 @@ Setup / repo
     reports it. Dropping it on Supabase needs a decision.
 17. README/RUNBOOK say "16 passed, 1 skipped": stale, see the counts above.
 18. Redis isn't really optional: see `REDIS_URL` above. `app/workers/queue.py` passes a TLS option that plain
-    `redis://` rejects, so reminders are never queued with a local Redis.
+    `redis://` rejects, so reminders are never queued with a local Redis. **For launch:** reminders
+    need a real Redis (Upstash); not planned for local work.
 19. A stray `C:\Users\akans\package-lock.json` makes Next warn about the workspace root.
-20. npm audit: 0 critical. 2 high, only in build and lint tools (zod via eslint, source-map-js via
-    postcss), and 7 moderate (minimatch / typescript-eslint). `npm audit fix` covers them; not applied yet.
+20. npm audit: 0 critical, 0 high, 7 moderate (minimatch / typescript-eslint, lint tools only).
 21. `uvicorn --reload` sometimes misses changes on Windows: restart the backend if a change seems ignored.
+22. Deploys: the GitHub repo is public and connected to Vercel, which has built a feature branch as
+    well as `main`, so a push probably starts a Vercel build. The live site calls a backend on Render.
+    The backend image runs `alembic upgrade head` on start, so a backend deploy migrates Supabase.
