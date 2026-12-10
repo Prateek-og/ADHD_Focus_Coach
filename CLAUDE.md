@@ -96,6 +96,17 @@ Don't run `npm run build` while `npm run dev` is running (they share `.next`).
 `frontend/.env.local` (gitignored): `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`,
 `CLERK_SECRET_KEY`, `NEXT_PUBLIC_API_URL=http://127.0.0.1:8001`.
 
+## Test accounts
+
+Clerk **development** instance only (never production). Passwords are not written
+down: reset a child's on the dashboard (Child screen), the caregiver's in the Clerk dashboard.
+
+| Username | Role | Notes |
+|---|---|---|
+| `test_caregiver` | Caregiver of both children | Reserved Clerk test email, so the new-device code is always `424242` |
+| `test_child_en` | Child | App language: English |
+| `test_child_hi` | Child | App language: Hindi |
+
 ## Decisions
 
 - **AI provider: Gemini only** (decided 2026-12-09, see `docs/ai-provider-decision.md`).
