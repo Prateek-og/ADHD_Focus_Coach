@@ -90,6 +90,15 @@ had a slip (सारणी for a table, "की हल" for "के हल", �
 There were too few replies from `gemini-3.1-flash-lite` to compare the Hindi itself. The
 owner then switched the app to `gemini-3.5-flash-lite`.
 
+### Check of the app on `gemini-3.5-flash-lite` (night of 2026-12-10)
+
+Through the running backend, with the test accounts: steps, both kinds of "I'm
+stuck" and the refusal of an unsafe task worked in English and Hindi. In three
+Hindi runs (9 AI answers), 2 answers used the fallback line, both because of a
+Gemini error, none because of the language check. Steps took 10 to 19
+seconds, "I'm stuck" 6 to 18. In the sample test (36 Hindi requests) 3 used the
+fallback lines, and no reply had a gendered verb form about the child.
+
 ## How to run the Hindi test
 
 `backend/scripts/hindi_eval.py` sends made-up sample tasks (no child data) through

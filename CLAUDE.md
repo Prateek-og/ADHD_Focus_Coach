@@ -21,8 +21,8 @@ Hindi in Devanagari script.**
 - All frontend text lives in `frontend/src/i18n/locales/en.mjs` and `hi.mjs` (reviewed
   formal Hindi). Components never contain text of their own: `npm run check:i18n`
   fails on hardcoded text or Latin letters in Hindi. Keep `TEMPORARY_EXCEPTIONS` empty.
-- Hindi register: **तुम** for the child (gender-neutral: the child's gender is not
-  stored), **आप** for the caregiver. The AI follows the same rule (`app/ai/language.py`,
+- Hindi register: **तुम** for the child (gender-neutral, e.g. "फिर से स्वागत है", not "तुम लौट आए":
+  the child's gender is not stored; the prompts ask for this, nothing checks it), **आप** for the caregiver. The AI follows the same rule (`app/ai/language.py`,
   audience "child" | "caregiver"); child-facing Hindi with आप or a polite verb form
   (करें, लिखिए; known verbs in `app/ai/hindi_register.py`) is rejected.
 - Notifications store a message code + params (`app/services/notification_text.py`);
@@ -69,8 +69,8 @@ npm install                                  # first time only
 npm run dev                                  # http://localhost:3000
 
 # Tests
-cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 178 passed (README's "16 passed" is stale)
-cd frontend; npm test; npm run check:i18n                    # 69 passed; language check
+cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 195 passed (README's "16 passed" is stale)
+cd frontend; npm test; npm run check:i18n                    # 73 passed; language check
 # One-time: sh scripts/install-hooks.sh  -> the pre-commit hook runs scripts/verify.sh
 # (backend + frontend tests, language check, lint) and blocks the commit on failure.
 ```
@@ -92,6 +92,7 @@ Don't run `npm run build` while `npm run dev` is running (they share `.next`).
 | `APP_ENV` | no | `development` (default) puts the real cause into AI/safety 503 errors; set `production` for generic messages. |
 | `FRONTEND_URL` | no | Comma-separated CORS origins. Default `http://localhost:3000,http://127.0.0.1:3000`. |
 | `AI_TIMEOUT_SECONDS` | no | Default 12, minimum 10 (Gemini's own). Longest wait for one AI call; then the fallback lines are used. |
+| `SAFETY_RECHECK_SECONDS` | no | Default 60. How often open safety checks are tried again (thread in the API process); 0 = off. |
 | `AI_BREAKDOWN_DAILY_LIMIT`, `AI_PROMPT_VERSION`, `AI_RESPONSE_CACHE_TTL_SECONDS` | no | |
 | `PG_SUPERUSER_PASSWORD` | local only | Password of the local `postgres` superuser (ignored by the app). |
 
@@ -166,9 +167,13 @@ Data / UI
 14e. When Gemini is overloaded (503) the fixed fallback lines are used within `AI_TIMEOUT_SECONDS` per call.
     These don't count towards the daily AI limit. The old model (`gemini-3.1-flash-lite`) was overloaded
     most of the evening of 2026-12-10; the comparison is in `docs/ai-provider-decision.md`.
-14f. While the safety check is unavailable, an unsafe task text is not refused: it is saved with the
-    generic fallback steps, and the child sees its title.
-14g. One break per task (backend rule). Both focus screens explain this when a second one is asked for.
+14f. Safety check of a task's text: `tasks.safety_status` (`SafetyStatus` in `app/models/task.py`). While
+    Gemini is down the task stays visible with generic steps and no AI ("Safety check pending" for the
+    caregiver); `app/services/safety_recheck.py` tries again by itself. A refused task is hidden from the
+    child and the caregiver is notified in the app. **So an unsafe title is visible to the child until
+    Gemini is back (owner's decision).** Tasks from before this are "unchecked" and visible.
+14g. Breaks: `children.max_breaks` per task (default 3, caregiver's Child screen), each 1 to 5 minutes.
+14h. `GET /children` has no fixed order, so the child the dashboard opens first can change.
 
 Setup / repo
 15. `requirements_win.txt` needs Python ≥ 3.12 (README says 3.11+). `google-genai` was missing (now pinned).
