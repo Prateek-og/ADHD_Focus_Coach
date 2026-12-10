@@ -461,7 +461,7 @@ const en = {
   'dash.switch.stay': 'Stay here',
   'dash.switch.checking': 'Checking…',
   'dash.switch.toChildTitle': 'Hand the device to your child?',
-  'dash.switch.toChildBody': 'This signs you out and signs in as your child. To come back, you\'ll sign in again.',
+  'dash.switch.toChildBody': 'This signs you out and signs in as your child. To come back, use your caregiver PIN or sign in again.',
   'dash.switch.to': 'Switch to {name}',
   'dash.switch.switching': 'Switching…',
   'dash.cred.body': 'Write these down now. The password won\'t be shown again. You can reset it from the Child screen.',
