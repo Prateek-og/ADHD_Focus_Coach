@@ -94,7 +94,8 @@ Don't run `npm run build` while `npm run dev` is running (they share `.next`).
 | `PG_SUPERUSER_PASSWORD` | local only | Password of the local `postgres` superuser (ignored by the app). |
 
 `frontend/.env.local` (gitignored): `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`,
-`CLERK_SECRET_KEY`, `NEXT_PUBLIC_API_URL=http://127.0.0.1:8001`.
+`CLERK_SECRET_KEY`, `NEXT_PUBLIC_API_URL=http://127.0.0.1:8001`. Optional, development only:
+`NEXT_PUBLIC_DEMO_TIMER=1` speeds up the focus timer (off by default).
 
 ## Test accounts
 

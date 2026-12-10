@@ -382,3 +382,37 @@ def test_focus_break_resume_and_lets_go_flow(
     res_letsgo = client.post(f"/tasks/{task.id}/lets-go", headers=headers)
     assert res_letsgo.status_code == 200
     assert res_letsgo.json()["focus_state"] == "ACTIVE"
+
+
+def test_done_after_a_quiet_spell_is_accepted(
+    client: TestClient, child_user: User, child: Child, db: Session
+):
+    """Working quietly for longer than the inactivity threshold must not block "Done"."""
+    task = Task(
+        child_id=child.id,
+        title="Long step",
+        focus_state=FocusState.ACTIVE,
+        status=TaskStatus.IN_PROGRESS,
+        current_step_position=1,
+        last_activity_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+    )
+    db.add(task)
+    db.commit()
+    step = TaskStep(
+        task_id=task.id, position=1, description="Read", estimated_minutes=5,
+        status=TaskStepStatus.IN_PROGRESS,
+    )
+    db.add(step)
+    db.commit()
+    headers = make_auth_header(child_user.clerk_user_id)
+
+    state = client.get(f"/tasks/{task.id}/focus-state", headers=headers)
+    assert state.json()["focus_state"] == "INACTIVE"
+
+    done = client.post(
+        f"/tasks/{task.id}/steps/{step.id}/complete",
+        json={"expected_step_position": 1},
+        headers=headers,
+    )
+    assert done.status_code == 200
+    assert done.json()["result"] == "TASK_COMPLETED"

@@ -13,6 +13,7 @@ import { savePendingTicket, uiRoleFor } from '@/lib/accountSwitch';
 import { isDev, backendErrorMessage } from '@/lib/devErrors';
 import { stepsIntro, stepsChip } from '@/lib/steps';
 import { apiDate } from '@/lib/dates';
+import { stepSeconds, idleSeconds } from '@/lib/focusTimer';
 import { generateChildPassword, makeChildUsername } from '@/lib/childLogin';
 import { t as tx, useT, getLanguage, setLanguage, onLanguageChange, LANGUAGES, LANGUAGE_NAMES, dateLocale } from '@/i18n';
 import { COLLECTIBLES, ACCESSORIES, getCollectible, getAccessoryAnchor, isAccessoryAllowed, getAccessoryCost, isAccessoryUnlocked } from '@/lib/collectibles';
@@ -248,7 +249,7 @@ export default function FocusBuddyApp() {
     function seed(){
       return {
         dataVersion: DATA_VERSION,
-        role:'child', screen:null, band:'young', fast:true,
+        role:'child', screen:null, band:'young',
         collectible:'none', accessory:'none',
         childId:null,
         child:{name:'', age:8, klass:'', description:'', language:'en'},
@@ -267,7 +268,7 @@ export default function FocusBuddyApp() {
     // keep only the avatar choices. Tasks and the rest reload from the backend.
     if(S.dataVersion !== DATA_VERSION){
       const keep = {collectible:S.collectible, accessory:S.accessory, childId:S.childId,
-                    marketTab:S.marketTab, fast:S.fast};
+                    marketTab:S.marketTab};
       S = {...seed(), ...Object.fromEntries(Object.entries(keep).filter(([,v])=>v!==undefined))};
       save();
     }
@@ -406,7 +407,6 @@ export default function FocusBuddyApp() {
     // ============================================================
     // SESSION
     // ============================================================
-    const speed = () => S.fast ? 0.06 : 1;
 
     async function startSession(taskId){
       const t=S.tasks.find(x=>x.id===taskId); if(!t || t.done) return;
@@ -499,7 +499,7 @@ export default function FocusBuddyApp() {
     }
     function beginStep(){
       session.fsm='ACTIVE'; session.overtime=false;
-      session.left=Math.max(20, Math.round(session.items[0].min*60*speed()));
+      session.left=stepSeconds(session.items[0].min);
       session.total=session.left;
       clearInterval(session.tick);
       session.tick=setInterval(()=>{
@@ -513,7 +513,7 @@ export default function FocusBuddyApp() {
     function touch(){
       clearTimeout(session.idle);
       if(session.fsm!=='ACTIVE') return;
-      const ms=Math.max(20, Math.round(session.items[0].min*60*0.5*speed()))*1000;
+      const ms=idleSeconds(session.items[0].min)*1000;
       session.idle=setTimeout(goQuiet, ms);
     }
     function goQuiet(){

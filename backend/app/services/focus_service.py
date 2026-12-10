@@ -44,6 +44,15 @@ class FocusService:
             ) from exc
 
     @staticmethod
+    def _wake_if_inactive(task: Task) -> None:
+        """
+        "Done" or "I'm stuck" after a quiet spell is itself a sign of activity:
+        a child who worked through a 5-minute step must not be refused.
+        """
+        if task.focus_state == FocusState.INACTIVE:
+            FocusService._transition(task, FocusFSMAction.LETS_GO)
+
+    @staticmethod
     def _calculate_break_duration(step: TaskStep) -> int:
         # Break duration is derived from the current step's estimated effort.
         # Keep the calculation deterministic; the LLM does not choose it.
@@ -131,6 +140,7 @@ class FocusService:
         expected_step_position: int,
     ) -> TaskStepCompleteResponse:
 
+        FocusService._wake_if_inactive(task)
         if task.focus_state != FocusState.ACTIVE:
             raise HTTPException(
                 status_code=409,
@@ -245,6 +255,7 @@ class FocusService:
         idempotency_key: str | None = None,
     ) -> StepStuckResponse:
 
+        FocusService._wake_if_inactive(task)
         if task.focus_state != FocusState.ACTIVE:
             raise HTTPException(
                 status_code=409,
