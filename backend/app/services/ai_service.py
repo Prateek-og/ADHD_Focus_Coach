@@ -23,6 +23,7 @@ from app.models.child_ai_context import ChildAIContext
 from app.ai import fallbacks
 from app.ai.language import (
     check_language,
+    LanguageRuleError,
     language_instruction,
     RULE_VERSION as LANGUAGE_RULE_VERSION,
     matches as language_matches,
@@ -86,11 +87,14 @@ class AIService:
         # All current AI text (steps, simplified steps) is read by the child.
         system_prompt = system_prompt + language_instruction(language, audience)
         result = None
+        broke_language_rule = False
         started = time.monotonic()
         for attempt in (1, 2):
-            # A slow first attempt means the provider is overloaded: the child is
-            # waiting, so don't make them wait for a second one.
-            if attempt == 2 and time.monotonic() - started > settings.AI_TIMEOUT_SECONDS / 2:
+            # A slow failure means the provider is overloaded: the child is
+            # waiting, so don't make them wait for a second one. A reply in the
+            # wrong language or register is always worth its one retry.
+            slow = time.monotonic() - started > settings.AI_TIMEOUT_SECONDS / 2
+            if attempt == 2 and slow and not broke_language_rule:
                 break
             try:
                 raw = get_ai_provider().generate_json(system_prompt, user_prompt)
@@ -99,6 +103,7 @@ class AIService:
                 result = candidate
                 break
             except Exception as exc:
+                broke_language_rule = isinstance(exc, LanguageRuleError)
                 logger.warning("AI %s attempt %d failed: %s", kind, attempt, exc)
         if result is None:
             logger.error("AI %s failed; using fallback.", kind)
@@ -404,9 +409,10 @@ class AIService:
             step.description = adapted.description
             step.estimated_minutes = adapted.estimated_minutes
         else:
-            # Only prefix when the step is already in the child's language,
-            # so the result never mixes scripts.
-            if language_matches(step.description, language):
+            # Only prefix when the step is already in the child's language, so
+            # the result never mixes scripts. Politeness doesn't matter here: a
+            # caregiver may have written the step with करें.
+            if language_matches(step.description, language, "caregiver"):
                 step.description = fallbacks.refine_prefix(language) + step.description
             step.estimated_minutes = min(step.estimated_minutes, fallbacks.REFINE_MINUTES)
         step.adaptation_count += 1  # legacy per-step metric only

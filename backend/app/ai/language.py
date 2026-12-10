@@ -8,10 +8,13 @@ fixed fallback lines in that language are used (app/ai/fallbacks.py).
 
 Hindi register depends on who reads the text: a child is addressed as तुम,
 with gender-neutral phrasing (the child's gender is not stored); a caregiver
-is addressed as आप. Child-facing Hindi that uses आप is rejected.
+is addressed as आप. Child-facing Hindi that uses आप, or a polite verb form that
+goes with आप (करें, लिखिए), is rejected.
 """
 
 import re
+
+from app.ai.hindi_register import polite_verbs
 
 SUPPORTED = ("en", "hi")
 DEFAULT = "en"
@@ -19,7 +22,9 @@ AUDIENCES = ("child", "caregiver")
 
 # Part of the AI cache key: bump when the rule changes, so replies written
 # under an older rule are not served from the cache.
-RULE_VERSION = "2"  # 2: Hindi तुम for the child, आप for the caregiver
+# 2: Hindi तुम for the child, आप for the caregiver
+# 3: polite verb forms (करें, लिखिए) are rejected for the child too
+RULE_VERSION = "3"
 
 LATIN = re.compile(r"[A-Za-z]")
 DEVANAGARI = re.compile(r"[ऀ-ॿ]")
@@ -43,7 +48,8 @@ _INSTRUCTIONS = {
 _HINDI_REGISTER = {
     "child": (
         " The reader is a child: address them as तुम (for example करो, लिखो, देखो), "
-        "never आप or तू. The child's gender is not known, so avoid gendered verb "
+        "never आप or तू. Never use polite verb forms such as करें, लिखें, रखें, जाएँ or "
+        "कीजिए: write करो, लिखो, रखो, जाओ, करो instead. The child's gender is not known, so avoid gendered verb "
         "forms about the child (such as गया/गई, सकता/सकती, रहा/रही); prefer short "
         "instructions and impersonal phrasing."
     ),
@@ -82,7 +88,9 @@ def matches(text: str, language: str, audience: str = "child") -> bool:
     if normalize(language) == "hi":
         if LATIN.search(text) or not DEVANAGARI.search(text):
             return False
-        return not (normalize_audience(audience) == "child" and _AAP.search(text))
+        if normalize_audience(audience) == "child":
+            return not (_AAP.search(text) or polite_verbs(text))
+        return True
     return not DEVANAGARI.search(text)
 
 

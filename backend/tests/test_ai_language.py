@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 
 from app.ai import fallbacks, language
 from app.models.child import Child
-from app.models.task import Task
+from app.models.task import FocusState, Task
+from app.models.task_step import TaskStep, TaskStepStatus
 from app.models.user import User
 from app.services import ai_service
 from tests.conftest import make_auth_header
@@ -131,3 +132,79 @@ def test_child_hindi_reply_with_aap_falls_back(monkeypatch):
     monkeypatch.setattr(AIService, "_input_checked", staticmethod(lambda text: True), raising=False)
     out = AIService._generate("test", "system", "user", lambda d: d, lambda d: [d["text"]], "hi", "child")
     assert out is None and len(calls) == 2
+
+
+@pytest.mark.parametrize("text", [
+    "अपना गृहकार्य करें।", "उत्तर कॉपी में लिखें।", "पाठ को धीरे-धीरे पढ़ें।",
+    "पाठ को पढ\u093cें।", "पाठ को प\u095dें।",   # both ways to store ढ़
+    "मेज़ के पास जाएँ।", "मेज़ के पास जाएं।", "एक चित्र बनायें।", "गहरी साँस लें।",
+    "अपना नाम लिखिए।", "काम शुरू कीजिए।", "यहाँ आइए।", "बस्ता बंद कर दें",
+    "जब काम पूरा हो जाए तो पानी पिएँ।", "जब घंटी बजे, किताब बंद करें।",
+])
+def test_polite_verbs_are_rejected_for_the_child_only(text):
+    assert not language.matches(text, "hi", "child")
+    assert language.matches(text, "hi", "caregiver")
+
+
+@pytest.mark.parametrize("text", [
+    "अपनी किताबें और पेंसिलें बस्ते में रखो।", "सारी चीज़ें मेज़ पर रखो।",
+    "आँखें बंद करो और तीन साँसें लो।", "पाँच रेखाएँ और दो संख्याएँ लिखो।",
+    "तुम्हें क्या चाहिए, इसलिए सूची बनाओ।", "इस काम के लिए पानी लाओ।",
+    "चित्र में गाड़ी के पहिए रंगो।", "दिए गए प्रश्न हल करो।", "अपनी भूलें सुधारो।",
+    "चित्र में गायें गिनो।", "उन्हें डिब्बे में रखो।", "किताबें ऐसे रखो ताकि वे सीधी रहें।",
+    "जब सब खिलौने डिब्बे में आ जाएँ, तो ढक्कन लगाओ।",
+])
+def test_plural_nouns_and_similar_words_are_not_polite_verbs(text):
+    assert language.matches(text, "hi", "child")
+
+
+def test_child_prompt_forbids_polite_verbs():
+    assert "Never use polite verb forms" in language.language_instruction("hi", "child")
+    assert "Never use polite verb forms" not in language.language_instruction("hi", "caregiver")
+
+
+def _generate_with(monkeypatch, replies, seconds=0):
+    """Run _generate against fixed replies; returns (result, number of AI calls)."""
+    calls, clock = [], [0.0]
+
+    class Provider:
+        def generate_json(self, *a, **k):
+            calls.append(1)
+            clock[0] += seconds
+            return {"text": replies[len(calls) - 1]}
+
+    monkeypatch.setattr(ai_service.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(ai_service, "get_ai_provider", lambda: Provider())
+    out = ai_service.AIService._generate(
+        "test", "system", "user", lambda d: d, lambda d: [d["text"]], "hi", "child")
+    return out, len(calls)
+
+
+def test_polite_reply_is_retried_once_even_when_slow(monkeypatch):
+    out, calls = _generate_with(monkeypatch, ["किताब खोलें।", "किताब खोलो।"], seconds=8)
+    assert out == {"text": "किताब खोलो।"} and calls == 2
+
+
+def test_two_polite_replies_use_the_fallback(monkeypatch):
+    assert _generate_with(monkeypatch, ["किताब खोलें।", "किताब खोलिए।"]) == (None, 2)
+
+
+def test_refine_fallback_still_prefixes_a_politely_written_step(
+    client: TestClient, child_user: User, child: Child, db: Session, monkeypatch
+):
+    """The caregiver may have typed the step with करें; "I'm stuck" must still help."""
+    class Broken:
+        def generate_json(self, *a, **k):
+            raise ConnectionError("down")
+
+    monkeypatch.setattr(ai_service, "get_ai_provider", lambda: Broken())
+    monkeypatch.setattr(ai_service, "child_language", lambda child: "hi")
+    task = Task(child_id=child.id, title="गृहकार्य", focus_state=FocusState.ACTIVE, current_step_position=1)
+    db.add(task); db.commit()
+    step = TaskStep(task_id=task.id, position=1, description="पाठ पढ़ें।",
+                    estimated_minutes=3, status=TaskStepStatus.IN_PROGRESS)
+    db.add(step); db.commit()
+    r = client.post(f"/tasks/{task.id}/steps/{step.id}/stuck",
+                    json={"reason": "TOO_HARD", "expected_step_position": 1},
+                    headers=make_auth_header(child_user.clerk_user_id))
+    assert r.json()["updated_step"]["description"] == fallbacks.refine_prefix("hi") + "पाठ पढ़ें।"
