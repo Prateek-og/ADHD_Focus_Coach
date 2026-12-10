@@ -68,8 +68,8 @@ npm install                                  # first time only
 npm run dev                                  # http://localhost:3000
 
 # Tests
-cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 136 passed (README's "16 passed" is stale)
-cd frontend; npm test; npm run check:i18n                    # 46 passed; language check
+cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 143 passed (README's "16 passed" is stale)
+cd frontend; npm test; npm run check:i18n                    # 64 passed; language check
 # One-time: sh scripts/install-hooks.sh  -> the pre-commit hook runs scripts/verify.sh
 # (backend + frontend tests, language check, lint) and blocks the commit on failure.
 ```
@@ -131,26 +131,19 @@ down: reset a child's on the dashboard (Child screen), the caregiver's in the Cl
 ## Known issues (found in Phase 0, 2026-12-08)
 
 Auth / child mode
-1. Frontend "child mode" is a localStorage toggle that keeps sending the
-   **caregiver's** token, so the child focus endpoints return `403 Child access required`
-   and the UI silently runs "locally": step completion, points and progress are never saved.
-   Works correctly when signed in as the child's own Clerk account.
-2. The Family Profile form creates the child's Clerk username and password **randomly and
-   never shows them**, so no one can ever sign in as that child.
-3. There's no UI for an existing caregiver to add a child. The form only opens within
-   10 minutes of an in-app sign-up.
-4. After sign-in, the login page always onboards as CAREGIVER, so a child gets a
-   `409` on `/auth/onboard`. A child is also offered the "I am a Caregiver" choice
-   and the UI calls caregiver-only endpoints (`/children`, `/children/{id}/feedback`, which return 403).
-5. Child Clerk accounts have no email, so Clerk new-device verification could lock a child out.
+1. ~~"Child mode" used the caregiver's token~~ Fixed: switching signs in as the child's own
+   account; the caregiver returns with the PIN (5 wrong tries lock it for 15 minutes).
+2. ~~Child username/password never shown~~ Fixed: shown once on creation and after a reset.
+3. ~~No way to add a child later~~ Fixed: "Add child" on the Child screen.
+4. ~~Child treated as a caregiver after sign-in~~ Fixed.
+5. ~~New-device check might lock a child out~~ Tested: a child signs in from a new browser without a code.
 
 AI
 6. ~~"I'm stuck" returns 503~~ Fixed: Gemini key configured; on any AI/safety failure
    the backend now returns fixed fallback lines instead of 503.
 7. ~~Guardrails hard-wired to Gemini~~ Fixed: guardrails use the registry provider.
 8. ~~`OPENAI_MODEL` ignored~~ Removed; `openai` is only a legacy alias for `gemini`.
-9. The web task form never calls `/tasks/{id}/breakdown`. It saves 3 hard-coded
-   generic steps, yet the child UI says "Buddy split this into 3 small steps".
+9. ~~Task form saved hard-coded steps~~ Fixed: it calls `/tasks/{id}/breakdown`; fallback steps are labelled as generic.
 10. ~~No prompt has language control~~ Fixed (Phase 2): language + register rule, Hindi
     fallbacks. Still no feedback-based buddy-comment prompt.
 
@@ -162,16 +155,22 @@ Data / UI
 14. ~~Hinglish UI strings~~ Fixed: locale files + check.
 14a. API times are UTC without a zone marker; the web app reads them with
     `src/lib/dates.js` `apiDate()`. Use it for every API date.
-14b. Clerk's sign-in/sign-up forms stay English. Clerk's `hi-IN` (v4.29.2) has 19
-    sign-in/up strings with Latin letters and 53 untranslated ones: not used.
+14b. Clerk's forms follow the app language (`clerk-hi.mjs`: Clerk's `hi-IN` plus our corrections).
+    Only Clerk's own footer ("Secured by", "Development mode") and some icon labels stay English.
+14c. Avatar, accessory and "read" marks are stored only in the browser and shared by everyone on
+    that device. Points and streak come from the backend. A task's reward points are not added to them.
+14d. Streak days are UTC days: a task finished before 05:30 in India counts for the day before.
+14e. When Gemini is overloaded (503) the fixed fallback lines are used within `AI_TIMEOUT_SECONDS` per call.
 
 Setup / repo
 15. `requirements_win.txt` needs Python ≥ 3.12 (README says 3.11+). `google-genai` was missing (now pinned).
 16. The Alembic chain on a fresh DB lacked 10 model columns (fixed by migration `e1a2b3c4d5f6`).
     Legacy `feedback.task_step_id` is still in the DB but not the model, so `alembic check`
     reports it. Dropping it on Supabase needs a decision.
-17. README/RUNBOOK say "16 passed, 1 skipped". Actual: 62 passed.
-18. Redis isn't really optional: see `REDIS_URL` above.
+17. README/RUNBOOK say "16 passed, 1 skipped": stale, see the counts above.
+18. Redis isn't really optional: see `REDIS_URL` above. `app/workers/queue.py` passes a TLS option that plain
+    `redis://` rejects, so reminders are never queued with a local Redis.
 19. A stray `C:\Users\akans\package-lock.json` makes Next warn about the workspace root.
-20. npm audit: cross-spawn (critical) fixed. Still open: next 16.0–16.4.4 (critical,
-    fix: next@16.5.1), zod and source-map-js (high), minimatch / typescript-eslint (moderate).
+20. npm audit: 0 critical. 2 high, only in build and lint tools (zod via eslint, source-map-js via
+    postcss), and 7 moderate (minimatch / typescript-eslint). `npm audit fix` covers them; not applied yet.
+21. `uvicorn --reload` sometimes misses changes on Windows: restart the backend if a change seems ignored.
