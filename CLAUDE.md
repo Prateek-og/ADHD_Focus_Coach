@@ -88,7 +88,7 @@ Don't run `npm run build` while `npm run dev` is running (they share `.next`).
 | `CLERK_SECRET_KEY` | yes | Dev instance `sk_test_…`. Used to create child accounts. |
 | `CLERK_JWKS_URL` | yes | `https://<instance>.clerk.accounts.dev/.well-known/jwks.json`. App refuses to import without it. |
 | `AI_PROVIDER` | no | `gemini` (default and only registered provider; `openai` = legacy alias). **Generation and the guardrails safety check both use it.** |
-| `GEMINI_API_KEY` / `GEMINI_MODEL` | yes / no | Model default `gemini-3.1-flash-lite`. `OPENAI_API_KEY` is still read as a fallback key for old `.env` files. |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` | yes / no | Model default `gemini-3.5-flash-lite` (since 2026-12-10). **At launch, the Render backend's environment must set the same model.** `OPENAI_API_KEY` is still read as a fallback key for old `.env` files. |
 | `APP_ENV` | no | `development` (default) puts the real cause into AI/safety 503 errors; set `production` for generic messages. |
 | `FRONTEND_URL` | no | Comma-separated CORS origins. Default `http://localhost:3000,http://127.0.0.1:3000`. |
 | `AI_TIMEOUT_SECONDS` | no | Default 12, minimum 10 (Gemini's own). Longest wait for one AI call; then the fallback lines are used. |
@@ -164,8 +164,8 @@ Data / UI
 14d. ~~Streak days are UTC days~~ Fixed: days in Asia/Kolkata (`app/algorithms/streak.py`, `indiaDay`).
     The daily AI limit still counts UTC days (it resets at 05:30 in India).
 14e. When Gemini is overloaded (503) the fixed fallback lines are used within `AI_TIMEOUT_SECONDS` per call.
-    These don't count towards the daily AI limit. `gemini-3.1-flash-lite` was overloaded most of the
-    evening of 2026-12-10; comparison with `gemini-3.5-flash-lite` in `docs/ai-provider-decision.md`.
+    These don't count towards the daily AI limit. The old model (`gemini-3.1-flash-lite`) was overloaded
+    most of the evening of 2026-12-10; the comparison is in `docs/ai-provider-decision.md`.
 14f. While the safety check is unavailable, an unsafe task text is not refused: it is saved with the
     generic fallback steps, and the child sees its title.
 14g. One break per task (backend rule). Both focus screens explain this when a second one is asked for.

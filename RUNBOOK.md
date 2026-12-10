@@ -51,7 +51,7 @@ CLERK_SECRET_KEY=sk_test_...
 CLERK_JWKS_URL=https://.../.well-known/jwks.json
 AI_PROVIDER=gemini
 GEMINI_API_KEY=...
-GEMINI_MODEL=gemini-3.1-flash-lite
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
 Optional: `AI_BREAKDOWN_DAILY_LIMIT`, `AI_PROMPT_VERSION`,

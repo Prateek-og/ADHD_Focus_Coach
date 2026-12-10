@@ -9,6 +9,10 @@ locally and in production.** That covers task breakdown, "I'm stuck" help
 **The owner is aware of the under-18 clause in Gemini's terms** (quoted below)
 and made this decision knowing that Focus Buddy is a children's app.
 
+**Model: `gemini-3.5-flash-lite`** (owner's decision, 2026-12-10, after the
+comparison below; `gemini-3.1-flash-lite` before that). It is set by
+`GEMINI_MODEL`. The Render backend's environment must use the same model at launch.
+
 What changed in the code:
 
 - Ollama was removed from the project's code, config, requirements and docs.
@@ -70,7 +74,7 @@ use "तुम" (करो), and polite verb forms are rejected (`app/ai/hindi_r
 
 Both ran at the same time, 36 requests each, with the app's one-retry rule:
 
-| | `gemini-3.1-flash-lite` (in use) | `gemini-3.5-flash-lite` |
+| | `gemini-3.1-flash-lite` (in use then) | `gemini-3.5-flash-lite` |
 |---|---|---|
 | Passed on the first try | 1 | 25 |
 | Passed after the retry | 1 | 7 |
@@ -83,7 +87,8 @@ An earlier run of `gemini-3.5-flash-lite` gave 6 fallbacks in 36 Hindi requests,
 again only Gemini errors, and 0 of 30 replies rejected. This is one evening:
 overload comes and goes. Its Hindi is short, clear and uses तुम; a few replies
 had a slip (सारणी for a table, "की हल" for "के हल", जाँचना for जाँचो).
-There were too few replies from the model in use to compare the Hindi itself.
+There were too few replies from `gemini-3.1-flash-lite` to compare the Hindi itself. The
+owner then switched the app to `gemini-3.5-flash-lite`.
 
 ## How to run the Hindi test
 
@@ -97,7 +102,7 @@ JSON file for reading.
 cd backend
 .\.venv\Scripts\python.exe scripts\hindi_eval.py results.json --runs 3
 # another Gemini model, for this run only (.env is not changed):
-.\.venv\Scripts\python.exe scripts\hindi_eval.py results.json --runs 3 --model gemini-3.5-flash-lite
+.\.venv\Scripts\python.exe scripts\hindi_eval.py results.json --runs 3 --model <model name>
 ```
 
 A Devanagari share of 1.0 and an empty Latin-words list are necessary but not

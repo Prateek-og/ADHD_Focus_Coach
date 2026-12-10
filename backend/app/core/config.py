@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     # AI_PROVIDER picks an entry in app/ai/registry.py. Gemini is the only
     # provider (see docs/ai-provider-decision.md). "openai" is a legacy alias.
     AI_PROVIDER: str = "gemini"
-    GEMINI_MODEL: str = "gemini-3.1-flash-lite"
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     GEMINI_API_KEY: str = ""
     # Legacy: older .env files put the Gemini key here.
     OPENAI_API_KEY: str = ""
