@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@clerk/nextjs";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { getMe, listChildren, listTasks, deleteTask, breakdownTask, getTaskSteps } from "@/lib/api";
+import { getMe, listChildren, listTasks, deleteTask, breakdownTask, getTask, getTaskSteps } from "@/lib/api";
+import { stepsChip } from "@/lib/steps";
 import { useT, dateLocale, useLanguage } from "@/i18n";
 import { localToApi, showDateTime } from "@/lib/dates";
 import { uiRoleFor } from "@/lib/accountSwitch";
@@ -116,7 +117,9 @@ function BreakdownModal({ task, steps, loading, onClose }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 999, padding: 16 }}>
       <div style={{ background: 'var(--surface-solid)', borderRadius: 24, padding: 28, maxWidth: 400, width: '100%', maxHeight: '80vh', overflowY: 'auto' }}>
-        <h2 style={{ fontWeight: 800, fontSize: '1.2rem', marginBottom: 4 }}>{t('tasks.breakdown.heading')}</h2>
+        <h2 style={{ fontWeight: 800, fontSize: '1.2rem', marginBottom: 4 }}>
+          {steps.length ? stepsChip(t, task?.steps_source, steps.length) : t('tasks.breakdown.heading')}
+        </h2>
         <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: 20 }}>{task?.title}</p>
         {loading ? (
           <div style={{ textAlign: 'center', padding: 32, color: '#6366f1', fontWeight: 700 }}>
@@ -217,7 +220,9 @@ export default function TasksPage() {
         // No steps yet — call AI breakdown
         steps = await breakdownTask(getToken, task.id, makeBreakdownKey(task.id));
       }
-      setBreakdown(b => ({ ...b, steps, loading: false }));
+      // Says whether the AI or the fixed fallback made the steps.
+      const fresh = await getTask(getToken, task.id);
+      setBreakdown(b => ({ ...b, task: fresh || task, steps, loading: false }));
     } catch (e) {
       setBreakdown(b => ({ ...b, loading: false }));
       console.error('AI breakdown failed:', e.message);
