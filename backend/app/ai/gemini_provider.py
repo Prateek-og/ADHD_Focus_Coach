@@ -21,7 +21,16 @@ class GeminiProvider(AIProvider):
         # Imported lazily so tests never load the Google SDK.
         from google import genai
 
-        self.client = genai.Client(api_key=settings.gemini_api_key)
+        from google.genai import types
+
+        self.client = genai.Client(
+            api_key=settings.gemini_api_key,
+            # Milliseconds. One attempt: AIService does its own retry.
+            http_options=types.HttpOptions(
+                timeout=settings.AI_TIMEOUT_SECONDS * 1000,
+                retry_options=types.HttpRetryOptions(attempts=1),
+            ),
+        )
         self.model = settings.GEMINI_MODEL
 
     def generate_json(

@@ -95,3 +95,43 @@ def test_blocked_input_is_still_refused(client: TestClient, caregiver: User, chi
     db.add(t); db.commit()
     r = client.post(f"/tasks/{t.id}/breakdown", headers=make_auth_header(caregiver.clerk_user_id))
     assert r.status_code == 400
+
+
+def test_slow_failure_is_not_retried(monkeypatch):
+    """After a timeout the child gets the fallback, not a second long wait."""
+    calls = []
+
+    class _SlowProvider:
+        def generate_json(self, system_prompt, user_prompt):
+            calls.append(1)
+            clock[0] += ai_service.settings.AI_TIMEOUT_SECONDS
+            raise TimeoutError("gemini overloaded")
+
+    clock = [0.0]
+    monkeypatch.setattr(ai_service.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(ai_service, "get_ai_provider", lambda: _SlowProvider())
+    result = ai_service.AIService._generate("refine", "s", "u", lambda r: r, lambda r: [], "en")
+    assert result is None
+    assert len(calls) == 1
+
+
+def test_daily_limit_is_checked_before_and_reserved_after_the_ai_call(
+    client: TestClient, caregiver: User, child: Child, db: Session, monkeypatch
+):
+    """The usage row is locked only after the AI answered; over the limit, no AI call is made."""
+    order = []
+    service = ai_service.AIService
+    real_generate, real_reserve = service._generate, service._reserve_daily_breakdown
+    monkeypatch.setattr(service, "_generate", staticmethod(
+        lambda *a, **k: (order.append("ai"), real_generate(*a, **k))[1]))
+    monkeypatch.setattr(service, "_reserve_daily_breakdown", staticmethod(
+        lambda *a, **k: (order.append("reserve"), real_reserve(*a, **k))[1]))
+    monkeypatch.setattr(ai_service.settings, "AI_BREAKDOWN_DAILY_LIMIT", 1)
+    headers = make_auth_header(caregiver.clerk_user_id)
+    tasks = [Task(child_id=child.id, title=title) for title in ("One", "Two")]
+    db.add_all(tasks); db.commit()
+
+    assert client.post(f"/tasks/{tasks[0].id}/breakdown", headers=headers).status_code < 300
+    assert order == ["ai", "reserve"]
+    assert client.post(f"/tasks/{tasks[1].id}/breakdown", headers=headers).status_code == 429
+    assert order == ["ai", "reserve"]

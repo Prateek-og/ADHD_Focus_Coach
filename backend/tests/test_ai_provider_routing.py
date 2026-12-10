@@ -117,3 +117,15 @@ def test_guardrail_error_is_generic_in_production(provider, monkeypatch):
     with pytest.raises(HTTPException) as exc:
         gs.GuardrailsService.check_output("step text")
     assert exc.value.detail == "Safety validation is unavailable."
+
+
+def test_gemini_calls_have_a_time_limit(provider):
+    """An overloaded Gemini must not keep a child waiting for minutes."""
+    provider("gemini", key="test-key")
+    params = gs.main_model_spec()["parameters"]
+    assert params["timeout"] * (params["max_retries"] + 1) <= settings.AI_TIMEOUT_SECONDS <= 15
+    assert params["max_retries"] == 1  # needed to replace a stale connection
+
+    options = real_get_ai_provider().client._api_client._http_options
+    assert options.timeout == settings.AI_TIMEOUT_SECONDS * 1000
+    assert options.retry_options.attempts == 1

@@ -90,6 +90,7 @@ Don't run `npm run build` while `npm run dev` is running (they share `.next`).
 | `GEMINI_API_KEY` / `GEMINI_MODEL` | yes / no | Model default `gemini-3.1-flash-lite`. `OPENAI_API_KEY` is still read as a fallback key for old `.env` files. |
 | `APP_ENV` | no | `development` (default) puts the real cause into AI/safety 503 errors; set `production` for generic messages. |
 | `FRONTEND_URL` | no | Comma-separated CORS origins. Default `http://localhost:3000,http://127.0.0.1:3000`. |
+| `AI_TIMEOUT_SECONDS` | no | Default 12, minimum 10 (Gemini's own). Longest wait for one AI call; then the fallback lines are used. |
 | `AI_BREAKDOWN_DAILY_LIMIT`, `AI_PROMPT_VERSION`, `AI_RESPONSE_CACHE_TTL_SECONDS` | no | |
 | `PG_SUPERUSER_PASSWORD` | local only | Password of the local `postgres` superuser (ignored by the app). |
 

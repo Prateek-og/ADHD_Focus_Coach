@@ -48,6 +48,11 @@ def _gemini_guardrails_model(s: Settings) -> dict:
             "base_url": GEMINI_OPENAI_BASE_URL,
             "api_key": s.gemini_api_key,
             "temperature": 0,
+            # Without these the library waits up to 10 minutes per attempt. Two
+            # attempts share the limit; it needs one retry to replace a
+            # connection left over from an earlier request.
+            "timeout": s.AI_TIMEOUT_SECONDS / 2,
+            "max_retries": 1,
         },
     }
 

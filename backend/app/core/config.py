@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,6 +17,9 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     # Legacy: older .env files put the Gemini key here.
     OPENAI_API_KEY: str = ""
+    # Longest wait for one AI call (generation or safety check). When it runs
+    # out, the fixed fallback lines are used. Gemini refuses less than 10.
+    AI_TIMEOUT_SECONDS: int = Field(default=12, ge=10)
     AI_BREAKDOWN_DAILY_LIMIT: int = 10
     AI_RESPONSE_CACHE_TTL_SECONDS: int = 2592000
     AI_PROMPT_VERSION: str = "v2"

@@ -86,7 +86,12 @@ class AIService:
         # All current AI text (steps, simplified steps) is read by the child.
         system_prompt = system_prompt + language_instruction(language, audience)
         result = None
+        started = time.monotonic()
         for attempt in (1, 2):
+            # A slow first attempt means the provider is overloaded: the child is
+            # waiting, so don't make them wait for a second one.
+            if attempt == 2 and time.monotonic() - started > settings.AI_TIMEOUT_SECONDS / 2:
+                break
             try:
                 raw = get_ai_provider().generate_json(system_prompt, user_prompt)
                 candidate = validate(raw)
@@ -96,7 +101,7 @@ class AIService:
             except Exception as exc:
                 logger.warning("AI %s attempt %d failed: %s", kind, attempt, exc)
         if result is None:
-            logger.error("AI %s failed after retry; using fallback.", kind)
+            logger.error("AI %s failed; using fallback.", kind)
             return None
         try:
             GuardrailsService.check_output("\n".join(to_texts(result)))
@@ -127,6 +132,25 @@ class AIService:
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
     @staticmethod
+    def _check_daily_breakdowns_left(db: Session, caregiver_id: int) -> None:
+        """Refuse early, before any AI call, without locking the usage row."""
+        used = db.execute(
+            select(AIUsageDaily.breakdown_count).where(
+                AIUsageDaily.caregiver_id == caregiver_id,
+                AIUsageDaily.usage_date == datetime.now(timezone.utc).date(),
+            )
+        ).scalar_one_or_none()
+        if (used or 0) >= settings.AI_BREAKDOWN_DAILY_LIMIT:
+            raise AIService._daily_limit_error()
+
+    @staticmethod
+    def _daily_limit_error() -> HTTPException:
+        return HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Daily AI breakdown limit reached ({settings.AI_BREAKDOWN_DAILY_LIMIT} per caregiver).",
+        )
+
+    @staticmethod
     def _reserve_daily_breakdown(db: Session, caregiver_id: int) -> None:
         """Atomically reserve one caregiver breakdown for the current UTC day."""
         today = datetime.now(timezone.utc).date()
@@ -143,10 +167,7 @@ class AIService:
         )
         reserved = db.execute(stmt).scalar_one_or_none()
         if reserved is None:
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail=f"Daily AI breakdown limit reached ({limit} per caregiver).",
-            )
+            raise AIService._daily_limit_error()
 
     @staticmethod
     def breakdown_task(
@@ -222,10 +243,8 @@ class AIService:
                 detail="Could not resolve the caregiver for this task.",
             )
 
-        # Reserve the daily quota in PostgreSQL. The transaction commits with
-        # the new TaskStep rows, so failed generation does not consume quota.
-        AIService._reserve_daily_breakdown(db, caregiver_id)
-        mark("Quota reservation")
+        AIService._check_daily_breakdowns_left(db, caregiver_id)
+        mark("Quota check")
 
         cache_key = AIService._breakdown_cache_key(
             task.child_id, task.title, task.description or "", age, preferences, language
@@ -278,6 +297,11 @@ class AIService:
                     for text, minutes in fallbacks.breakdown_steps(language)
                 ]
             )
+        # Reserve the quota only now: it locks the caregiver's usage row until
+        # commit, and must not make their other requests wait for the AI.
+        AIService._reserve_daily_breakdown(db, caregiver_id)
+        mark("Quota reservation")
+
         # Persist generated steps
         created_steps: list[TaskStep] = []
         for idx, step_item in enumerate(breakdown_data.steps, start=1):
