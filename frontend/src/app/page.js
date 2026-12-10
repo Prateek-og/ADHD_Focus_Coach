@@ -882,8 +882,6 @@ export default function FocusBuddyApp() {
 
     function render(){
       if(signal.aborted) return; // the dashboard is no longer on screen
-      const mainEl=document.querySelector('.main');
-      if(mainEl) mainEl.classList.remove('no-scroll');
       document.body.dataset.audience = kid() ? 'kid' : 'adult';
       const appbar = document.querySelector('.appbar');
       const side = document.getElementById('side');
@@ -1163,10 +1161,6 @@ export default function FocusBuddyApp() {
     /* ---------- CAREGIVER: Home ---------- */
     function scHome(){
       const done=S.tasks.filter(t=>t.done).length;
-      setTimeout(()=>{
-        const mainEl=document.querySelector('.main');
-        if(mainEl) mainEl.classList.add('no-scroll');
-      },0);
       return `
       <div class="home-layout" style="padding: 0 40px;">
         <div class="home-header" style="margin-bottom: var(--s10); min-height: var(--tap);">
