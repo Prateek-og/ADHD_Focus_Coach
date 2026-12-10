@@ -223,7 +223,6 @@ const hi = {
   'login.signOutAndCreate': 'साइन आउट करें और खाता बनाएँ',
   'login.backToApp': 'ऐप पर वापस जाएँ',
   'login.footer': 'डेवलपमेंट मोड · पासवर्ड और सुरक्षा क्लर्क संभालता है',
-  'login.clerkEnglish': 'साइन-इन फ़ॉर्म अभी अंग्रेज़ी में है।',
 
   // Focus page (/focus/[taskId]) and child questions
   'feedbackQ.task_difficulty': 'काम कैसा लगा?',

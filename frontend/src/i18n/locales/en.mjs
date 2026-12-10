@@ -223,7 +223,6 @@ const en = {
   'login.signOutAndCreate': 'Sign out and create an account',
   'login.backToApp': 'Back to the app',
   'login.footer': 'Development mode · Passwords and security handled by Clerk',
-  'login.clerkEnglish': 'The sign-in form itself is in English.',
 
   // Focus page (/focus/[taskId]) and child questions
   'feedbackQ.task_difficulty': 'How was the task?',

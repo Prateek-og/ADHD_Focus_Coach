@@ -1,6 +1,6 @@
 import { Baloo_2, Mukta } from "next/font/google";
-import { ClerkProvider } from "@clerk/nextjs";
 import LanguageSync from "@/i18n/LanguageSync";
+import LocalizedClerkProvider from "@/i18n/LocalizedClerkProvider";
 import en from "@/i18n/locales/en.mjs";
 import "./globals.css";
 
@@ -28,10 +28,10 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en" className={`${baloo.variable} ${mukta.variable}`} suppressHydrationWarning>
       <body>
-        <ClerkProvider>
+        <LocalizedClerkProvider>
           <LanguageSync />
           {children}
-        </ClerkProvider>
+        </LocalizedClerkProvider>
       </body>
     </html>
   );

@@ -6,7 +6,7 @@ import { useEffect, useState, useRef, Suspense } from "react";
 import { loginAction, AFTER_SIGN_UP_URL, AFTER_SIGN_IN_URL, SIGN_UP_URL, SIGN_IN_URL } from "@/lib/authFlow";
 import { onboardUser, getMe } from "@/lib/api";
 import { takePendingTicket } from "@/lib/accountSwitch";
-import { useT, useLanguage, setLanguage } from "@/i18n";
+import { useT, setLanguage } from "@/i18n";
 import LanguageSwitch from "@/i18n/LanguageSwitch";
 
 function LoginContent({ defaultMode = "login" }) {
@@ -18,7 +18,6 @@ function LoginContent({ defaultMode = "login" }) {
   const { isSignedIn, isLoaded, getToken, signOut } = useAuth();
   const { user } = useUser();
   const t = useT();
-  const lang = useLanguage();
   const [authMode, setAuthMode] = useState(urlMode === "signup" ? "signup" : "login");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -510,7 +509,6 @@ function LoginContent({ defaultMode = "login" }) {
             ) : null}
           </div>
 
-          {lang !== "en" && <p className="auth-footer-note">{t("login.clerkEnglish")}</p>}
           <p className="auth-footer-note">
             {t("login.footer")}
           </p>
