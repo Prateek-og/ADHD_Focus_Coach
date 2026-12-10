@@ -63,20 +63,41 @@ No Hinglish, no romanized Hindi. `backend/app/ai/language.py`:
 Live run of `hindi_eval.py` on 2026-12-09 (`gemini-3.1-flash-lite`): all 6
 cases (breakdown, simplify, split in English and Hindi) returned valid JSON
 and passed the rule; Hindi outputs were 100% Devanagari. Still needs a fluent
-reader. Note: Gemini wrote the polite "आप" form (करें) while the fixed lines
-use "तुम" (करो); pick one register.
+reader. Gemini wrote the polite form (करें) then; replies to a child now have to
+use "तुम" (करो), and polite verb forms are rejected (`app/ai/hindi_register.py`).
+
+### Two models compared (2026-12-10, Hindi, sample tasks, same evening)
+
+Both ran at the same time, 36 requests each, with the app's one-retry rule:
+
+| | `gemini-3.1-flash-lite` (in use) | `gemini-3.5-flash-lite` |
+|---|---|---|
+| Passed on the first try | 1 | 25 |
+| Passed after the retry | 1 | 7 |
+| Fallback lines | 34 | 4 |
+| Cause of every failed reply | Gemini errors (503, 504, 429) | Gemini errors (503, 504, 429) |
+| Rejected by the language or तुम check | 0 of 2 replies | 0 of 32 replies |
+| Median seconds per reply | (too few) | 1.5 |
+
+An earlier run of `gemini-3.5-flash-lite` gave 6 fallbacks in 36 Hindi requests,
+again only Gemini errors, and 0 of 30 replies rejected. This is one evening:
+overload comes and goes. Its Hindi is short, clear and uses तुम; a few replies
+had a slip (सारणी for a table, "की हल" for "के हल", जाँचना for जाँचो).
+There were too few replies from the model in use to compare the Hindi itself.
 
 ## How to run the Hindi test
 
-`backend/scripts/hindi_eval.py` runs the **real** prompts from
-`app/ai/prompts.py` through the configured provider (Gemini), in English and in
-Hindi. For each answer it reports JSON validity, the share of Devanagari vs
-Latin letters in the text values, and any Latin words found. Full outputs go to
-a JSON file for reading.
+`backend/scripts/hindi_eval.py` sends made-up sample tasks (no child data) through
+the **real** prompts, validators and language checks, with the app's own
+one-retry rule. It prints how many requests passed on the first try, passed after
+the retry, or would have used the fallback lines, and why. Full replies go to a
+JSON file for reading.
 
 ```powershell
 cd backend
-.\.venv\Scripts\python.exe scripts\hindi_eval.py . hindi_results.json
+.\.venv\Scripts\python.exe scripts\hindi_eval.py results.json --runs 3
+# another Gemini model, for this run only (.env is not changed):
+.\.venv\Scripts\python.exe scripts\hindi_eval.py results.json --runs 3 --model gemini-3.5-flash-lite
 ```
 
 A Devanagari share of 1.0 and an empty Latin-words list are necessary but not
