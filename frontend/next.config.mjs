@@ -8,6 +8,8 @@ const nextConfig = {
   // The app is often opened at 127.0.0.1 instead of localhost; without this
   // Next.js blocks its own dev assets (HMR, fonts) as cross-origin.
   allowedDevOrigins: ['127.0.0.1'],
+  // Don't let `next dev` add upgrade instructions for AI tools to AGENTS.md.
+  experimental: { agentUpgrade: false },
 };
 
 export default nextConfig;

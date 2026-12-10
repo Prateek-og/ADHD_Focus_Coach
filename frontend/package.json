@@ -13,7 +13,7 @@
   "dependencies": {
     "@clerk/nextjs": "^7.9.26",
     "@rive-app/canvas": "^2.54.0",
-    "next": "16.3.7",
+    "next": "16.5.1",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },
@@ -21,7 +21,7 @@
     "@babel/parser": "7.29.9",
     "@tailwindcss/postcss": "^4",
     "eslint": "^9",
-    "eslint-config-next": "16.3.7",
+    "eslint-config-next": "16.5.1",
     "tailwindcss": "^4"
   }
 }
