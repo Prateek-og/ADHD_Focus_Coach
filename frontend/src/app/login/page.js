@@ -156,11 +156,13 @@ function LoginContent({ defaultMode = "login" }) {
     <main className="auth-page">
       <style jsx>{`
         .auth-page {
-          min-height: 100vh;
+          /* The page body never scrolls, so this does (sign-up is a tall form).
+             .auth-shell's auto margins centre it when it fits. */
+          height: 100dvh;
+          /* At least 4.5:1 on the tinted background. */
+          --login-muted: light-dark(#526077, #94a3b8);
           width: 100%;
           display: flex;
-          align-items: center;
-          justify-content: center;
           padding: 32px 20px;
           background: var(--bg-gradient, #0f172a);
           overflow-y: auto;
@@ -196,14 +198,17 @@ function LoginContent({ defaultMode = "login" }) {
           font-family: var(--f-head, system-ui);
           font-weight: 800;
           margin: 12px 0 6px;
-          line-height: 1.15;
+          /* Devanagari vowel signs rise above the line; the gradient only paints
+             inside the box, so a tight line height cuts them off. */
+          line-height: 1.5;
+          padding-top: 0.1em;
           background: linear-gradient(135deg, #6366f1, #f59e0b);
           -webkit-background-clip: text;
           -webkit-text-fill-color: transparent;
         }
 
         .brand-subtitle {
-          color: #94a3b8;
+          color: var(--login-muted);
           font-size: 1.1rem;
           font-weight: 600;
           margin: 0;
@@ -236,13 +241,13 @@ function LoginContent({ defaultMode = "login" }) {
         .feature-head {
           font-weight: 700;
           font-size: 0.95rem;
-          color: #f8fafc;
+          color: var(--text-main);
           margin-bottom: 2px;
         }
 
         .feature-desc {
           font-size: 0.85rem;
-          color: #94a3b8;
+          color: var(--login-muted);
           line-height: 1.4;
         }
 
@@ -272,7 +277,7 @@ function LoginContent({ defaultMode = "login" }) {
           border-radius: 12px;
           border: none;
           background: transparent;
-          color: #94a3b8;
+          color: var(--login-muted);
           font-weight: 700;
           font-size: 0.95rem;
           cursor: pointer;
@@ -309,7 +314,7 @@ function LoginContent({ defaultMode = "login" }) {
           border-radius: 8px;
           border: 1px solid transparent;
           background: transparent;
-          color: #94a3b8;
+          color: var(--login-muted);
           font-weight: 700;
           font-size: 0.85rem;
           cursor: pointer;
@@ -350,7 +355,7 @@ function LoginContent({ defaultMode = "login" }) {
 
         .auth-footer-note {
           font-size: 0.8rem;
-          color: #64748b;
+          color: var(--login-muted);
           margin-top: 16px;
           font-weight: 600;
           text-align: center;
@@ -359,7 +364,6 @@ function LoginContent({ defaultMode = "login" }) {
         @media (max-width: 880px) {
           .auth-page {
             padding: 24px 16px;
-            align-items: flex-start;
           }
           .auth-shell {
             flex-direction: column;
