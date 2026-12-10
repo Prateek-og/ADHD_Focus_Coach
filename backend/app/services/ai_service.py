@@ -299,7 +299,9 @@ class AIService:
             )
         # Reserve the quota only now: it locks the caregiver's usage row until
         # commit, and must not make their other requests wait for the AI.
-        AIService._reserve_daily_breakdown(db, caregiver_id)
+        # Generic fallback steps are free: the caregiver got no AI steps.
+        if steps_source == "ai":
+            AIService._reserve_daily_breakdown(db, caregiver_id)
         mark("Quota reservation")
 
         # Persist generated steps

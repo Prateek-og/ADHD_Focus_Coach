@@ -135,3 +135,24 @@ def test_daily_limit_is_checked_before_and_reserved_after_the_ai_call(
     assert order == ["ai", "reserve"]
     assert client.post(f"/tasks/{tasks[1].id}/breakdown", headers=headers).status_code == 429
     assert order == ["ai", "reserve"]
+
+
+def test_fallback_steps_do_not_use_up_the_daily_limit(
+    client: TestClient, caregiver: User, child: Child, db: Session, monkeypatch
+):
+    """With a limit of 1: a failed AI call leaves it unused, real AI steps then use it."""
+    monkeypatch.setattr(ai_service.settings, "AI_BREAKDOWN_DAILY_LIMIT", 1)
+    headers = make_auth_header(caregiver.clerk_user_id)
+    tasks = [Task(child_id=child.id, title=title) for title in ("One", "Two", "Three")]
+    db.add_all(tasks); db.commit()
+
+    def breakdown(task):
+        return client.post(f"/tasks/{task.id}/breakdown", headers=headers).status_code
+
+    with monkeypatch.context() as broken:
+        broken.setattr(ai_service, "get_ai_provider", lambda: _BrokenProvider())
+        assert breakdown(tasks[0]) == 200
+    assert breakdown(tasks[1]) == 200
+    assert breakdown(tasks[2]) == 429
+    db.expire_all()
+    assert [t.steps_source for t in tasks] == ["fallback", "ai", None]
