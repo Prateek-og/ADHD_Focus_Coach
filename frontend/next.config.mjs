@@ -10,6 +10,11 @@ const nextConfig = {
   allowedDevOrigins: ['127.0.0.1'],
   // Don't let `next dev` add upgrade instructions for AI tools to AGENTS.md.
   experimental: { agentUpgrade: false },
+  // The dashboard's Child screen replaced the old /child page. Other query
+  // values are kept, so /child?add=1 still opens the add-child form.
+  async redirects() {
+    return [{ source: '/child', destination: '/?screen=child', permanent: false }];
+  },
 };
 
 export default nextConfig;

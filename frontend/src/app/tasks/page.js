@@ -2,10 +2,12 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@clerk/nextjs";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { listChildren, listTasks, deleteTask, breakdownTask, getTaskSteps } from "@/lib/api";
+import { getMe, listChildren, listTasks, deleteTask, breakdownTask, getTaskSteps } from "@/lib/api";
 import { useT, dateLocale, useLanguage } from "@/i18n";
 import { apiDate } from "@/lib/dates";
+import { uiRoleFor } from "@/lib/accountSwitch";
 
 const PRIORITY_KEYS = { 1: "priority.LOW", 2: "priority.NORMAL", 3: "priority.HIGH" };
 
@@ -56,7 +58,7 @@ function CreateTaskModal({ childProfiles, onClose, onCreated, getToken }) {
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 999, padding: 16 }}>
-      <div style={{ background: 'white', borderRadius: 24, padding: 28, maxWidth: 420, width: '100%', maxHeight: '90vh', overflowY: 'auto' }}>
+      <div style={{ background: 'var(--surface-solid)', borderRadius: 24, padding: 28, maxWidth: 420, width: '100%', maxHeight: '90vh', overflowY: 'auto' }}>
         <h2 style={{ fontWeight: 800, fontSize: '1.3rem', marginBottom: 20 }}>{t('tasks.create.heading')}</h2>
         {error && <div style={{ background: '#fff1f2', color: '#9f1239', padding: '8px 12px', borderRadius: 10, marginBottom: 12, fontWeight: 600, fontSize: '0.9rem' }}>{error}</div>}
         <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -97,7 +99,7 @@ function CreateTaskModal({ childProfiles, onClose, onCreated, getToken }) {
             </select>
           </div>
           <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
-            <button type="button" onClick={onClose} style={{ flex: 1, padding: '12px', borderRadius: 12, border: '2px solid #e2e8f0', background: 'white', fontWeight: 700, cursor: 'pointer' }}>{t('common.cancel')}</button>
+            <button type="button" onClick={onClose} style={{ flex: 1, padding: '12px', borderRadius: 12, border: '2px solid #e2e8f0', background: 'var(--surface-solid)', fontWeight: 700, cursor: 'pointer' }}>{t('common.cancel')}</button>
             <button type="submit" disabled={saving} style={{ flex: 2, padding: '12px', borderRadius: 12, border: 'none', background: saving ? '#e2e8f0' : '#6366f1', color: saving ? '#94a3b8' : 'white', fontWeight: 800, cursor: saving ? 'default' : 'pointer' }}>
               {saving ? t('tasks.create.submitting') : t('tasks.create.submit')}
             </button>
@@ -113,7 +115,7 @@ function BreakdownModal({ task, steps, loading, onClose }) {
   const t = useT();
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 999, padding: 16 }}>
-      <div style={{ background: 'white', borderRadius: 24, padding: 28, maxWidth: 400, width: '100%', maxHeight: '80vh', overflowY: 'auto' }}>
+      <div style={{ background: 'var(--surface-solid)', borderRadius: 24, padding: 28, maxWidth: 400, width: '100%', maxHeight: '80vh', overflowY: 'auto' }}>
         <h2 style={{ fontWeight: 800, fontSize: '1.2rem', marginBottom: 4 }}>{t('tasks.breakdown.heading')}</h2>
         <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: 20 }}>{task?.title}</p>
         {loading ? (
@@ -150,6 +152,7 @@ export default function TasksPage() {
 
   const [tasks, setTasks]           = useState([]);
   const [children, setChildren]     = useState([]);
+  const [isChild, setIsChild]       = useState(false);
   const [selectedChildId, setSelectedChildId] = useState(null);
   const [loading, setLoading]       = useState(true);
   const [error, setError]           = useState("");
@@ -161,6 +164,14 @@ export default function TasksPage() {
     if (!isLoaded || !isSignedIn) return;
     setLoading(true); setError("");
     try {
+      // A child account sees only its own tasks; listing children is caregiver-only.
+      const me = await getMe(getToken);
+      if (uiRoleFor(me?.role) === 'child') {
+        setIsChild(true);
+        const own = await listTasks(getToken);
+        setTasks(Array.isArray(own) ? own : own?.tasks || []);
+        return;
+      }
       const childrenData = await listChildren(getToken);
       const childList = Array.isArray(childrenData) ? childrenData : childrenData?.children || [];
       setChildren(childList);
@@ -227,75 +238,68 @@ export default function TasksPage() {
     return <span style={{ padding: '4px 10px', borderRadius: 99, background: st.bg, color: st.color, fontWeight: 700, fontSize: '0.75rem' }}>{t(`taskStatus.${key}`)}</span>;
   };
 
-  if (!isLoaded || loading) return <div className="p-8 text-center">{t('tasks.loading')}</div>;
+  if (!isLoaded || loading) return <main className="report-main"><div className="report-page">{t('tasks.loading')}</div></main>;
 
   return (
-    <div className="space-y-8 pb-20 md:pb-0">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-        <h1 className="text-4xl md:text-5xl font-extrabold text-text-main">{t('tasks.title')}</h1>
-        {children.length > 0 && (
-          <button onClick={() => setShowCreate(true)}
-            className="px-6 py-3 bg-primary text-white font-heading font-extrabold rounded-2xl hover:bg-primary-dark transition-colors shadow-lg shadow-primary/20 w-fit">
-            {t('tasks.new')}
-          </button>
-        )}
-      </div>
+    <main className="report-main">
+      <div className="report-page">
+      <header className="report-header">
+        <h1>{t('tasks.title')}</h1>
+        <div className="row">
+          {children.length > 0 && <button className="btn sm" onClick={() => setShowCreate(true)}>{t('tasks.new')}</button>}
+          <Link className="btn quiet sm report-back" href="/" aria-label={t('progress.back')}>←</Link>
+        </div>
+      </header>
 
       {/* Child selector */}
       {children.length > 1 && (
-        <div className="flex flex-wrap gap-2 mb-4">
+        <div className="report-children">
           {children.map(c => (
-            <button key={c.id} onClick={() => setSelectedChildId(c.id)}
-              className={`px-4 py-2 rounded-xl font-bold transition-colors ${c.id === selectedChildId ? 'bg-primary text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
+            <button key={c.id} type="button" onClick={() => setSelectedChildId(c.id)}
+              className={`report-chip${c.id === selectedChildId ? ' active' : ''}`}>
               {c.name}
             </button>
           ))}
         </div>
       )}
 
-      {error && <div className="bg-red-50 text-red-700 p-3 rounded-xl font-bold text-sm">{error}</div>}
+      {error && <p className="error-note" role="alert">{error}</p>}
 
       {/* Task List */}
       {tasks.length === 0 && !error ? (
-        <div className="glass-card p-8 text-center">
-          <p className="text-lg text-text-muted">
-            {children.length === 0 ? t('tasks.empty.noChild') : t('tasks.empty.noTasks')}
-          </p>
+        <div className="empty">
+          <p>{!isChild && children.length === 0 ? t('tasks.empty.noChild') : t('tasks.empty.noTasks')}</p>
+          {!isChild && children.length === 0 && <Link className="btn" href="/?screen=child&add=1">{t('progress.empty.action')}</Link>}
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="tasklist">
           {tasks.map(task => (
-            <div key={task.id} className="glass-card p-6">
-              <div className="flex flex-col md:flex-row md:items-start gap-4">
-                <div className="flex-1">
-                  <div className="flex items-center gap-3 mb-2">
-                    <h2 className="text-xl font-extrabold text-text-main">{task.title}</h2>
-                    {statusBadge(task.status)}
-                  </div>
-                  <div className="text-sm font-bold text-text-muted mb-3">
-                    {t('common.minutesShort', { n: task.estimated_minutes || '?' })}
-                    {task.scheduled_at ? ` · ${apiDate(task.scheduled_at)?.toLocaleString(dateLocale(lang), { dateStyle: 'short', timeStyle: 'short' })}` : ''}
-                    {task.recurrence && task.recurrence !== 'NONE' ? ` · ${t(`recurrence.${String(task.recurrence).toUpperCase()}`)}` : ''}
-                    {PRIORITY_KEYS[task.priority] && task.priority !== 2 ? ` · ${t(PRIORITY_KEYS[task.priority])}` : ''}
-                  </div>
-                  {task.reward_points ? (
-                    <span className="px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-xs font-extrabold">{t('tasks.reward', { n: task.reward_points })}</span>
-                  ) : null}
+            <div key={task.id} className="task">
+              <div className="meta">
+                <div className="row wrap">
+                  <h2 className="t">{task.title}</h2>
+                  {statusBadge(task.status)}
                 </div>
-                <div className="flex gap-2 flex-wrap">
-                  <button onClick={() => handleBreakdown(task)}
-                    className="px-3 py-2 bg-indigo-50 text-indigo-700 font-bold rounded-xl hover:bg-indigo-100 transition-colors text-sm">
-                    {t('tasks.aiSteps')}
-                  </button>
-                  <button onClick={() => router.push(`/focus/${task.id}`)}
-                    className="px-3 py-2 bg-green-50 text-green-700 font-bold rounded-xl hover:bg-green-100 transition-colors text-sm">
-                    {t('tasks.focus')}
-                  </button>
-                  <button onClick={() => handleDelete(task.id)} disabled={deleting === task.id}
-                    className="px-3 py-2 bg-red-50 text-red-600 font-bold rounded-xl hover:bg-red-100 transition-colors text-sm disabled:opacity-50">
-                    {deleting === task.id ? '…' : t('common.delete')}
-                  </button>
+                <div className="s">
+                  {t('common.minutesShort', { n: task.estimated_minutes || '?' })}
+                  {task.scheduled_at ? ` · ${apiDate(task.scheduled_at)?.toLocaleString(dateLocale(lang), { dateStyle: 'short', timeStyle: 'short' })}` : ''}
+                  {task.recurrence && task.recurrence !== 'NONE' ? ` · ${t(`recurrence.${String(task.recurrence).toUpperCase()}`)}` : ''}
+                  {PRIORITY_KEYS[task.priority] && task.priority !== 2 ? ` · ${t(PRIORITY_KEYS[task.priority])}` : ''}
+                  {task.reward_points ? ` · ${t('tasks.reward', { n: task.reward_points })}` : ''}
                 </div>
+              </div>
+              <div className="row wrap">
+                {/* Only the child's own account can run a focus session. */}
+                {isChild ? (
+                  <button className="btn sm" onClick={() => router.push(`/focus/${task.id}`)}>{t('tasks.focus')}</button>
+                ) : (
+                  <>
+                    <button className="btn sm quiet" onClick={() => handleBreakdown(task)}>{t('tasks.aiSteps')}</button>
+                    <button className="btn sm danger" onClick={() => handleDelete(task.id)} disabled={deleting === task.id}>
+                      {deleting === task.id ? '…' : t('common.delete')}
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           ))}
@@ -319,6 +323,7 @@ export default function TasksPage() {
           onClose={() => setBreakdown({ show: false, task: null, steps: [], loading: false })}
         />
       )}
-    </div>
+      </div>
+    </main>
   );
 }

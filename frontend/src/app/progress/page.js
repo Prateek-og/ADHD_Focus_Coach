@@ -125,7 +125,7 @@ export default function ProgressPage() {
           <section className="report-insight" style={{ textAlign: "center" }}>
             <h2 className="report-section-title">{t("progress.empty.title")}</h2>
             <p className="report-insight-secondary" style={{ margin: "12px 0 20px" }}>{t("progress.empty.body")}</p>
-            <Link className="btn" href="/child?add=1">{t("progress.empty.action")}</Link>
+            <Link className="btn" href="/?screen=child&add=1">{t("progress.empty.action")}</Link>
           </section>
         </div>
       </main>

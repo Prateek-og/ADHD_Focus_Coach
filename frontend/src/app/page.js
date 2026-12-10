@@ -366,6 +366,10 @@ export default function FocusBuddyApp() {
         if (!NAV[S.role].some(n => n.k === S.screen)) S.screen = NAV[S.role][0].k;
       }
     }
+    // Links from other pages: /?screen=tasks, /?screen=child&add=1. Used once.
+    const link = new URLSearchParams(window.location.search);
+    if (NAV[S.role].some(n => n.k === link.get('screen'))) { S.screen = link.get('screen'); S.history = []; }
+    if (link.size) window.history.replaceState(null, '', '/');
 
     // ============================================================
     // DIALOG
@@ -1957,6 +1961,7 @@ export default function FocusBuddyApp() {
           showOnboardingModal(false);
         } else {
           localStorage.removeItem(onboardingKey);
+          if (link.get('add') === '1' && backendRole === 'CAREGIVER') showOnboardingModal(true);
         }
       } catch (err) {
         console.warn('Could not sync dashboard data from backend:', err.message);

@@ -22,7 +22,7 @@ test('the names are not translated in the locale files', () => {
 });
 
 test('every language picker uses the constant', () => {
-  for (const file of ['src/i18n/LanguageSwitch.js', 'src/app/child/page.js', 'src/app/page.js']) {
+  for (const file of ['src/i18n/LanguageSwitch.js', 'src/app/page.js']) {
     assert.match(read(file), /LANGUAGE_NAMES\[l\]/, file);
   }
 });

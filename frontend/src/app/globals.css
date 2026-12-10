@@ -527,6 +527,7 @@ textarea { min-height: 100px; padding-top: var(--s3); resize: vertical; }
 .report-stat { padding: var(--s4); }
 .report-stat .v { font-size: 2rem; }
 .report-stat .k { font-size: 0.75rem; }
+.error-note { background: var(--bad-wash); color: var(--bad-ink); padding: var(--s3) var(--s4); border-radius: 12px; font-weight: 700; }
 .report-summary { font-weight: 700; padding: var(--s4); }
 .report-section-title { font-size: 1.2rem; margin-top: var(--s2); }
 .report-insights { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); }
