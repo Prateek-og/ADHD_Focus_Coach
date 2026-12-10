@@ -307,6 +307,7 @@ const en = {
   'dash.fb.question': 'Question {n} of {total}',
   'dash.fb.feel': 'How did that feel?',
   'dash.fb.other': 'Something else',
+  'dash.fb.notSaved': 'Your answers weren\'t saved, but your task is done.',
   'dash.fb.thanks': 'Thanks!',
   'dash.fb.remember': 'Buddy will remember that.',
   'dash.unlocked': 'Unlocked: {names}!',

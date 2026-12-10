@@ -17,6 +17,7 @@ class ProgressSummaryResponse(BaseModel):
     tasks_completed: int
     tasks_total: int
     steps_completed: int
+    points: int = 0
     current_streak: int
     longest_streak: int
     completion_rate: float

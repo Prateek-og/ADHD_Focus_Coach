@@ -14,6 +14,7 @@ import { isDev, backendErrorMessage } from '@/lib/devErrors';
 import { stepsIntro, stepsChip } from '@/lib/steps';
 import { localTime, showTime, timeToApi } from '@/lib/dates';
 import { stepSeconds, idleSeconds } from '@/lib/focusTimer';
+import { POINTS } from '@/lib/points';
 import { generateChildPassword, makeChildUsername } from '@/lib/childLogin';
 import { t as tx, useT, getLanguage, setLanguage, onLanguageChange, LANGUAGES, LANGUAGE_NAMES, dateLocale } from '@/i18n';
 import { COLLECTIBLES, ACCESSORIES, getCollectible, getAccessoryAnchor, isAccessoryAllowed, getAccessoryCost, isAccessoryUnlocked } from '@/lib/collectibles';
@@ -568,7 +569,7 @@ export default function FocusBuddyApp() {
           if(res?.result === 'TASK_COMPLETED'){
             session.items.shift();
             session.progress=1;
-            addPoints(10);
+            earn(POINTS.step);
             session.busy=false;
             return finishSession(true);
           }
@@ -582,7 +583,7 @@ export default function FocusBuddyApp() {
 
       session.items.shift();
       session.progress=Math.min(1, session.progress+s.weight);
-      addPoints(10);
+      earn(POINTS.step);
       session.busy=false;
       if(!session.items.length) return finishSession(false);
       beginStep();
@@ -668,7 +669,7 @@ export default function FocusBuddyApp() {
         const k=todayKey(); S.done[k]=(S.done[k]||0)+1;
         S.notes.unshift({id:Date.now(),type:'CAREGIVER_UPDATE', key:'dash.note.finished', vars:{name:S.child.name, title:t.title}, when:'', read:false});
       }
-      addPoints(40);
+      earn(POINTS.task);
       save(); render(); if(t) celebrate(t);
     }
     function endSession(){ if(session){clearInterval(session.tick); clearTimeout(session.idle);} session=null; }
@@ -686,12 +687,18 @@ export default function FocusBuddyApp() {
         <h2 id="dlg-title" style="font-size:2.5rem; color:var(--primary-dark)">${tx(kid()?'dash.celebrate.kidTitle':'focus.completed.title')}</h2>
         <p class="muted" style="font-size:1.2rem">${esc(tx('dash.celebrate.body', {title:task.title}))}${task.reward?`<br><strong style="color:var(--text-main)">${esc(tx('dash.celebrate.reward', {reward: tx('common.points', {n:task.reward})}))}</strong>`:''}</p>
         <div class="row" style="justify-content:center; margin-bottom:24px;">
-          <span class="chip brand">${tx('dash.celebrate.points', {n:50})}</span>
-          <span class="chip warn">${icon('flame',16)} ${tx('dash.streakDays', {n:streak()})}</span>
+          <span class="chip brand">${tx('dash.celebrate.points', {n:session.earned})}</span>
+          <span class="chip warn">${icon('flame',16)} <span id="cel-streak">${tx('dash.streakDays', {n:Math.max(1, streak())})}</span></span>
         </div>
         <button class="btn lg block" data-a="fb">${tx(kid()?'dash.celebrate.kidFeedback':'dash.celebrate.adultFeedback')}</button>`,
         {onclose:()=>{ endSession(); go('today'); }});
       dlg.querySelector('[data-a="fb"]').onclick=()=>{ onClose=null; askFeedback(task); };
+      // The streak loaded with the page doesn't include this task yet.
+      if(task.backendId) getProgressSummary(getToken, S.childId).then(r => {
+        S.backendStreak = r.current_streak || 0; S.points = r.points || 0; save();
+        const el = document.getElementById('cel-streak');
+        if(el) el.textContent = tx('dash.streakDays', {n:S.backendStreak});
+      }).catch(err => console.warn('Could not refresh the streak:', err.message));
     }
 
     // Answers are codes; the text comes from the locale files.
@@ -721,7 +728,9 @@ export default function FocusBuddyApp() {
             const payload = feedbackPayload(acc);
             if(Object.keys(payload).length){
               submitFeedback(getToken, task.backendId, payload).catch(err => {
-                console.warn('Could not save feedback to backend:', err.message);
+                console.error('Could not save feedback to backend:', err.message);
+                closeDialog();
+                showSaveError(tx('dash.fb.notSaved'));
               });
             }
           }
@@ -740,6 +749,7 @@ export default function FocusBuddyApp() {
       const top=Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,3).map(e=>e[0]);
       if(top.length) S.prefs=top;
     }
+    function earn(n){ session.earned = (session.earned || 0) + n; addPoints(n); }
     function addPoints(n){
       const before=S.points;
       S.points+=n; save();
@@ -1023,7 +1033,7 @@ export default function FocusBuddyApp() {
         </div>`;
       }
       const doneCount=Math.round(session.progress*100);
-      return `<div class="focus-layout">
+      return `<div class="focus-layout focus-active">
         <div class="glass-card full-height-card hero">
           <h2 style="align-self:flex-start; width:100%; text-align:left;">${tx('dash.avatar')}</h2>
           ${AVATAR_STAGE('idle')}
@@ -1908,7 +1918,8 @@ export default function FocusBuddyApp() {
         if (summaryRes.status === 'fulfilled' && summaryRes.value) {
           S.summary = summaryRes.value;
           S.backendStreak = summaryRes.value.current_streak || 0;
-          S.points = Math.max(S.points, (summaryRes.value.tasks_completed || 0) * 50);
+          S.points = summaryRes.value.points || 0;
+          if(!isAccessoryUnlocked(S.accessory, S.points)) S.accessory = 'none';
         }
 
         // Feedback -> learned preferences used by the avatar/coach copy.

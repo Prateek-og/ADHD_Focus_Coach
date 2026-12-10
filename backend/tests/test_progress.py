@@ -180,3 +180,21 @@ def test_caregiver_with_child_reports_has_child(client: TestClient, caregiver: U
     headers = make_auth_header(caregiver.clerk_user_id)
     body = client.get("/progress/summary", headers=headers).json()
     assert body["has_child"] is True and body["child_id"] == child.id
+
+
+def test_points_count_steps_and_tasks_and_survive_deletion(
+    client: TestClient, child_user: User, child: Child, db: Session
+):
+    """10 per finished step, 40 per finished task; deleting the task keeps them."""
+    task = Task(child_id=child.id, title="Pack bag", status=TaskStatus.COMPLETED)
+    db.add(task)
+    db.commit()
+    for position in (1, 2):
+        db.add(TaskStep(task_id=task.id, position=position, description="Step",
+                        estimated_minutes=2, status=TaskStepStatus.COMPLETED))
+    db.commit()
+    headers = make_auth_header(child_user.clerk_user_id)
+    assert client.get("/progress/summary", headers=headers).json()["points"] == 60
+    task.is_deleted = True
+    db.commit()
+    assert client.get("/progress/summary", headers=headers).json()["points"] == 60

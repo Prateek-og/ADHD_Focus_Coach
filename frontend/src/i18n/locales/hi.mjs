@@ -307,6 +307,7 @@ const hi = {
   'dash.fb.question': 'सवाल {n} / {total}',
   'dash.fb.feel': 'यह कैसा लगा?',
   'dash.fb.other': 'कुछ और',
+  'dash.fb.notSaved': 'तुम्हारे जवाब सहेजे नहीं गए, पर तुम्हारा काम पूरा हो गया है।',
   'dash.fb.thanks': 'धन्यवाद!',
   'dash.fb.remember': 'बडी यह याद रखेगा।',
   'dash.unlocked': 'अब खुल गया: {names}!',

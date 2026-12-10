@@ -9,7 +9,7 @@ endpoint is called. No background worker is required.
 
 import logging
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.progress import ProgressSnapshot
@@ -23,6 +23,10 @@ from app.schemas.progress import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Same values as POINTS in frontend/src/lib/points.js.
+POINTS_PER_STEP = 10
+POINTS_PER_TASK = 40
 
 
 class ProgressService:
@@ -90,11 +94,30 @@ class ProgressService:
             tasks_completed=snapshot.tasks_completed,
             tasks_total=snapshot.tasks_total,
             steps_completed=snapshot.steps_completed,
+            points=ProgressService.points_earned(db, child_id),
             current_streak=snapshot.current_streak,
             longest_streak=snapshot.longest_streak,
             completion_rate=round(rate, 2),
             recent_summary=snapshot.recent_summary,
         )
+
+    @staticmethod
+    def points_earned(db: Session, child_id: int) -> int:
+        """
+        Points for the Market. Deleted tasks still count: a child never loses
+        points because a caregiver tidied up the list.
+        """
+        steps = db.execute(
+            select(func.count(TaskStep.id))
+            .join(Task, Task.id == TaskStep.task_id)
+            .where(Task.child_id == child_id, TaskStep.status == TaskStepStatus.COMPLETED)
+        ).scalar_one()
+        tasks = db.execute(
+            select(func.count(Task.id)).where(
+                Task.child_id == child_id, Task.status == TaskStatus.COMPLETED
+            )
+        ).scalar_one()
+        return steps * POINTS_PER_STEP + tasks * POINTS_PER_TASK
 
     @staticmethod
     def get_streak(

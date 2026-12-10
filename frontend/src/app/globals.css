@@ -246,7 +246,7 @@ svg { display: block; }
 
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
-  background: var(--surface);
+  background: var(--surface-solid); /* solid: page text must not show through */
   backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
   border-top: 1px solid var(--border);
   display: grid; padding: var(--s2) var(--s2) calc(var(--s2) + env(safe-area-inset-bottom));
@@ -584,7 +584,7 @@ textarea { min-height: 100px; padding-top: var(--s3); resize: vertical; }
   .appbar .who { flex: 1; flex-wrap: wrap; }
   .role-pill-btn { margin-left: 0; }
 
-  .main { padding: var(--s3) var(--s3) calc(80px + env(safe-area-inset-bottom)); }
+  .main { padding: var(--s3) var(--s3) calc(112px + env(safe-area-inset-bottom)); }
   .main.no-scroll { overflow-y: auto !important; }
   .page { gap: var(--s3); }
 
@@ -688,6 +688,13 @@ textarea { min-height: 100px; padding-top: var(--s3); resize: vertical; }
   .ring { width: min(260px, 80vw); margin: var(--s2) auto; }
   .ring .time { font-size: clamp(2.75rem, 14vw, 4rem); }
   #ring[style*="scale(1.2)"] { transform: scale(1) !important; }
+  /* While a step runs, "Step done" must be in sight, not under the tab bar. */
+  .focus-active .hero { padding: var(--s2); }
+  .focus-active .hero h2 { display: none; }
+  .focus-active .avatar-stage.large { transform: none !important; }
+  .focus-active .ring { width: 180px; margin: 0 auto !important; }
+  .focus-active .ring .time { font-size: 2.75rem; }
+  .focus-active .focus-main { padding: 0; }
   .step-text { font-size: var(--t-lg) !important; }
   .actions { gap: var(--s2); }
   .actions .pair { gap: var(--s2); }
@@ -733,3 +740,6 @@ textarea { min-height: 100px; padding-top: var(--s3); resize: vertical; }
   .buddy { width: 90px; height: 90px; }
   .dialog { max-height: calc(100dvh - var(--s4)); }
 }
+
+/* Letter spacing pulls Devanagari letters and their vowel signs apart. */
+:lang(hi) { letter-spacing: normal !important; }
