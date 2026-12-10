@@ -334,7 +334,14 @@ class NotificationService:
         db: Session,
         user: User,
     ) -> list[Notification]:
-        """Fetch notifications accessible to the authenticated user."""
+        """
+        Notifications the user may see, newest first. Reminders that are not due
+        yet or were cancelled (deleted task) are left out: they read "It's time for ...".
+        """
+        visible = (
+            Notification.status != NotificationStatus.CANCELLED,
+            Notification.scheduled_at <= datetime.utcnow(),
+        )
         if user.role == UserRole.CAREGIVER:
             child_ids = db.execute(
                 select(Child.id).where(Child.caregiver_id == user.id)
@@ -345,7 +352,8 @@ class NotificationService:
                     select(Notification)
                     .where(
                         (Notification.user_id == user.id)
-                        | (Notification.child_id.in_(child_ids))
+                        | (Notification.child_id.in_(child_ids)),
+                        *visible,
                     )
                     .order_by(Notification.scheduled_at.desc())
                 ).scalars().all()
@@ -354,7 +362,7 @@ class NotificationService:
         return list(
             db.execute(
                 select(Notification)
-                .where(Notification.user_id == user.id)
+                .where(Notification.user_id == user.id, *visible)
                 .order_by(Notification.scheduled_at.desc())
             ).scalars().all()
         )

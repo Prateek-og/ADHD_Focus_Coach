@@ -183,6 +183,25 @@ def test_list_user_notifications(
     assert data[0]["message"] == "Time to start homework"
 
 
+def test_list_leaves_out_cancelled_and_future_reminders(
+    client: TestClient, caregiver: User, child: Child, db: Session
+):
+    """"It's time for ..." must not appear early, or for a deleted task."""
+    now = datetime.now(timezone.utc)
+    for message, when, state in (
+        ("due", now - timedelta(minutes=5), NotificationStatus.PENDING),
+        ("future", now + timedelta(hours=2), NotificationStatus.PENDING),
+        ("cancelled", now - timedelta(minutes=5), NotificationStatus.CANCELLED),
+    ):
+        db.add(Notification(
+            user_id=caregiver.id, child_id=child.id, type=NotificationType.TASK_REMINDER,
+            message=message, scheduled_at=when, status=state,
+        ))
+    db.commit()
+    data = client.get("/notifications", headers=make_auth_header(caregiver.clerk_user_id)).json()
+    assert [n["message"] for n in data] == ["due"]
+
+
 # ---------------------------------------------------------------------------
 # Telemetry Batch & Deduplication Tests
 # ---------------------------------------------------------------------------
@@ -264,6 +283,9 @@ def test_task_reminder_has_message_code_and_child_language(
     db.refresh(notif)
     assert notif.message_params == {"title": "Pack the bag"}
 
+    # Reminders are listed once they are due.
+    notif.scheduled_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+    db.commit()
     listed = client.get("/notifications", headers=make_auth_header(child_user.clerk_user_id)).json()
     mine = [n for n in (listed if isinstance(listed, list) else listed.get("items", [])) if n["id"] == notif.id]
     assert mine and mine[0]["message_key"] == "notify.msg.TASK_REMINDER"
