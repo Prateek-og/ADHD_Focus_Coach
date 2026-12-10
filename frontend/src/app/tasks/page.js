@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getMe, listChildren, listTasks, deleteTask, breakdownTask, getTaskSteps } from "@/lib/api";
 import { useT, dateLocale, useLanguage } from "@/i18n";
-import { apiDate } from "@/lib/dates";
+import { localToApi, showDateTime } from "@/lib/dates";
 import { uiRoleFor } from "@/lib/accountSwitch";
 
 const PRIORITY_KEYS = { 1: "priority.LOW", 2: "priority.NORMAL", 3: "priority.HIGH" };
@@ -17,10 +17,10 @@ function makeBreakdownKey(taskId) {
 }
 
 // ─── Create Task Modal ────────────────────────────────────────
-function CreateTaskModal({ childProfiles, onClose, onCreated, getToken }) {
+function CreateTaskModal({ childProfiles, childId, onClose, onCreated, getToken }) {
   const t = useT();
   const [form, setForm] = useState({
-    child_id: childProfiles[0]?.id || '',
+    child_id: childId || childProfiles[0]?.id || '',
     title: '',
     estimated_minutes: 20,
     scheduled_time: '',
@@ -40,7 +40,7 @@ function CreateTaskModal({ childProfiles, onClose, onCreated, getToken }) {
         child_id: Number(form.child_id),
         title: form.title.trim(),
         estimated_minutes: Number(form.estimated_minutes),
-        scheduled_time: form.scheduled_time || null,
+        scheduled_at: localToApi(form.scheduled_time),
         priority: form.priority,
         recurrence: form.recurrence,
         reward_points: form.reward_points ? Number(form.reward_points) : null,
@@ -282,7 +282,7 @@ export default function TasksPage() {
                 </div>
                 <div className="s">
                   {t('common.minutesShort', { n: task.estimated_minutes || '?' })}
-                  {task.scheduled_at ? ` · ${apiDate(task.scheduled_at)?.toLocaleString(dateLocale(lang), { dateStyle: 'short', timeStyle: 'short' })}` : ''}
+                  {task.scheduled_at ? ` · ${showDateTime(task.scheduled_at, dateLocale(lang))}` : ''}
                   {task.recurrence && task.recurrence !== 'NONE' ? ` · ${t(`recurrence.${String(task.recurrence).toUpperCase()}`)}` : ''}
                   {PRIORITY_KEYS[task.priority] && task.priority !== 2 ? ` · ${t(PRIORITY_KEYS[task.priority])}` : ''}
                   {task.reward_points ? ` · ${t('tasks.reward', { n: task.reward_points })}` : ''}
@@ -310,6 +310,7 @@ export default function TasksPage() {
       {showCreate && children.length > 0 && (
         <CreateTaskModal
           childProfiles={children}
+          childId={selectedChildId}
           getToken={getToken}
           onClose={() => setShowCreate(false)}
           onCreated={() => { setShowCreate(false); fetchData(); }}

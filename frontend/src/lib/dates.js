@@ -10,3 +10,41 @@ export function apiDate(value) {
   const d = new Date(hasZone || !s.includes('T') ? s : `${s}Z`);
   return Number.isNaN(d.getTime()) ? null : d;
 }
+
+/** A local "2026-12-15T18:30" (datetime-local input) -> UTC ISO text for the API. */
+export function localToApi(value) {
+  if (!value) return null;
+  const d = new Date(value); // no zone in the text: read as the user's local time
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/**
+ * A local "HH:MM" -> UTC ISO text for the API. Keeps the task's own local date
+ * (`current`, an API time) so editing the time never moves it to another day.
+ */
+export function timeToApi(time, current = null) {
+  const m = /^([0-9]{1,2}):([0-9]{2})/.exec(time || '');
+  if (!m) return null;
+  const d = new Date(apiDate(current) || Date.now());
+  d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+  return d.toISOString();
+}
+
+/** API time -> local "HH:MM" (24 h), or "" when there is none. */
+export function localTime(value) {
+  const d = apiDate(value);
+  return d ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '';
+}
+
+// Hindi uses the 24-hour clock: the 12-hour one adds "am"/"pm" in Latin letters.
+const clock = (locale) => (locale.startsWith('hi') ? { hourCycle: 'h23' } : {});
+
+/** API time -> local date and time for reading, e.g. "15/12/26, 6:30 pm". */
+export function showDateTime(value, locale) {
+  return apiDate(value)?.toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short', ...clock(locale) }) || '';
+}
+
+/** API time -> local time for reading. */
+export function showTime(value, locale) {
+  return apiDate(value)?.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', ...clock(locale) }) || '';
+}

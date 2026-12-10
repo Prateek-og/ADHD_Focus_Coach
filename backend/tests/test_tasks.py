@@ -280,3 +280,25 @@ def test_task_step_deque_error_handling():
     non_empty = TaskStepDeque(["A"])
     with pytest.raises(ValueError, match="must contain at least one step"):
         non_empty.decompose_current([])
+
+
+def test_scheduled_time_is_stored_in_utc(
+    client: TestClient, caregiver: User, child: Child, db: Session
+):
+    """18:30 in India is 13:00 UTC, on create and on update."""
+    headers = make_auth_header(caregiver.clerk_user_id)
+    created = client.post(
+        "/tasks",
+        json={"child_id": child.id, "title": "Read", "scheduled_at": "2026-12-15T18:30:00+05:30"},
+        headers=headers,
+    )
+    assert created.status_code == 201
+    task = db.get(Task, created.json()["id"])
+    assert task.scheduled_at.replace(tzinfo=None) == datetime(2026, 12, 15, 13, 0)
+
+    updated = client.patch(
+        f"/tasks/{task.id}", json={"scheduled_at": "2026-12-15T07:15:00+05:30"}, headers=headers
+    )
+    assert updated.status_code == 200
+    db.refresh(task)
+    assert task.scheduled_at.replace(tzinfo=None) == datetime(2026, 12, 15, 1, 45)

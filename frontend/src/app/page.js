@@ -12,7 +12,7 @@ import { getMe, listChildren, createChild, updateChild, getNotifications,
 import { savePendingTicket, uiRoleFor } from '@/lib/accountSwitch';
 import { isDev, backendErrorMessage } from '@/lib/devErrors';
 import { stepsIntro, stepsChip } from '@/lib/steps';
-import { apiDate } from '@/lib/dates';
+import { localTime, showTime, timeToApi } from '@/lib/dates';
 import { stepSeconds, idleSeconds } from '@/lib/focusTimer';
 import { generateChildPassword, makeChildUsername } from '@/lib/childLogin';
 import { t as tx, useT, getLanguage, setLanguage, onLanguageChange, LANGUAGES, LANGUAGE_NAMES, dateLocale } from '@/i18n';
@@ -290,13 +290,6 @@ export default function FocusBuddyApp() {
     // ============================================================
     const isBackendTask = t => Boolean(t && t.backendId);
     const priorityValue = p => ({LOW:1, NORMAL:2, HIGH:3}[p] || 2);
-    const scheduledISO = at => {
-      if(!at) return null;
-      const [h,m] = String(at).split(':').map(Number);
-      const d = new Date();
-      d.setHours(Number.isFinite(h)?h:17, Number.isFinite(m)?m:0, 0, 0);
-      return d.toISOString();
-    };
     const rewardPoints = reward => {
       const m = String(reward||'').match(/\d+/);
       return m ? Math.min(100, Number(m[0])) : null;
@@ -789,8 +782,7 @@ export default function FocusBuddyApp() {
       key: n.message_key || null, vars: n.message_params || null,
     });
     const noteWhen = n => {
-      const d = apiDate(n.at);
-      return d ? d.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' }) : (n.when || tx('dash.justNow'));
+      return showTime(n.at, dateLocale()) || n.when || tx('dash.justNow');
     };
 
     async function showNotificationsModal() {
@@ -1180,7 +1172,7 @@ export default function FocusBuddyApp() {
             <button class="btn sm soft" data-go="tasks">${tx('dash.home.manage')}</button></div>
           <div class="card-body">
             ${S.tasks.map(t=>`<div class="rowitem" style="padding:16px; margin-bottom:var(--s3);">
-              <span class="chip ${t.done?'ok':''}">${esc(t.at)}</span>
+              ${t.at?`<span class="chip ${t.done?'ok':''}">${esc(t.at)}</span>`:''}
               <span class="push" style="font-weight:700;">${esc(t.title)}</span>
               ${t.done?`<span class="chip ok">${tx('common.done')}</span>`:`<span class="chip">${tx(`priority.${t.priority}`)}</span>`}
             </div>`).join('')}
@@ -1262,7 +1254,7 @@ export default function FocusBuddyApp() {
             <div class="field"><label for="f-p">${tx('dash.form.priority')}</label><select id="f-p">
               ${['LOW','NORMAL','HIGH'].map(p=>`<option value="${p}" ${p===d.priority?'selected':''}>${tx(`priority.${p}`)}</option>`).join('')}</select></div>
             <div class="field"><label for="f-r">${tx('dash.form.repeats')}</label><select id="f-r">
-              ${['DAILY','WEEKDAYS','WEEKLY','THRICE_WEEKLY'].map(r=>`<option value="${r}" ${r===recurCode(d.recur)?'selected':''}>${tx(`recurrence.${r}`)}</option>`).join('')}</select></div>
+              ${['NONE','DAILY','WEEKDAYS','WEEKLY','THRICE_WEEKLY'].map(r=>`<option value="${r}" ${r===recurCode(d.recur)?'selected':''}>${tx(`recurrence.${r}`)}</option>`).join('')}</select></div>
           </div>
           <div class="field"><label for="f-rw">${tx('dash.form.reward')}</label><input id="f-rw" type="number" min="0" max="100" value="${esc(d.reward)}"></div>
           <div style="display:flex; justify-content:flex-end; gap:16px; margin-top:24px;">
@@ -1285,7 +1277,7 @@ export default function FocusBuddyApp() {
         const backendBody={
           title: rec.title,
           description: rec.desc || null,
-          scheduled_at: scheduledISO(rec.at),
+          scheduled_at: timeToApi(rec.at, t?.scheduledAt),
           priority: priorityValue(rec.priority),
           estimated_minutes: rec.minutes,
           recurrence: rec.recur,
@@ -1295,7 +1287,7 @@ export default function FocusBuddyApp() {
         try{
           if(t){
             await updateTask(getToken, t.backendId, backendBody);
-            Object.assign(t, rec);
+            Object.assign(t, rec, { scheduledAt: backendBody.scheduled_at });
             save(); render(); say(tx('dash.task.saved'));
           } else {
             let created=null, backendSteps=[], stepsSource=null, breakdownError=null;
@@ -1324,7 +1316,7 @@ export default function FocusBuddyApp() {
               status: created?.status || 'PENDING',
               focusState: created?.focus_state || 'INITIATED',
               currentStepPosition: created?.current_step_position ?? null,
-              ...rec, done:false,
+              ...rec, scheduledAt: backendBody.scheduled_at, done:false,
               steps: localSteps,
               stepsSource,
               backendSteps: backendSteps.length ? backendSteps : [],
@@ -1877,13 +1869,6 @@ export default function FocusBuddyApp() {
         if (tasksRes.status === 'fulfilled') {
           {
             const prio = n => n >= 3 ? 'HIGH' : n === 1 ? 'LOW' : 'NORMAL';
-            const hhmm = v => {
-              if (!v) return '';
-              const d = apiDate(v);
-              if (!d) return '';
-              return Number.isNaN(d.getTime()) ? '' :
-                `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-            };
             // The list endpoint omits steps; fetch them so the prototype can
             // show real step counts and address the authoritative step IDs.
             const stepResults = await Promise.allSettled(
@@ -1899,7 +1884,8 @@ export default function FocusBuddyApp() {
                 title: t.title,
                 desc: t.description || '',
                 minutes: t.estimated_minutes || 15,
-                at: hhmm(t.scheduled_at) || '17:00',
+                at: localTime(t.scheduled_at), // empty when no time was set
+                scheduledAt: t.scheduled_at || null,
                 priority: prio(Number(t.priority)),
                 recur: recurCode(t.recurrence),
                 reward: t.reward_points ? String(t.reward_points) : '',

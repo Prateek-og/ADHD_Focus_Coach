@@ -1,5 +1,5 @@
 import enum
-from datetime import datetime
+from datetime import datetime, timezone
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
 from app.models.task import FocusState, TaskStatus
@@ -26,6 +26,13 @@ def _normalize_priority(value):
                 "Priority must be LOW, NORMAL, HIGH, or an integer"
             ) from exc
     return value
+
+
+def _to_utc_naive(value: datetime | None) -> datetime | None:
+    """The DB column has no zone and always holds UTC: convert, then drop the zone."""
+    if value is None or value.tzinfo is None:
+        return value
+    return value.astimezone(timezone.utc).replace(tzinfo=None)
 
 
 class TaskStepCreate(BaseModel):
@@ -70,6 +77,11 @@ class TaskCreate(BaseModel):
     def normalize_priority(cls, value):
         return _normalize_priority(value)
 
+    @field_validator("scheduled_at")
+    @classmethod
+    def scheduled_at_in_utc(cls, value):
+        return _to_utc_naive(value)
+
 
 class TaskUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
@@ -97,6 +109,11 @@ class TaskUpdate(BaseModel):
     @classmethod
     def normalize_priority(cls, value):
         return _normalize_priority(value)
+
+    @field_validator("scheduled_at")
+    @classmethod
+    def scheduled_at_in_utc(cls, value):
+        return _to_utc_naive(value)
 
     @field_validator("title", "priority", "status", mode="before")
     @classmethod
