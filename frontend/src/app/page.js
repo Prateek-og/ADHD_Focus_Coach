@@ -26,6 +26,14 @@ export default function FocusBuddyApp() {
   // otherwise re-run this effect. Re-initialising would discard the in-memory
   // focus session and fire every hydration request again, so guard by user.
   const initKeyRef = useRef(null);
+  // Ends the dashboard below: its listeners, timers and late redraws. Not the
+  // effect's own cleanup, because that also runs on a Clerk token refresh.
+  const stopRef = useRef(null);
+  useEffect(() => () => {
+    stopRef.current?.();
+    stopRef.current = null;
+    initKeyRef.current = null;
+  }, []);
 
   // Redirect to login if not authenticated with Clerk
   useEffect(() => {
@@ -38,6 +46,8 @@ export default function FocusBuddyApp() {
     if (!isLoaded || !isSignedIn || !clerkUser?.id) return;
     if (initKeyRef.current === clerkUser.id) return;
     initKeyRef.current = clerkUser.id;
+    stopRef.current?.();
+    stopRef.current = null;
 
     // Session guard — redirect to login if no Clerk session
     const SES = 'focus-buddy-session';
@@ -268,6 +278,9 @@ export default function FocusBuddyApp() {
     // Additive: older saves may carry an accessory that is now point-gated.
     if(!isAccessoryUnlocked(S.accessory, S.points) || !isAccessoryAllowed(S.collectible, S.accessory)) S.accessory = 'none';
     let session = null;
+    const life = new AbortController();
+    const { signal } = life;
+    stopRef.current = () => { life.abort(); endSession(); };
     function load(){ try{const r=localStorage.getItem(KEY); return r?JSON.parse(r):null;}catch(e){return null;} }
     function save(){ try{localStorage.setItem(KEY, JSON.stringify(S));}catch(e){} }
 
@@ -342,7 +355,7 @@ export default function FocusBuddyApp() {
       child:[{k:'me',i:'user'},{k:'today',i:'sun'},{k:'focus',i:'target'},{k:'market',i:'gift'}],
       caregiver:[{k:'home',i:'home'},{k:'tasks',i:'list'},{k:'progress',i:'chart'},{k:'child',i:'user'}]
     };
-    const say = t => { document.getElementById('live').textContent = t; };
+    const say = t => { const el = document.getElementById('live'); if(el) el.textContent = t; };
     // The UI mode follows the signed-in account (set by /login from GET /auth/me).
     // There is no client-side "pretend to be the child" mode any more.
     {
@@ -383,8 +396,8 @@ export default function FocusBuddyApp() {
     document.addEventListener('keydown', e=>{
       if(!scrim.classList.contains('open')) return;
       if(e.key==='Escape'){ e.preventDefault(); if(!dlg.dataset.locked) closeDialog(); return; }
-    });
-    scrim.addEventListener('mousedown', e=>{ if(e.target===scrim && !dlg.dataset.locked) closeDialog(); });
+    }, { signal });
+    scrim.addEventListener('mousedown', e=>{ if(e.target===scrim && !dlg.dataset.locked) closeDialog(); }, { signal });
 
     // ============================================================
     // SESSION
@@ -852,24 +865,25 @@ export default function FocusBuddyApp() {
       }
     }
 
+    // Side menu on wide screens, bottom tabs on narrow ones.
+    function layoutNav(){
+      const wide = window.innerWidth >= 900;
+      document.getElementById('side').style.display = wide ? 'block' : 'none';
+      document.getElementById('tabs').style.display = wide ? 'none' : 'grid';
+      document.querySelector('.body').style.gridTemplateColumns = wide ? '260px 1fr' : '1fr';
+    }
+    window.addEventListener('resize', layoutNav, { signal });
+
     function render(){
+      if(signal.aborted) return; // the dashboard is no longer on screen
       const mainEl=document.querySelector('.main');
       if(mainEl) mainEl.classList.remove('no-scroll');
       document.body.dataset.audience = kid() ? 'kid' : 'adult';
       const appbar = document.querySelector('.appbar');
       const side = document.getElementById('side');
       const tabs = document.getElementById('tabs');
-      const bodyEl = document.querySelector('.body');
-
-      
       appbar.style.display = 'flex';
-      if(window.innerWidth >= 900) { 
-          side.style.display = 'block'; tabs.style.display = 'none'; 
-          bodyEl.style.gridTemplateColumns = '260px 1fr';
-      } else { 
-          side.style.display = 'none'; tabs.style.display = 'grid'; 
-          bodyEl.style.gridTemplateColumns = '1fr';
-      }
+      layoutNav();
 
       const nav=NAV[S.role]; if(!nav.some(n=>n.k===S.screen)) S.screen=nav[0].k;
 
@@ -1565,19 +1579,6 @@ export default function FocusBuddyApp() {
       bind('begin',()=>beginStep()); bind('quit',()=>{ endSession(); go('today'); });
       bind('resume',()=>resumeBreak()); bind('done',()=>doneStep());
       bind('stuck',()=>askStuck()); bind('break',()=>takeBreak()); bind('defer',()=>deferStep());
-      
-      window.addEventListener('resize', () => {
-         if(S.screen !== 'login') {
-             const bodyEl = document.querySelector('.body');
-             if(window.innerWidth >= 900) { 
-                 document.getElementById('side').style.display = 'block'; document.getElementById('tabs').style.display = 'none'; 
-                 bodyEl.style.gridTemplateColumns = '260px 1fr';
-             } else { 
-                 document.getElementById('side').style.display = 'none'; document.getElementById('tabs').style.display = 'grid'; 
-                 bodyEl.style.gridTemplateColumns = '1fr';
-             }
-         }
-      });
     }
 
     const pc=(id,fn)=>{ const el=document.getElementById(id); if(el) el.onclick=fn; };
@@ -1794,7 +1795,7 @@ export default function FocusBuddyApp() {
 
     render();
     // Redraw in the new language when it changes (caregiver switch, or another tab).
-    onLanguageChange(() => render());
+    signal.addEventListener('abort', onLanguageChange(() => render()));
 
     // Async sync with real backend data (profile, tasks, progress, feedback, notifications)
     (async () => {
