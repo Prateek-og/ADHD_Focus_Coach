@@ -187,6 +187,7 @@ class FocusStateResponse(BaseModel):
     inactivity_threshold_seconds: int
     break_started_at: datetime | None = None
     break_duration_seconds: int | None = None
+    breaks_left: int
 
 
 class StuckReasonEnum(str, enum.Enum):

@@ -1,7 +1,7 @@
 import enum
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, String, Text, Index
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, String, Text, Index, text
 from sqlalchemy.orm import Mapped, mapped_column
 from app.core.database import Base
 
@@ -101,7 +101,11 @@ class Task(Base):
     refinement_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     decomposition_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
-    # Timestamp is retained permanently to enforce one break per task.
+    # Breaks taken in this task; the limit is the child's max_breaks.
+    breaks_used: Mapped[int] = mapped_column(
+        Integer, default=0, server_default=text("0"), nullable=False
+    )
+    # Start of the latest break.
     break_started_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,

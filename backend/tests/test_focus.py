@@ -384,6 +384,68 @@ def test_focus_break_resume_and_lets_go_flow(
     assert res_letsgo.json()["focus_state"] == "ACTIVE"
 
 
+def _break_task(db: Session, child: Child, minutes: int = 3) -> tuple[Task, TaskStep]:
+    task = Task(child_id=child.id, title="Break Task", focus_state=FocusState.ACTIVE,
+                status=TaskStatus.IN_PROGRESS, current_step_position=1)
+    db.add(task)
+    db.commit()
+    step = TaskStep(task_id=task.id, position=1, description="Step 1",
+                    estimated_minutes=minutes, status=TaskStepStatus.IN_PROGRESS)
+    db.add(step)
+    db.commit()
+    return task, step
+
+
+def test_three_breaks_by_default_in_both_ways_to_ask(
+    client: TestClient, child_user: User, child: Child, db: Session
+):
+    task, step = _break_task(db, child)
+    headers = make_auth_header(child_user.clerk_user_id)
+    by_button = lambda: client.post(f"/tasks/{task.id}/break", headers=headers)
+    by_stuck = lambda: client.post(
+        f"/tasks/{task.id}/steps/{step.id}/stuck",
+        json={"reason": "NEED_BREAK", "expected_step_position": 1}, headers=headers,
+    )
+    left = lambda: client.get(f"/tasks/{task.id}/focus-state", headers=headers).json()["breaks_left"]
+
+    assert left() == 3
+    for expected, ask in ((2, by_button), (1, by_stuck), (0, by_button)):
+        assert ask().status_code == 200
+        assert left() == expected
+        # A double click doesn't use up a second break.
+        assert by_button().status_code == 409
+        assert left() == expected
+        assert client.post(f"/tasks/{task.id}/resume", headers=headers).status_code == 200
+    assert by_button().status_code == 409
+    assert by_stuck().status_code == 409
+    db.refresh(task)
+    assert task.focus_state == FocusState.ACTIVE and task.breaks_used == 3
+
+
+def test_caregiver_changes_the_number_of_breaks(
+    client: TestClient, caregiver: User, child_user: User, child: Child, db: Session
+):
+    task, _ = _break_task(db, child)
+    cg, kid = make_auth_header(caregiver.clerk_user_id), make_auth_header(child_user.clerk_user_id)
+    r = client.patch(f"/children/{child.id}", json={"max_breaks": 1}, headers=cg)
+    assert r.status_code == 200 and r.json()["max_breaks"] == 1
+    assert client.patch(f"/children/{child.id}", json={"max_breaks": 0}, headers=cg).status_code == 422
+    assert client.patch(f"/children/{child.id}", json={"max_breaks": 5}, headers=kid).status_code == 403
+
+    assert client.post(f"/tasks/{task.id}/break", headers=kid).status_code == 200
+    client.post(f"/tasks/{task.id}/resume", headers=kid)
+    assert client.post(f"/tasks/{task.id}/break", headers=kid).status_code == 409
+
+
+@pytest.mark.parametrize("minutes, seconds", [(1, 60), (4, 120), (60, 300)])
+def test_breaks_are_short(minutes, seconds, client: TestClient, child_user: User, child: Child, db: Session):
+    task, _ = _break_task(db, child, minutes)
+    headers = make_auth_header(child_user.clerk_user_id)
+    client.post(f"/tasks/{task.id}/break", headers=headers)
+    state = client.get(f"/tasks/{task.id}/focus-state", headers=headers).json()
+    assert state["break_duration_seconds"] == seconds
+
+
 def test_done_after_a_quiet_spell_is_accepted(
     client: TestClient, child_user: User, child: Child, db: Session
 ):

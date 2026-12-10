@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
 
+from app.models.child import Child
 from app.models.task import Task, TaskStatus, FocusState
 from app.models.task_step import TaskStep, TaskStepStatus
 from app.algorithms.focus_fsm import transition_focus_state, FocusFSMAction
@@ -28,6 +29,9 @@ logger = logging.getLogger(__name__)
 
 class FocusService:
     INACTIVITY_THRESHOLD_SECONDS = 120
+    # Same values as breakSeconds() in frontend/src/lib/focusTimer.js.
+    MIN_BREAK_SECONDS = 60
+    MAX_BREAK_SECONDS = 300
 
     @staticmethod
     def _transition(task: Task, action: FocusFSMAction) -> None:
@@ -54,9 +58,31 @@ class FocusService:
 
     @staticmethod
     def _calculate_break_duration(step: TaskStep) -> int:
-        # Break duration is derived from the current step's estimated effort.
+        # Half the current step's minutes, and always short (1 to 5 minutes).
         # Keep the calculation deterministic; the LLM does not choose it.
-        return max(60, step.estimated_minutes * 60 // 2)
+        return min(
+            FocusService.MAX_BREAK_SECONDS,
+            max(FocusService.MIN_BREAK_SECONDS, step.estimated_minutes * 60 // 2),
+        )
+
+    @staticmethod
+    def _breaks_left(db: Session, task: Task) -> int:
+        child = db.get(Child, task.child_id)
+        return max(0, child.max_breaks - task.breaks_used)
+
+    @staticmethod
+    def _begin_break(db: Session, task: Task) -> None:
+        """Move the task into BREAK and count it, or return HTTP 409."""
+        if FocusService._breaks_left(db, task) == 0:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="All breaks for this task have been used.",
+            )
+        FocusService._transition(task, FocusFSMAction.TAKE_BREAK)
+        now = datetime.now(timezone.utc)
+        task.breaks_used += 1
+        task.break_started_at = now
+        task.last_activity_at = now
 
     @staticmethod
     def start_focus(db: Session, task: Task) -> Task:
@@ -131,7 +157,9 @@ class FocusService:
             break_started_at=task.break_started_at,
             inactivity_threshold_seconds=FocusService.INACTIVITY_THRESHOLD_SECONDS,
             break_duration_seconds=break_duration,
+            breaks_left=FocusService._breaks_left(db, task),
         )
+
     @staticmethod
     def complete_step(
         db: Session,
@@ -295,19 +323,7 @@ class FocusService:
         if (
             reason_str == StuckReasonEnum.NEED_BREAK.value
         ):
-            if task.break_started_at is not None:
-                raise HTTPException(
-                    status_code=409,
-                    detail="The one allowed break for this task has already been used.",
-                )
-
-            task.break_started_at = datetime.now(timezone.utc)
-
-            FocusService._transition(
-                task,
-                FocusFSMAction.TAKE_BREAK,
-            )
-
+            FocusService._begin_break(db, task)
             db.commit()
             db.refresh(task)
 
@@ -370,12 +386,6 @@ class FocusService:
     @staticmethod
     def take_break(db: Session, task: Task) -> Task:
 
-        if task.break_started_at is not None:
-            raise HTTPException(
-                status_code=409,
-                detail="The one allowed break for this task has already been used.",
-            )
-
         if task.current_step_position is None:
             raise HTTPException(
                 status_code=400,
@@ -395,16 +405,7 @@ class FocusService:
                 detail="Current task step not found.",
             )
 
-        now = datetime.now(timezone.utc)
-
-        FocusService._transition(
-            task,
-            FocusFSMAction.TAKE_BREAK,
-        )
-
-        task.break_started_at = now
-        task.last_activity_at = now
-
+        FocusService._begin_break(db, task)
         db.commit()
         db.refresh(task)
 

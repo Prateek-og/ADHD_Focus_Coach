@@ -16,6 +16,8 @@ import {
   submitFeedback,
 } from '@/lib/api';
 import { useT } from '@/i18n';
+import { apiDate } from '@/lib/dates';
+import { clockText } from '@/lib/focusTimer';
 
 // ─── Buddy Avatar ────────────────────────────────────────────────────────────
 function Eye({ type, cx, cy }) {
@@ -263,6 +265,23 @@ function FeedbackModal({ taskId, onClose, getToken }) {
   );
 }
 
+// Counts down a short break. At zero it invites the child back; nothing is forced.
+function BreakClock({ startedAt, seconds }) {
+  const t = useT();
+  const ends = (apiDate(startedAt)?.getTime() || 0) + seconds * 1000;
+  const [left, setLeft] = useState(seconds);
+  useEffect(() => {
+    const tick = () => setLeft(Math.min(seconds, Math.ceil((ends - Date.now()) / 1000)));
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [ends, seconds]);
+  return (
+    <p className="tnum" style={{ fontWeight: 800, fontSize: left > 0 ? '2.2rem' : '1.1rem', marginBottom: 8 }}>
+      {left > 0 ? clockText(left) : t('break.over')}
+    </p>
+  );
+}
+
 // ─── Main Focus Page ──────────────────────────────────────────────────────────
 export default function FocusPage() {
   const { taskId } = useParams();
@@ -327,6 +346,7 @@ export default function FocusPage() {
         setPhase('break');
         setBuddyMood('break');
         setBuddyMsg(t('focus.msg.break'));
+        await pollState(); // the break clock and the number of breaks left
       } else if (fsState === 'ACTIVE' || fsState === 'INACTIVE') {
         setPhase('active');
         setBuddyMood(fsState === 'INACTIVE' ? 'sleepy' : 'happy');
@@ -397,8 +417,8 @@ export default function FocusPage() {
     finally { setActionLoading(false); }
   };
 
-  // The backend allows one break per task: say so instead of "try again".
-  const breakUsed = Boolean(focusState?.break_started_at);
+  // The caregiver sets how many breaks a task has: say so instead of "try again".
+  const breakUsed = focusState?.breaks_left === 0;
   const sayBreakUsed = () => {
     setError(''); setPhase('active'); setStuckReason('');
     setBuddyMood('happy'); setBuddyMsg(t('focus.msg.breakUsed'));
@@ -589,7 +609,13 @@ export default function FocusPage() {
       {/* ── BREAK ── */}
       {phase === 'break' && (
         <div style={{ textAlign: 'center' }}>
-          <p style={{ fontWeight: 700, color: '#64748b', marginBottom: 20 }}>{t('focus.breakNote')}</p>
+          {focusState?.break_duration_seconds && (
+            <BreakClock startedAt={focusState.break_started_at} seconds={focusState.break_duration_seconds} />
+          )}
+          <p style={{ fontWeight: 700, color: '#64748b', marginBottom: 8 }}>{t('break.tip')}</p>
+          {focusState && (
+            <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: 20 }}>{t('break.left', { n: focusState.breaks_left })}</p>
+          )}
           <button onClick={doResume} disabled={actionLoading} style={btnStyle('#22c55e', actionLoading)}>
             {actionLoading ? t('focus.resuming') : t('focus.resume')}
           </button>

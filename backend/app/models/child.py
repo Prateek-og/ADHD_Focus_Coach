@@ -50,6 +50,14 @@ class Child(Base):
         server_default=text("'en'"),
     )
 
+    # How many short breaks the child may take in one task (caregiver setting).
+    max_breaks: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=3,
+        server_default=text("3"),
+    )
+
     is_deleted: Mapped[bool] = mapped_column(
         Boolean,
         default=False,

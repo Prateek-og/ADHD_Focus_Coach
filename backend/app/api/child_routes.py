@@ -288,6 +288,8 @@ def update_child(
         child.description = data.description
     if data.language is not None:
         child.language = data.language
+    if data.max_breaks is not None:
+        child.max_breaks = data.max_breaks
 
     db.commit()
     db.refresh(child)

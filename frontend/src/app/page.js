@@ -13,7 +13,7 @@ import { savePendingTicket, uiRoleFor } from '@/lib/accountSwitch';
 import { isDev, backendErrorMessage } from '@/lib/devErrors';
 import { stepsIntro, stepsChip } from '@/lib/steps';
 import { indiaDay, localTime, showTime, timeToApi } from '@/lib/dates';
-import { stepSeconds, idleSeconds } from '@/lib/focusTimer';
+import { stepSeconds, idleSeconds, breakSeconds, clockText } from '@/lib/focusTimer';
 import { POINTS } from '@/lib/points';
 import { generateChildPassword, makeChildUsername } from '@/lib/childLogin';
 import { t as tx, useT, getLanguage, setLanguage, onLanguageChange, LANGUAGES, LANGUAGE_NAMES, dateLocale } from '@/i18n';
@@ -253,7 +253,7 @@ export default function FocusBuddyApp() {
         role:'child', screen:null, band:'young',
         collectible:'none', accessory:'none',
         childId:null,
-        child:{name:'', age:8, klass:'', description:'', language:'en'},
+        child:{name:'', age:8, klass:'', description:'', language:'en', maxBreaks:3},
         prefs:[],
         points:0,
         tasks:[],
@@ -404,7 +404,7 @@ export default function FocusBuddyApp() {
 
     async function startSession(taskId){
       const t=S.tasks.find(x=>x.id===taskId); if(!t || t.done) return;
-      let items=null, progress=0, backend=false, breakUsed=false;
+      let items=null, progress=0, backend=false, breaksLeft=0;
 
       if(t.backendId){
         try {
@@ -461,7 +461,7 @@ export default function FocusBuddyApp() {
           }));
           progress = Math.min(1, done/total);
           backend = true;
-          breakUsed = Boolean(state?.break_started_at);
+          breaksLeft = state?.breaks_left ?? 0;
           say(tx('dash.synced'));
         } catch(err) {
           console.error('Could not start the focus session:', err.message);
@@ -485,7 +485,7 @@ export default function FocusBuddyApp() {
         progress=0;
       }
       session={
-        taskId, backend, backendId: t.backendId || null, breakUsed,
+        taskId, backend, backendId: t.backendId || null, breaksLeft,
         fsm:'INITIATED', items, progress,
         left:0, tick:null, idle:null, stuck:[], overtime:false,
         totalSteps: items.length,
@@ -541,24 +541,38 @@ export default function FocusBuddyApp() {
     }
     function takeBreak(){
       if(!session) return;
-      // The backend allows one break per task. Say so instead of showing a
-      // second break that it refuses.
-      if(session.backend && session.breakUsed){
+      // The caregiver sets how many breaks a task has. Say so instead of
+      // showing a break that the backend refuses.
+      if(session.backend && session.breaksLeft<=0){
         openDialog(`<h2 id="dlg-title">${tx('dash.breakUsed.title')}</h2><p>${tx('dash.breakUsed.body')}</p>
           <button class="btn block" id="break-used-ok">${tx('common.ok')}</button>`, { focus: '#break-used-ok' });
         dlg.querySelector('#break-used-ok').onclick = closeDialog;
         return;
       }
-      session.breakUsed=true;
-      session.fsm='BREAK'; clearTimeout(session.idle); render(); say(tx('dash.onBreak'));
+      session.breaksLeft--;
+      session.fsm='BREAK'; clearTimeout(session.idle);
+      session.breakEnds=Date.now()+breakSeconds(session.items[0].min)*1000;
+      clearInterval(session.breakTick);
+      session.breakTick=setInterval(paintBreak,1000);
+      render(); say(tx('dash.onBreak'));
       if(session.backend){
         apiTakeBreak(getToken, session.backendId).catch(err => {
           console.warn('Could not save break to backend:', err.message);
         });
       }
     }
+    // The break clock. At zero it invites the child back; it never forces them.
+    function paintBreak(){
+      const el=document.getElementById('break-clock');
+      if(!el || !session || session.fsm!=='BREAK') return;
+      const left=Math.ceil((session.breakEnds-Date.now())/1000);
+      if(left>0){ el.textContent=clockText(left); return; }
+      clearInterval(session.breakTick);
+      el.textContent=tx('break.over'); el.style.fontSize='1.2rem'; say(tx('break.over'));
+    }
     function resumeBreak(){
       if(!session) return;
+      clearInterval(session.breakTick);
       session.fsm='ACTIVE'; touch(); render();
       if(session.backend){
         resumeFocus(getToken, session.backendId).catch(err => {
@@ -682,7 +696,7 @@ export default function FocusBuddyApp() {
       earn(POINTS.task + (rewardPoints(t?.reward) || 0));
       save(); render(); if(t) celebrate(t);
     }
-    function endSession(){ if(session){clearInterval(session.tick); clearTimeout(session.idle);} session=null; }
+    function endSession(){ if(session){clearInterval(session.tick); clearInterval(session.breakTick); clearTimeout(session.idle);} session=null; }
 
     function celebrate(task){
       const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -953,6 +967,7 @@ export default function FocusBuddyApp() {
       wire();
       maybeMountCollectible();
       if(S.screen==='focus'&&session&&session.fsm!=='INITIATED') paintRing();
+      if(S.screen==='focus') paintBreak();
     }
 
     /* ---------- CHILD: Today ---------- */
@@ -1032,7 +1047,9 @@ export default function FocusBuddyApp() {
           </div>
           <div class="focus-main">
             <h1>${tx('dash.focus.breakTitle')}</h1>
-            <p class="muted" style="font-size:1.15rem; margin-bottom: 20px;">${tx('dash.focus.breakBody')}</p>
+            <p class="muted" style="font-size:1.15rem; margin-bottom: 20px;">${tx('dash.focus.breakBody')} ${tx('break.tip')}</p>
+            <p id="break-clock" class="tnum" style="font-size:2.5rem; font-weight:800; margin-bottom:12px;"></p>
+            ${session.backend ? `<p class="small muted" style="margin-bottom:20px;">${tx('break.left', {n:session.breaksLeft})}</p>` : ''}
             <div class="card flat" style="width:100%;max-width:420px; margin-bottom: 20px;">
               <p class="lbl">${tx('dash.focus.waiting')}</p><p style="font-size:1.2rem; font-weight:700;">${esc(session.items[0].text)}</p>
             </div>
@@ -1408,6 +1425,9 @@ export default function FocusBuddyApp() {
             <div class="field"><label for="c-a">${tx('dash.child.age')}</label><input id="c-a" type="number" min="5" max="16" value="${S.child.age}"></div>
             <div class="field"><label for="c-c">${tx('dash.child.class')}</label><input id="c-c" value="${esc(S.child.klass)}"></div>
             <div class="field"><label for="c-lang">${tx('dash.child.language')}</label><select id="c-lang">${langOptions(S.child.language || 'en')}</select></div>
+            <div class="field"><label for="c-br">${tx('dash.child.maxBreaks')}</label><select id="c-br" aria-describedby="c-br-note">
+              ${Array.from({length:10},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===(S.child.maxBreaks||3)?'selected':''}>${n}</option>`).join('')}</select>
+              <p class="small muted" id="c-br-note">${tx('dash.child.maxBreaksNote')}</p></div>
           </div>
           <div class="field"><label for="c-d">${tx('dash.child.coachKnow')}</label>
             <textarea id="c-d">${esc(S.child.description)}</textarea></div>
@@ -1557,6 +1577,7 @@ export default function FocusBuddyApp() {
           klass: document.getElementById('c-c').value.trim(),
           description: document.getElementById('c-d').value.trim(),
           language: document.getElementById('c-lang').value,
+          maxBreaks: +document.getElementById('c-br').value,
         };
         // Persist to the backend too. Without this, the next refresh hydrates
         // the old profile from /children and the edit appears to disappear.
@@ -1574,7 +1595,7 @@ export default function FocusBuddyApp() {
           await updateChild(getToken, childId, {
             name:edited.name, age:edited.age,
             class_name:edited.klass, description:edited.description || null,
-            language:edited.language,
+            language:edited.language, max_breaks:edited.maxBreaks,
           });
           Object.assign(S.child, edited);
           const listed = (S.children || []).find(c => String(c.id) === String(childId));
@@ -1856,6 +1877,7 @@ export default function FocusBuddyApp() {
           S.child.klass = first.class_name || '';
           S.child.description = first.description || '';
           S.child.language = first.language || 'en';
+          S.child.maxBreaks = first.max_breaks || 3;
         }
 
         const asList = d => Array.isArray(d) ? d : d?.items || d?.tasks || d?.feedback || [];

@@ -21,6 +21,7 @@ class ChildUpdate(BaseModel):
     class_name: str | None = None
     description: str | None = None
     language: Language | None = None
+    max_breaks: int | None = Field(default=None, ge=1, le=10)
 
 
 class ChildResponse(BaseModel):
@@ -34,6 +35,7 @@ class ChildResponse(BaseModel):
     class_name: str
     description: str | None = None
     language: Language = "en"
+    max_breaks: int = 3
 
 
 class ChildLoginResponse(BaseModel):
