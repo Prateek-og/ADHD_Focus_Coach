@@ -1,4 +1,9 @@
 'use client';
+// TEMPORARY (Phase 3): the old dashboard. Caregivers use it at "/" and a child
+// uses it at /classic for the screens that are not rebuilt yet (each one opens
+// with a full page load, so these old styles never mix with the new ones).
+// Removed when the Grown-ups screen is done.
+import './legacy.css';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { useAuth, useUser } from '@clerk/nextjs';
@@ -18,6 +23,9 @@ import { POINTS } from '@/lib/points';
 import { generateChildPassword, makeChildUsername } from '@/lib/childLogin';
 import { t as tx, useT, getLanguage, setLanguage, onLanguageChange, LANGUAGES, LANGUAGE_NAMES, dateLocale } from '@/i18n';
 import { COLLECTIBLES, ACCESSORIES, getCollectible, getAccessoryAnchor, isAccessoryAllowed, getAccessoryCost, isAccessoryUnlocked } from '@/lib/collectibles';
+
+// Leave the old screens with a full page load, so these styles end with them.
+const leaveTo = (url) => window.location.replace(url);
 
 export default function FocusBuddyApp() {
   const router = useRouter();
@@ -40,7 +48,7 @@ export default function FocusBuddyApp() {
   // Redirect to login if not authenticated with Clerk
   useEffect(() => {
     if (isLoaded && !isSignedIn) {
-      router.replace('/login');
+      leaveTo('/login');
     }
   }, [isLoaded, isSignedIn, router]);
 
@@ -59,7 +67,7 @@ export default function FocusBuddyApp() {
       // Signed in with Clerk but not yet set up in this browser: /login does
       // the backend registration (GET /auth/me, POST /auth/onboard) and shows
       // any error. Never invent a local session here.
-      router.replace('/login');
+      leaveTo('/login');
       return;
     }
     // ============================================================
@@ -366,7 +374,7 @@ export default function FocusBuddyApp() {
     // Links from other pages: /?screen=tasks, /?screen=child&add=1. Used once.
     const link = new URLSearchParams(window.location.search);
     if (NAV[S.role].some(n => n.k === link.get('screen'))) { S.screen = link.get('screen'); S.history = []; }
-    if (link.size) window.history.replaceState(null, '', '/');
+    if (link.size) window.history.replaceState(null, '', window.location.pathname);
 
     // ============================================================
     // DIALOG
@@ -896,6 +904,8 @@ export default function FocusBuddyApp() {
     // RENDER
     // ============================================================
     function go(screen){ 
+      // The child's Today is the new screen at "/" (full load: new styles).
+      if(kid() && screen === 'today'){ leaveTo('/'); return; }
       if(!S.history) S.history = [];
       if(S.screen && S.screen !== screen && S.screen !== 'login') S.history.push(S.screen);
       S.screen=screen; 
@@ -1648,7 +1658,7 @@ export default function FocusBuddyApp() {
       endSession();
       try { localStorage.removeItem(SES); } catch (e) {}
       try { await signOut(); } catch (e) { console.warn('Sign-out failed:', e?.message || e); }
-      router.replace(url);
+      leaveTo(url);
     }
     async function handToChild(child) {
       try {
@@ -1851,9 +1861,11 @@ export default function FocusBuddyApp() {
     }
     window.showOnboardingModal = showOnboardingModal;
 
-    pc('pc-logout',()=>{ endSession(); try { localStorage.removeItem('focus-buddy-session'); } catch(e){} signOut().then(() => router.replace('/login')).catch(() => router.replace('/login')); say(tx('dash.loggedOut')); });
+    pc('pc-logout',()=>{ endSession(); try { localStorage.removeItem('focus-buddy-session'); } catch(e){} signOut().then(() => leaveTo('/login')).catch(() => leaveTo('/login')); say(tx('dash.loggedOut')); });
 
     render();
+    // /classic?switch=1 (the new "For grown-ups" link): the child's PIN dialog.
+    if (link.get('switch') === '1' && kid()) switchToCaregiver();
     // Redraw in the new language when it changes (caregiver switch, or another tab).
     signal.addEventListener('abort', onLanguageChange(() => render()));
 

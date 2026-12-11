@@ -1,4 +1,5 @@
 'use client';
+import '@/legacy/legacy.css'; // TEMPORARY (Phase 3): removed with this page
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '@clerk/nextjs';

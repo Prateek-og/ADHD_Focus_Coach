@@ -8,6 +8,10 @@ import { onboardUser, getMe } from "@/lib/api";
 import { takePendingTicket } from "@/lib/accountSwitch";
 import { useT, setLanguage } from "@/i18n";
 import LanguageSwitch from "@/i18n/LanguageSwitch";
+// TEMPORARY (Phase 3): the sign-in page keeps its old look until it is rebuilt,
+// and opens the app with a full load (openApp) so these styles stay here.
+import '@/legacy/legacy.css';
+const openApp = () => window.location.replace('/');
 
 function LoginContent({ defaultMode = "login" }) {
   const router = useRouter();
@@ -118,7 +122,7 @@ function LoginContent({ defaultMode = "login" }) {
         }
 
         setStatus(t("login.welcome"));
-        router.push("/");
+        openApp();
       } catch (e) {
         syncedRef.current = false;
         console.error("Sign-in sync with the backend failed:", e.message);
@@ -138,7 +142,7 @@ function LoginContent({ defaultMode = "login" }) {
       try {
         const sess = JSON.parse(localStorage.getItem("focus-buddy-session"));
         if (sess?.userId) {
-          router.push("/");
+          openApp();
         }
       } catch {}
     }
@@ -496,7 +500,7 @@ function LoginContent({ defaultMode = "login" }) {
                 >
                   {signingOut ? t("login.signingOut") : t("login.signOutAndCreate")}
                 </button>
-                <button className="toggle-tab" onClick={() => router.push("/")}>{t("login.backToApp")}</button>
+                <button className="toggle-tab" onClick={() => openApp()}>{t("login.backToApp")}</button>
               </div>
             ) : action === "form" && authMode === "signup" ? (
               <SignUp

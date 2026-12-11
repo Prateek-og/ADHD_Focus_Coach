@@ -1,4 +1,5 @@
 "use client";
+import '@/legacy/legacy.css'; // TEMPORARY (Phase 3): removed with this page
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
@@ -37,7 +38,9 @@ function ReportHeader() {
         <h1>{t('progress.title')}</h1>
         <p>{t('progress.subtitle')}</p>
       </div>
-      <Link className="btn quiet sm report-back" href="/" aria-label={t('progress.back')}>←</Link>
+      {/* TEMPORARY (Phase 3): a full load, so the old styles stay on the old pages */}
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+      <a className="btn quiet sm report-back" href="/" aria-label={t('progress.back')}>←</a>
     </header>
   );
 }

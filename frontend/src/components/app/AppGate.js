@@ -33,7 +33,7 @@ export default function AppGate({ role, children }) {
     return (
       <StatusPage mood="think">
         <p className="status-text" role="alert">{t('app.loadFailed')}</p>
-        <button type="button" className="btn btn-primary" onClick={app.load}>{t('app.retry')}</button>
+        <button type="button" className="cta cta-primary" onClick={app.load}>{t('app.retry')}</button>
       </StatusPage>
     );
   }

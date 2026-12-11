@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const page = readFileSync(new URL('../src/app/page.js', import.meta.url), 'utf8');
+const page = readFileSync(new URL('../src/legacy/LegacyDashboard.js', import.meta.url), 'utf8');
 
 test('every dashboard listener ends with the dashboard', () => {
   const added = page.match(/\b(window|document|scrim)\.addEventListener\(/g) || [];

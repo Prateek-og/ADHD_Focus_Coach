@@ -21,7 +21,7 @@ test('the clock never shows negative time', () => {
 
 // The backend refuses a break above the caregiver's limit (409), so neither screen may ask for one.
 test('the dashboard explains "no breaks left" before changing to the break screen', () => {
-  const page = read('../src/app/page.js');
+  const page = read('../src/legacy/LegacyDashboard.js');
   const fn = page.match(/function takeBreak\(\)\{[\s\S]*?apiTakeBreak/)[0];
   assert.ok(fn.indexOf('session.breaksLeft<=0') < fn.indexOf("session.fsm='BREAK'"));
   assert.match(fn, /dash\.breakUsed\.title/);

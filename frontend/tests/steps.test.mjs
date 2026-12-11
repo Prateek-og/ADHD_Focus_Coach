@@ -26,7 +26,7 @@ test('caregiver list says when steps are generic or missing', () => {
 });
 
 test('page.js no longer hard-codes fake steps or an unconditional "Buddy split" claim', () => {
-  const src = fs.readFileSync(new URL('../src/app/page.js', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../src/legacy/LegacyDashboard.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /Get everything you need/);
   assert.doesNotMatch(src, /manualSteps/);
   assert.doesNotMatch(src, /'Get started'/);

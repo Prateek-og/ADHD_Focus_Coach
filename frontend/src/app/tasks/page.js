@@ -1,4 +1,5 @@
 "use client";
+import '@/legacy/legacy.css'; // TEMPORARY (Phase 3): removed with this page
 
 import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@clerk/nextjs";
@@ -256,7 +257,9 @@ export default function TasksPage() {
         <h1>{t('tasks.title')}</h1>
         <div className="row">
           {children.length > 0 && <button className="btn sm" onClick={() => setShowCreate(true)}>{t('tasks.new')}</button>}
-          <Link className="btn quiet sm report-back" href="/" aria-label={t('progress.back')}>←</Link>
+          {/* TEMPORARY (Phase 3): a full load, so the old styles stay on the old pages */}
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+      <a className="btn quiet sm report-back" href="/" aria-label={t('progress.back')}>←</a>
         </div>
       </header>
 

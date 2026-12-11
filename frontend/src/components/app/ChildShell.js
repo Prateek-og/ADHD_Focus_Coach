@@ -4,7 +4,7 @@
  * (docs/design/v2). Both are in the page; CSS shows one. Focus and Done don't
  * use this frame: they hide all navigation.
  */
-import Link from 'next/link';
+import AppLink from './AppLink';
 import { usePathname } from 'next/navigation';
 import { useT } from '@/i18n';
 import Icon from '@/components/Icon';
@@ -23,24 +23,24 @@ export default function ChildShell({ children }) {
   return (
     <div className="cshell">
       <nav className="cnav" aria-label={t('nav.main')}>
-        <Link href="/" className="cnav-brand">
+        <AppLink href="/" className="cnav-brand">
           <Buddy size={48} />
           <span>{t('app.name')}</span>
-        </Link>
+        </AppLink>
         {CHILD_NAV.map((n) => {
           const on = n.match(path);
           return (
-            <Link key={n.href} href={n.href} className="cnav-item" aria-current={on ? 'page' : undefined}>
+            <AppLink key={n.href} href={n.href} className="cnav-item" aria-current={on ? 'page' : undefined}>
               <Icon name={n.icon} size={28} />
               {t(n.key)}
-            </Link>
+            </AppLink>
           );
         })}
         <div className="cnav-spacer" />
-        <Link href="/lock" className="cnav-grown">
+        <AppLink href="/lock" className="cnav-grown">
           <Icon name="lock" size={24} />
           {t('nav.grownups')}
-        </Link>
+        </AppLink>
       </nav>
       <div className="cmain-wrap">
         <main className="cmain" id="main">{children}</main>
@@ -48,10 +48,10 @@ export default function ChildShell({ children }) {
           {CHILD_NAV.map((n) => {
             const on = n.match(path);
             return (
-              <Link key={n.href} href={n.href} className="ctab" aria-current={on ? 'page' : undefined}>
+              <AppLink key={n.href} href={n.href} className="ctab" aria-current={on ? 'page' : undefined}>
                 <Icon name={n.icon} size={27} />
                 <span>{t(n.key)}</span>
-              </Link>
+              </AppLink>
             );
           })}
         </nav>

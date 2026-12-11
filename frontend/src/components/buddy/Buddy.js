@@ -31,13 +31,13 @@ export default function Buddy({ mood = 'idle', size = 120, accessory = 'none', c
 
   if (collectible?.file) {
     return (
-      <span className={`buddy ${className}`} style={{ width: size, height: size }} {...a11y}>
+      <span className={`buddy-figure ${className}`} style={{ width: size, height: size }} {...a11y}>
         <RiveCharacter collectible={collectible} size={size} accessory={wear} />
       </span>
     );
   }
   return (
-    <span className={`buddy buddy--${safeMood} ${className}`} style={{ width: size, height: size }} {...a11y}>
+    <span className={`buddy-figure buddy--${safeMood} ${className}`} style={{ width: size, height: size }} {...a11y}>
       <BuddySvg mood={safeMood} size={size} accessory={wear} />
     </span>
   );

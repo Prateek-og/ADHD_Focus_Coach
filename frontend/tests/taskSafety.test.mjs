@@ -16,10 +16,13 @@ test('the caregiver is told about open and refused safety checks only', () => {
 });
 
 test('child screens never show the safety label', () => {
-  const page = read('../src/app/page.js');
+  const page = read('../src/legacy/LegacyDashboard.js');
   const child = page.slice(page.indexOf('/* ---------- CHILD: Today'), page.indexOf('/* ---------- CAREGIVER: Home'));
   assert.doesNotMatch(child, /safety/i);
   assert.match(read('../src/app/tasks/page.js'), /isChild \? null : safetyLabel/);
+  for (const f of ['TodayScreen', 'NowCard', 'TodayPath', 'PickTaskDialog']) {
+    assert.doesNotMatch(read(`../src/components/today/${f}.js`), /safety/i, f);
+  }
 });
 
 test('a task that disappears while open is recognised', () => {

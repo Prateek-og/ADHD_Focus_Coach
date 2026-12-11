@@ -35,7 +35,7 @@ export function StreakCard({ streak, compact = false }) {
     : streak === 1 ? t('today.streak.oneDay') : t('today.streak.days', { n: streak });
   const body = streak === 0 ? t('today.streak.noneBody') : t('today.streak.body');
   return (
-    <section className={`streak-card${compact ? ' streak-card--compact' : ''}`}>
+    <section className={`streak-box${compact ? ' streak-box--compact' : ''}`}>
       <div className="tile tile--56" style={{ background: '#FFE7C2' }}>
         <Icon name="flame" size={30} color="#B8650A" strokeWidth={2} />
       </div>

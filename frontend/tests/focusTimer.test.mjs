@@ -17,6 +17,6 @@ test('demo speed needs the setting, and never works in production', () => {
 });
 
 test('the dashboard has no demo speed of its own (it used to be saved in the browser)', () => {
-  const page = readFileSync(new URL('../src/app/page.js', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../src/legacy/LegacyDashboard.js', import.meta.url), 'utf8');
   assert.doesNotMatch(page, /S\.fast|fast:true/);
 });

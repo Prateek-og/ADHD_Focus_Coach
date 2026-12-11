@@ -8,13 +8,23 @@ import { useEffect, useId, useRef } from 'react';
 
 export default function Dialog({ open, onClose, title, children, locked = false, tone = 'child', wide = false }) {
   const ref = useRef(null);
+  const opener = useRef(null);
   const titleId = useId();
 
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
+    if (open && !d.open) {
+      opener.current = document.activeElement;
+      d.showModal();
+    }
+    if (!open && d.open) {
+      d.close();
+      // The contents unmount before close(), so the browser may not restore
+      // focus by itself: give it back to the opener.
+      const back = opener.current;
+      if (back?.isConnected && (document.activeElement === document.body || d.contains(document.activeElement))) back.focus();
+    }
   }, [open]);
 
   return (
