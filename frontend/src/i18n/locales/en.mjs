@@ -642,5 +642,27 @@ const en = {
   'market.buddiesSub': 'Pick who keeps you company. All buddies are free.',
   'market.choose': 'Choose',
   'market.chosen': 'Chosen',
+
+  // Phase 3: Lock
+  'lock.back': 'Back',
+  'lock.title': 'Grown-ups only',
+  'lock.body': 'This area changes tasks and settings. Ask a grown-up to type their PIN.',
+  'lock.bodyShort': 'Ask a grown-up to type their PIN.',
+  'lock.waits': 'Your buddy is right here when you come back.',
+  'lock.enter': 'Caregiver PIN: 4 to 6 digits',
+  'lock.typed': '{n} digits typed',
+  'lock.ok': 'OK',
+  'lock.okLabel': 'Unlock',
+  'lock.delete': 'Delete last digit',
+  'lock.checking': 'Checking…',
+  'lock.short': 'The PIN has 4 to 6 digits.',
+  'lock.wrong': 'That PIN is not right. Try again.',
+  'lock.locked': 'Too many tries. Wait 15 minutes, or sign in with the password.',
+  'lock.noPin': 'No caregiver PIN is set. Sign in with the password.',
+  'lock.failed': 'The PIN could not be checked. Maybe the internet is off.',
+  'lock.unlocked': 'Unlocked.',
+  'lock.opening': 'Opening the grown-up area…',
+  'lock.forgot': 'Forgot PIN? Sign in with your password',
+  'lock.forgotShort': 'Forgot PIN? Use your password',
 };
 export default en;

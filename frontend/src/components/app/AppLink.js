@@ -8,8 +8,6 @@
 import Link from 'next/link';
 
 export const INTERIM = {
-  // The child's way back to the caregiver: the old PIN dialog.
-  '/lock': '/classic?switch=1',
 };
 // Old pages that still exist under their own address.
 const INTERIM_PREFIXES = [];
