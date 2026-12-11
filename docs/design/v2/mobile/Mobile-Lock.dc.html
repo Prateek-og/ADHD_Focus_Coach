@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Grown-ups only</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}button,textarea,input{font:inherit;color:inherit}a{color:#2B2A33;text-decoration:none}a:hover{color:#2B2A33}
+.scroll{overflow-y:auto;scrollbar-width:none}.scroll>*{flex-shrink:0}.scroll::-webkit-scrollbar{display:none}
+.hscroll{overflow-x:auto;scrollbar-width:none}.hscroll::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;overflow:hidden;background:#FFF8EC;color:#2B2A33;font-family:'Nunito',sans-serif;font-weight:600;font-size:18px;line-height:1.4;display:flex">
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;padding:18px 24px 24px;gap:12px"><a href="Mobile-Me.dc.html" style="align-self:flex-start;display:flex;align-items:center;gap:6px;min-height:48px;padding:0 16px 0 8px;border-radius:16px;background:#fff;font-weight:800"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2B2A33" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M15 5l-7 7 7 7"/></svg>Back</a><div style="display:flex;align-items:center;gap:14px;align-self:stretch;margin-top:4px"><svg width="72" height="72" viewBox="0 0 120 120" aria-hidden="true" style="flex-shrink:0;display:block"><ellipse cx="60" cy="114" rx="34" ry="5" fill="#000" opacity=".07"/><path d="M33 34L27 9l23 15zM87 34l6-25-23 15z" fill="#F2A81D"/><path d="M60 20c27 0 44 20 44 48 0 29-19 44-44 44S16 97 16 68c0-28 17-48 44-48z" fill="#FFC93C"/><path d="M100 76c-3 22-19 35-40 36 20-7 31-21 33-43z" fill="#F2A81D" opacity=".45"/><ellipse cx="60" cy="86" rx="23" ry="19" fill="#FFE6A1"/><ellipse cx="44" cy="111" rx="11" ry="5.5" fill="#F2A81D"/><ellipse cx="76" cy="111" rx="11" ry="5.5" fill="#F2A81D"/><ellipse cx="22" cy="78" rx="7" ry="11" fill="#F2A81D" transform="rotate(25 22 78)"/><ellipse cx="98" cy="78" rx="7" ry="11" fill="#F2A81D" transform="rotate(-25 98 78)"/><ellipse cx="34" cy="68" rx="6.5" ry="4.5" fill="#FF9F8A" opacity=".7"/><ellipse cx="86" cy="68" rx="6.5" ry="4.5" fill="#FF9F8A" opacity=".7"/><circle cx="46" cy="56" r="6.5" fill="#2B2A33"/><circle cx="74" cy="56" r="6.5" fill="#2B2A33"/><circle cx="48.2" cy="53.6" r="2.2" fill="#fff"/><circle cx="76.2" cy="53.6" r="2.2" fill="#fff"/><path d="M51 70q9 9 18 0" stroke="#2B2A33" stroke-width="3.4" fill="none" stroke-linecap="round"/></svg><div><h1 style="margin:0;font-family:'Baloo 2',sans-serif;font-weight:700;font-size:28px;line-height:1.15">Grown-ups only</h1><div style="font-size:16px;color:#5E5A6B;line-height:1.35">Ask a grown-up to type their PIN.</div></div></div><div role="status" style="font-size:17px;font-weight:800;text-align:center;min-height:26px;margin-top:8px;color:{{ msgColor }}">{{ msg }}</div><div style="display:flex;gap:20px;justify-content:center"><span style="width:22px;height:22px;box-sizing:border-box;border-radius:99px;border:2.5px solid #2B2A33;background:{{ d0 }}"></span><span style="width:22px;height:22px;box-sizing:border-box;border-radius:99px;border:2.5px solid #2B2A33;background:{{ d1 }}"></span><span style="width:22px;height:22px;box-sizing:border-box;border-radius:99px;border:2.5px solid #2B2A33;background:{{ d2 }}"></span><span style="width:22px;height:22px;box-sizing:border-box;border-radius:99px;border:2.5px solid #2B2A33;background:{{ d3 }}"></span></div><div style="flex:1"></div><sc-if value="{{ locked }}" hint-placeholder-val="{{ true }}"><div style="width:100%"><div style="width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px"><button onClick="{{ k1 }}" style="min-height:70px;border:0;border-radius:20px;background:#fff;box-shadow:0 3px 0 #E2D6BE;cursor:pointer;font-family:'Baloo 2',sans-serif;font-weight:700;font-size:30px">1</button><button onClick="{{ k2 }}" style="min-height:70px;border:0;border-radius:20px;background:#fff;box-shadow:0 3px 0 #E2D6BE;cursor:pointer;font-family:'Baloo 2',sans-serif;font-weight:700;font-size:30px">2</button><button onClick="{{ k3 }}" style="min-height:70px;border:0;border-radius:20px;background:#fff;box-shadow:0 3px 0 #E2D6BE;cursor:pointer;font-family:'Baloo 2',sans-serif;font-weight:700;font-size:30px">3</button><button onClick="{{ k4 }}" style="min-height:70px;border:0;border-radius:20px;background:#fff;box-shadow:0 3px 0 #E2D6BE;cursor:pointer;font-family:'Baloo 2',sans-serif;font-weight:700;font-size:30px">4</button><button onClick="{{ k5 }}" style="min-height:70px;border:0;border-radius:20px;background:#fff;box-shadow:0 3px 0 #E2D6BE;cursor:pointer;font-family:'Baloo 2',sans-serif;font-weight:700;font-size:30px">5</button><button onClick="{{ k6 }}" style="min-height:70px;border:0;border-radius:20px;background:#fff;box-shadow:0 3px 0 #E2D6BE;cursor:pointer;font-family:'Baloo 2',sans-serif;font-weight:700;font-size:30px">6</button><button onClick="{{ k7 }}" style="min-height:70px;border:0;border-radius:20px;background:#fff;box-shadow:0 3px 0 #E2D6BE;cursor:pointer;font-family:'Baloo 2',sans-serif;font-weight:700;font-size:30px">7</button><button onClick="{{ k8 }}" style="min-height:70px;border:0;border-radius:20px;background:#fff;box-shadow:0 3px 0 #E2D6BE;cursor:pointer;font-family:'Baloo 2',sans-serif;font-weight:700;font-size:30px">8</button><button onClick="{{ k9 }}" style="min-height:70px;border:0;border-radius:20px;background:#fff;box-shadow:0 3px 0 #E2D6BE;cursor:pointer;font-family:'Baloo 2',sans-serif;font-weight:700;font-size:30px">9</button><span></span><button onClick="{{ k0 }}" style="min-height:70px;border:0;border-radius:20px;background:#fff;box-shadow:0 3px 0 #E2D6BE;cursor:pointer;font-family:'Baloo 2',sans-serif;font-weight:700;font-size:30px">0</button><button aria-label="Delete last digit" onClick="{{ del }}" style="min-height:70px;border:0;border-radius:20px;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#2B2A33" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M9 5h11v14H9l-6-7zM12 9l5 6M17 9l-5 6"/></svg></button></div></div></sc-if><sc-if value="{{ open }}" hint-placeholder-val="{{ false }}"><a href="Mobile-Grownups.dc.html" style="width:342px;min-height:64px;border-radius:18px;background:#1F2430;color:#fff;display:flex;align-items:center;justify-content:center;font-family:'Baloo 2',sans-serif;font-weight:700;font-size:20px">Open grown-up area</a></sc-if><button style="min-height:48px;border:0;background:transparent;cursor:pointer;font-size:16px;font-weight:800;text-decoration:underline">Forgot PIN? Use your password</button></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+state = { pin: '', tries: 0, open: false };
+renderVals() {
+const s = this.state;
+const add = (n) => () => {
+  if (s.open || s.tries >= 5 || s.pin.length >= 4) return;
+  const pin = s.pin + n;
+  if (pin.length < 4) return this.setState({ pin });
+  if (pin === '1234') return this.setState({ pin, open: true });
+  this.setState({ pin: '', tries: s.tries + 1 });
+};
+const msg = s.open ? 'Unlocked.' : s.tries >= 5 ? 'Too many tries. Please wait 5 minutes.' : s.tries > 0 ? 'That PIN is not right. Try again.' : 'Enter the 4-digit PIN';
+const v = { msg, msgColor: s.tries > 0 && !s.open ? '#9A3412' : '#2B2A33', locked: !s.open, open: s.open, del: () => this.setState({ pin: s.pin.slice(0, -1) }) };
+for (let i = 0; i < 4; i++) v['d' + i] = s.pin.length > i ? '#2B2A33' : 'transparent';
+for (let n = 0; n < 10; n++) v['k' + n] = add(String(n));
+return v;
+}
+}
+</script>
+</body>
+</html>
