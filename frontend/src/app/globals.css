@@ -379,6 +379,50 @@ a { color: inherit; text-decoration: none; }
   .focus-body { gap: 32px; }
 }
 
+/* ---------- Done ---------- */
+.form-error { margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--peach); color: #8A2E00; font-weight: 700; }
+.done { min-height: 100dvh; box-sizing: border-box; background: var(--cream); color: var(--ink); }
+.done--narrow { padding: 20px 20px 24px; display: flex; flex-direction: column; gap: 16px; max-width: 600px; margin: 0 auto; }
+.done--wide { padding: 48px; display: flex; align-items: center; justify-content: center; gap: 64px; }
+.done-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
+.done--wide .done-hero { width: 420px; gap: 10px; }
+.done-title { margin: 0; font-family: var(--f-head); font-weight: 700; font-size: 32px; line-height: 1.1; }
+.done--wide .done-title { font-size: 52px; }
+:lang(hi) .done-title { line-height: 1.3; }
+.done-meta { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.done--wide .done-meta { flex-direction: column; gap: 8px; }
+.done-task { font-size: 16px; color: var(--muted); }
+.done--wide .done-task { font-size: 20px; }
+.done-card { background: #fff; border-radius: 26px; padding: 18px; box-shadow: 0 2px 0 var(--line); }
+.done--wide .done-card { width: 600px; border-radius: 32px; padding: 32px; box-shadow: 0 3px 0 var(--line); }
+.done-ask, .done-reply { display: flex; flex-direction: column; gap: 12px; }
+.done--wide .done-ask { gap: 18px; }
+.done--wide .done-reply { gap: 20px; }
+.done-reply .buddy-row { gap: 12px; }
+.done--wide .done-reply .buddy-row { gap: 16px; }
+.done-q { margin: 0; font-family: var(--f-head); font-weight: 700; font-size: 22px; }
+.done--wide .done-q { font-size: 28px; }
+.feel-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.feel-grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.feel-btn {
+  min-height: 100px; border-radius: 24px; border: 3px solid var(--edge); background: #fff; box-shadow: 0 4px 0 var(--edge);
+  cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  font-size: 18px; font-weight: 800; color: var(--ink);
+}
+.feel-grid--4 .feel-btn { min-height: 110px; }
+.feel-btn[aria-pressed="true"] { border-color: var(--green-edge); background: var(--soft-green); box-shadow: 0 4px 0 var(--green-edge); }
+.done-row { display: flex; gap: 10px; }
+.done--wide .done-row { gap: 12px; }
+.done-row .cta { min-height: 58px; font-size: 20px; }
+.done--wide .done-row .cta { min-height: 62px; font-size: 21px; }
+.done-row .done-skip { width: 100px; flex-shrink: 0; font-size: 18px; }
+.done--wide .done-row .done-skip { width: 160px; font-size: 18px; }
+@media (max-width: 1180px) and (min-width: 1024px) {
+  .done--wide { gap: 40px; padding: 32px; }
+  .done--wide .done-hero { width: 340px; }
+  .done--wide .done-card { width: 540px; }
+}
+
 /* ---------- Motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

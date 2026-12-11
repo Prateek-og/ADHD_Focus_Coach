@@ -589,5 +589,25 @@ const en = {
   'session.noTaskTitle': 'Nothing to focus on now',
   'session.noTaskBody': 'Your tasks are all done, or none are set yet.',
   'session.backToday': 'Back to Today',
+
+  // Phase 3: Done
+  'done.title': 'You finished it!',
+  'done.pointsEarned': '{n} points earned',
+  'done.question': 'How did it feel?',
+  'done.feel.SUPER_EASY': 'Easy',
+  'done.feel.JUST_OKAY': 'Just right',
+  'done.feel.A_LITTLE_DIFFICULT': 'Hard',
+  'done.feel.VERY_DIFFICULT': 'Very hard',
+  'done.skip': 'Skip',
+  'done.send': 'Done',
+  'done.saving': 'Saving…',
+  'done.failed': 'Your answer was not saved. Try again.',
+  'done.reply.none': 'Well done today. I am proud of you.',
+  'done.reply.SUPER_EASY': 'Thank you for telling me. Easy is a great feeling!',
+  'done.reply.JUST_OKAY': 'Just right is a great feeling. Well done!',
+  'done.reply.A_LITTLE_DIFFICULT': 'Thank you for being honest. You still finished it! Your grown-up will see how it felt.',
+  'done.reply.VERY_DIFFICULT': 'Thank you for telling me. That was a hard one, and you did it! Your grown-up will see how it felt.',
+  'done.notYet': 'This task is not finished yet.',
+  'done.toFocus': 'Go to focus time',
 };
 export default en;

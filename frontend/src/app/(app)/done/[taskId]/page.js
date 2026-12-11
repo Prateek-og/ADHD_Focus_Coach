@@ -1,16 +1,10 @@
 'use client';
 import { useParams } from 'next/navigation';
 import AppGate from '@/components/app/AppGate';
-import { useApp } from '@/components/app/AppProvider';
-import LegacyDone from '@/legacy/LegacyDone';
+import DoneScreen from '@/components/done/DoneScreen';
 
-function Done({ taskId }) {
-  const app = useApp();
-  return <LegacyDone taskId={taskId} getToken={app.getToken} />;
-}
-
-/** /done/{task}: after a task. TEMPORARY (Phase 3): the old questions until Done is rebuilt. */
+/** /done/{task}: after a task. Only the child answers how it felt. */
 export default function DonePage() {
   const { taskId } = useParams();
-  return <AppGate role="child"><Done taskId={taskId} /></AppGate>;
+  return <AppGate role="child"><DoneScreen taskId={taskId} /></AppGate>;
 }

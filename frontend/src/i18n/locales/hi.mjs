@@ -589,5 +589,25 @@ const hi = {
   'session.noTaskTitle': 'अभी ध्यान लगाने के लिए कोई काम नहीं है',
   'session.noTaskBody': 'तुम्हारे सारे काम पूरे हैं, या अभी कोई काम नहीं है।',
   'session.backToday': 'आज पर वापस जाओ',
+
+  // Phase 3: Done
+  'done.title': 'तुमने कर दिखाया!',
+  'done.pointsEarned': '{n} अंक मिले',
+  'done.question': 'कैसा लगा?',
+  'done.feel.SUPER_EASY': 'आसान',
+  'done.feel.JUST_OKAY': 'ठीक-ठाक',
+  'done.feel.A_LITTLE_DIFFICULT': 'कठिन',
+  'done.feel.VERY_DIFFICULT': 'बहुत कठिन',
+  'done.skip': 'छोड़ो',
+  'done.send': 'हो गया',
+  'done.saving': 'सहेज रहे हैं…',
+  'done.failed': 'तुम्हारा जवाब सहेजा नहीं गया। फिर से कोशिश करो।',
+  'done.reply.none': 'आज बहुत अच्छा किया। मुझे तुम पर गर्व है।',
+  'done.reply.SUPER_EASY': 'बताने के लिए धन्यवाद। आसान लगना बहुत अच्छी बात है!',
+  'done.reply.JUST_OKAY': 'ठीक-ठाक लगना बहुत अच्छी बात है। शाबाश!',
+  'done.reply.A_LITTLE_DIFFICULT': 'सच बताने के लिए धन्यवाद। फिर भी तुमने इसे पूरा किया! तुम्हारे बड़े देखेंगे कि यह कैसा लगा।',
+  'done.reply.VERY_DIFFICULT': 'बताने के लिए धन्यवाद। यह कठिन था, और तुमने कर दिखाया! तुम्हारे बड़े देखेंगे कि यह कैसा लगा।',
+  'done.notYet': 'यह काम अभी पूरा नहीं हुआ है।',
+  'done.toFocus': 'ध्यान के समय पर जाओ',
 };
 export default hi;

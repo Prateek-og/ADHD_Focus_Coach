@@ -39,8 +39,9 @@ const PATHS = {
   // Feedback faces (Done)
   faceEasy: <><circle cx="12" cy="12" r="10" /><path d="M9 9.5h.01M15 9.5h.01" /><path d="M8 14q4 4 8 0" /></>,
   faceOkay: <><circle cx="12" cy="12" r="10" /><path d="M9 9.5h.01M15 9.5h.01" /><path d="M8.5 14.5q3.5 2.5 7 0" /></>,
-  faceHard: <><circle cx="12" cy="12" r="10" /><path d="M9 9.5h.01M15 9.5h.01" /><path d="M8 15.5h8" /></>,
-  faceVeryHard: <><circle cx="12" cy="12" r="10" /><path d="M9 9.5h.01M15 9.5h.01" /><path d="M8 16.5q4-3.5 8 0" /></>,
+  // As in the design (Done): "Hard" frowns, "Very hard" has a flat mouth.
+  faceHard: <><circle cx="12" cy="12" r="10" /><path d="M9 9.5h.01M15 9.5h.01" /><path d="M8 16.5q4-3.5 8 0" /></>,
+  faceVeryHard: <><circle cx="12" cy="12" r="10" /><path d="M9 9.5h.01M15 9.5h.01" /><path d="M8 15.5h8" /></>,
 };
 
 // Star and flame are filled in the design (gold fill, darker gold line).
