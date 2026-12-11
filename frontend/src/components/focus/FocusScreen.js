@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useT } from '@/i18n';
 import { useApp } from '@/components/app/AppProvider';
 import { StatusPage } from '@/components/app/AppGate';
-import AppLink from '@/components/app/AppLink';
+import Link from 'next/link';
 import Icon from '@/components/Icon';
 import Buddy from '@/components/buddy/Buddy';
 import { SpeechBubble } from '@/components/ui/bits';
@@ -46,7 +46,7 @@ export default function FocusScreen({ taskId }) {
     return (
       <StatusPage mood={f.phase === 'noSteps' ? 'think' : 'encourage'}>
         <p className="status-text" role="alert">{t(key)}</p>
-        <AppLink href="/" className="cta cta-primary cta--60">{t('session.backToday')}</AppLink>
+        <Link href="/" className="cta cta-primary cta--60">{t('session.backToday')}</Link>
       </StatusPage>
     );
   }
@@ -88,9 +88,9 @@ export default function FocusScreen({ taskId }) {
 
   const header = (
     <header className="focus-head">
-      <AppLink href="/" className="focus-close" aria-label={t('session.leave')}>
+      <Link href="/" className="focus-close" aria-label={t('session.leave')}>
         <Icon name="close" size={wide ? 28 : 26} />
-      </AppLink>
+      </Link>
       <div className="min0">
         <div className="focus-label">{t('session.label')}</div>
         <h1 className="focus-title">{f.task?.title}</h1>

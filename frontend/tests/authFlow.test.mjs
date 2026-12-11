@@ -21,9 +21,8 @@ test('a just-finished sign-up and a normal sign-in register with the backend', (
 });
 
 const login = fs.readFileSync(new URL('../src/app/login/page.js', import.meta.url), 'utf8');
-// The signed-in screens load the account through AppProvider (the old dashboard until it is gone).
-const home = ['../src/components/app/AppProvider.js', '../src/legacy/LegacyDashboard.js']
-  .map((f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
+// The signed-in screens load the account through AppProvider.
+const home = fs.readFileSync(new URL('../src/components/app/AppProvider.js', import.meta.url), 'utf8');
 
 test('login page does not wipe Clerk hash steps (#/continue, #/verify-...)', () => {
   assert.doesNotMatch(login, /hash\.includes\("continue"\)/);

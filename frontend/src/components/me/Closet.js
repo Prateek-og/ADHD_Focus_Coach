@@ -2,7 +2,7 @@
 /** Buddy's closet: the accessories this character can wear now (toggle buttons). */
 import { useT } from '@/i18n';
 import Icon from '@/components/Icon';
-import AppLink from '@/components/app/AppLink';
+import Link from 'next/link';
 import { getCollectible } from '@/lib/collectibles';
 import { closetItems, collectibleOf, moreInMarket, toggleWear } from '@/lib/closet';
 import { setAvatar } from '@/lib/avatar';
@@ -33,7 +33,7 @@ export default function Closet({ avatar, points, wide }) {
         <p className="muted-16">{t('me.closetNone', { name: t(character.nameKey) })}</p>
       )}
       {moreInMarket(avatar, points) && (
-        <AppLink href="/market" className="link-btn closet-more"><Icon name="market" size={22} />{t('me.closetMore')}</AppLink>
+        <Link href="/market" className="link-btn closet-more"><Icon name="market" size={22} />{t('me.closetMore')}</Link>
       )}
     </section>
   );

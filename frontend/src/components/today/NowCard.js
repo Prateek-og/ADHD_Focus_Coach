@@ -1,6 +1,6 @@
 'use client';
 /** The big green card: the one task to do now, and its Start button. */
-import AppLink from '@/components/app/AppLink';
+import Link from 'next/link';
 import { useT } from '@/i18n';
 import Icon from '@/components/Icon';
 import { code, openSteps, taskMinutes, tileFor } from '@/lib/tasks';
@@ -35,10 +35,10 @@ export default function NowCard({ task, steps, wide }) {
         </ol>
       )}
       {left.length > 0 ? (
-        <AppLink href={`/focus/${task.id}`} className={`cta cta-primary ${wide ? 'cta--66' : 'cta--60'}`}>
+        <Link href={`/focus/${task.id}`} className={`cta cta-primary ${wide ? 'cta--66' : 'cta--60'}`}>
           <Icon name="play" size={22} color="#12330A" strokeWidth={2.6} />
           {started ? t('today.continue') : t('today.start')}
-        </AppLink>
+        </Link>
       ) : (
         <p className="now-note">{t('steps.intro.none')}</p>
       )}

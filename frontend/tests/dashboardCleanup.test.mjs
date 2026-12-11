@@ -1,19 +1,21 @@
-// The dashboard's listeners must end when it leaves the screen. They used to
-// keep running and crash on the next page (the red "1 Issue" badge).
+// Listeners must end when their screen leaves. The old dashboard's kept
+// running and crashed on the next page (the red "1 Issue" badge).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import fs from 'node:fs';
+import path from 'node:path';
 
-const page = readFileSync(new URL('../src/legacy/LegacyDashboard.js', import.meta.url), 'utf8');
+const srcDir = new URL('../src/', import.meta.url);
+const sources = fs.readdirSync(srcDir, { recursive: true })
+  .filter((f) => f.endsWith('.js'))
+  .map((f) => [f, fs.readFileSync(new URL(f.split(path.sep).join('/'), srcDir), 'utf8')]);
 
-test('every dashboard listener ends with the dashboard', () => {
-  const added = page.match(/\b(window|document|scrim)\.addEventListener\(/g) || [];
-  const withSignal = page.match(/, \{ signal \}\);/g) || [];
-  assert.ok(added.length > 0);
-  assert.equal(withSignal.length, added.length);
-  assert.match(page, /signal\.addEventListener\('abort', onLanguageChange\(/);
-});
-
-test('no redraw after the dashboard is gone', () => {
-  assert.match(page, /function render\(\)\{\s*if\(signal\.aborted\) return;/);
+test('every listener a screen adds is removed again', () => {
+  for (const [file, src] of sources) {
+    const added = src.match(/\baddEventListener\('([a-z]+)'/g) || [];
+    for (const a of added) {
+      const type = a.match(/'([a-z]+)'/)[1];
+      assert.ok(src.includes(`removeEventListener('${type}'`) || /\{ signal \}/.test(src), `${file}: ${type}`);
+    }
+  }
 });

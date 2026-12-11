@@ -16,9 +16,6 @@ test('the caregiver is told about open and refused safety checks only', () => {
 });
 
 test('child screens never show the safety label', () => {
-  const page = read('../src/legacy/LegacyDashboard.js');
-  const child = page.slice(page.indexOf('/* ---------- CHILD: Today'), page.indexOf('/* ---------- CAREGIVER: Home'));
-  assert.doesNotMatch(child, /safety/i);
   for (const f of ['today/TodayScreen', 'today/NowCard', 'today/TodayPath', 'today/PickTaskDialog', 'focus/FocusScreen',
     'done/DoneScreen', 'me/MeScreen', 'market/MarketScreen']) {
     assert.doesNotMatch(read(`../src/components/${f}.js`), /safety/i, f);

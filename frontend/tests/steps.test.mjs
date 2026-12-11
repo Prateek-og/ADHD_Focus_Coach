@@ -25,12 +25,11 @@ test('caregiver list says when steps are generic or missing', () => {
   assert.equal(stepsChip(null, 0), 'No steps yet');
 });
 
-test('page.js no longer hard-codes fake steps or an unconditional "Buddy split" claim', () => {
-  const src = fs.readFileSync(new URL('../src/legacy/LegacyDashboard.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(src, /Get everything you need/);
-  assert.doesNotMatch(src, /manualSteps/);
-  assert.doesNotMatch(src, /'Get started'/);
-  assert.doesNotMatch(src, /Buddy split this into/);
+test('no screen hard-codes fake steps or an unconditional "Buddy split" claim', () => {
+  for (const f of ['grownups/TaskForm.js', 'grownups/TasksScreen.js', 'focus/useFocusSession.js', 'today/NowCard.js']) {
+    const src = fs.readFileSync(new URL(`../src/components/${f}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /Get everything you need|manualSteps|'Get started'|Buddy split this into/, f);
+  }
 });
 
 test('step wording exists in Hindi, without Latin letters', () => {

@@ -13,8 +13,8 @@ export default function SignUpPage() {
   }, [router]);
 
   return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100vh", background: "#0f172a" }}>
-      <p style={{ color: "#94a3b8", fontWeight: 700 }}>{t('common.redirecting')}</p>
-    </div>
+    <main className="status-page">
+      <p className="status-text" role="status">{t('common.redirecting')}</p>
+    </main>
   );
 }

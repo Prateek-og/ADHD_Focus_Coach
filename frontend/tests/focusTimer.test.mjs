@@ -16,7 +16,8 @@ test('demo speed needs the setting, and never works in production', () => {
   assert.ok(timerSpeed('1', 'development') < 1);
 });
 
-test('the dashboard has no demo speed of its own (it used to be saved in the browser)', () => {
-  const page = readFileSync(new URL('../src/legacy/LegacyDashboard.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(page, /S\.fast|fast:true/);
+test('no screen has a demo speed of its own (it used to be saved in the browser)', () => {
+  for (const f of ['../src/components/focus/useFocusSession.js', '../src/components/focus/FocusScreen.js']) {
+    assert.doesNotMatch(readFileSync(new URL(f, import.meta.url), 'utf8'), /S\.fast|fast:true|localStorage/, f);
+  }
 });

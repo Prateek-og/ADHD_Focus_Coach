@@ -6,7 +6,7 @@
  */
 import { useT } from '@/i18n';
 import { useApp } from '@/components/app/AppProvider';
-import AppLink from '@/components/app/AppLink';
+import Link from 'next/link';
 import Icon from '@/components/Icon';
 import Buddy from '@/components/buddy/Buddy';
 import { PointsPill, StreakCard } from '@/components/ui/bits';
@@ -109,9 +109,9 @@ export default function MeScreen() {
       </section>
       <Closet avatar={avatar} points={app.points} />
       <Rewards points={app.points} />
-      <AppLink href="/lock" className="cta cta-secondary cta--56">
+      <Link href="/lock" className="cta cta-secondary cta--56">
         <Icon name="lock" size={22} />{t('nav.grownups')}
-      </AppLink>
+      </Link>
     </div>
   );
 }

@@ -9,7 +9,6 @@ const srcDir = new URL('../src/', import.meta.url);
 const sources = fs.readdirSync(srcDir, { recursive: true })
   .filter((f) => f.endsWith('.js'))
   .map((f) => [f, fs.readFileSync(new URL(f.split(path.sep).join('/'), srcDir), 'utf8')]);
-const LEGACY = path.normalize('legacy/LegacyDashboard.js');
 
 test('no "saved locally" fallbacks or local-only tasks', () => {
   for (const [file, src] of sources) {
@@ -18,13 +17,10 @@ test('no "saved locally" fallbacks or local-only tasks', () => {
   }
 });
 
-test('the dashboard no longer fakes AI help when the backend fails', () => {
-  const page = sources.find(([f]) => path.normalize(f) === LEGACY)[1];
-  assert.doesNotMatch(page, /simulateAI|second half|first half/);
+test('no screen fakes AI help when the backend fails', () => {
+  for (const [file, src] of sources) assert.doesNotMatch(src, /simulateAI|second half|first half/, file);
 });
 
-test('feedback never invents a "hardest part" from a yes/no answer', () => {
-  const page = sources.find(([f]) => path.normalize(f) === LEGACY)[1];
-  assert.doesNotMatch(page, /'YES'\)\s*payload\.hardest_part/);
-  assert.match(page, /qKey:'feedbackQ\.hardest_part'/);
+test('feedback sends only the difficulty answer the child gave; nothing is guessed', () => {
+  for (const [file, src] of sources) assert.doesNotMatch(src, /hardest_part\s*[:=]/, file);
 });

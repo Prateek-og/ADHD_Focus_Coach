@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { useT } from '@/i18n';
 import { useApp } from '@/components/app/AppProvider';
 import { StatusPage } from '@/components/app/AppGate';
-import AppLink from '@/components/app/AppLink';
+import Link from 'next/link';
 import Icon from '@/components/Icon';
 import Buddy from '@/components/buddy/Buddy';
 import { SpeechBubble } from '@/components/ui/bits';
@@ -94,9 +94,9 @@ export default function DoneScreen({ taskId }) {
     return (
       <StatusPage mood="encourage">
         <p className="status-text" role="alert">{t(key)}</p>
-        <AppLink href={toFocus ? `/focus/${taskId}` : '/'} className="cta cta-primary cta--60">
+        <Link href={toFocus ? `/focus/${taskId}` : '/'} className="cta cta-primary cta--60">
           {toFocus ? t('done.toFocus') : t('session.backToday')}
-        </AppLink>
+        </Link>
       </StatusPage>
     );
   }
@@ -126,9 +126,9 @@ export default function DoneScreen({ taskId }) {
               <Buddy mood={r.mood} size={wide ? 110 : 84} character={look.character} accessory={look.accessory} />
               <SpeechBubble size={wide ? 'md' : 'sm'} live>{t(r.key)}</SpeechBubble>
             </div>
-            <AppLink href="/" className={`cta cta-primary ${wide ? 'cta--62' : 'cta--60'}`}>
+            <Link href="/" className={`cta cta-primary ${wide ? 'cta--62' : 'cta--60'}`}>
               <Icon name="today" size={22} color="#12330A" />{t('session.backToday')}
-            </AppLink>
+            </Link>
           </div>
         ) : (
           <FeelQuestion wide={wide} taskId={taskId} onSent={onSent} />

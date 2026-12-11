@@ -8,9 +8,9 @@ import { onboardUser, getMe } from "@/lib/api";
 import { takePendingTicket } from "@/lib/accountSwitch";
 import { useT, setLanguage } from "@/i18n";
 import LanguageSwitch from "@/i18n/LanguageSwitch";
-// TEMPORARY (Phase 3): the sign-in page keeps its old look until it is rebuilt,
-// and opens the app with a full load (openApp) so these styles stay here.
-import '@/legacy/legacy.css';
+import Buddy from "@/components/buddy/Buddy";
+import Icon from "@/components/Icon";
+// A full load, so the app starts with the account that just signed in.
 const openApp = () => window.location.replace('/');
 
 function LoginContent({ defaultMode = "login" }) {
@@ -150,266 +150,20 @@ function LoginContent({ defaultMode = "login" }) {
 
   if (!isLoaded) {
     return (
-      <main style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100vh" }}>
-        <p style={{ fontWeight: 700, color: "#64748b" }}>{t("login.loading")}</p>
+      <main className="status-page">
+        <p className="status-text" role="status">{t("login.loading")}</p>
       </main>
     );
   }
 
   return (
     <main className="auth-page">
-      <style jsx>{`
-        .auth-page {
-          /* The page body never scrolls, so this does (sign-up is a tall form).
-             .auth-shell's auto margins centre it when it fits. */
-          height: 100dvh;
-          /* At least 4.5:1 on the tinted background. */
-          --login-muted: light-dark(#526077, #94a3b8);
-          width: 100%;
-          display: flex;
-          padding: 32px 20px;
-          background: var(--bg-gradient, #0f172a);
-          overflow-y: auto;
-          box-sizing: border-box;
-        }
-
-        .auth-shell {
-          display: flex;
-          flex-direction: row;
-          align-items: flex-start;
-          justify-content: center;
-          gap: 64px;
-          width: 100%;
-          max-width: 1060px;
-          margin: auto;
-        }
-
-        .auth-brand {
-          flex: 1;
-          max-width: 440px;
-          position: sticky;
-          top: 32px;
-          display: flex;
-          flex-direction: column;
-        }
-
-        .brand-header {
-          margin-bottom: 24px;
-        }
-
-        .brand-title {
-          font-size: 2.75rem;
-          font-family: var(--f-head, system-ui);
-          font-weight: 800;
-          margin: 12px 0 6px;
-          /* Devanagari vowel signs rise above the line; the gradient only paints
-             inside the box, so a tight line height cuts them off. */
-          line-height: 1.5;
-          padding-top: 0.1em;
-          background: linear-gradient(135deg, #6366f1, #f59e0b);
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-        }
-
-        .brand-subtitle {
-          color: var(--login-muted);
-          font-size: 1.1rem;
-          font-weight: 600;
-          margin: 0;
-          line-height: 1.5;
-        }
-
-        .brand-features {
-          display: flex;
-          flex-direction: column;
-          gap: 14px;
-          margin-top: 12px;
-        }
-
-        .feature-card {
-          display: flex;
-          align-items: flex-start;
-          gap: 14px;
-          padding: 14px 18px;
-          border-radius: 16px;
-          background: rgba(255, 255, 255, 0.04);
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          backdrop-filter: blur(8px);
-        }
-
-        .feature-icon {
-          font-size: 1.5rem;
-          line-height: 1;
-        }
-
-        .feature-head {
-          font-weight: 700;
-          font-size: 0.95rem;
-          color: var(--text-main);
-          margin-bottom: 2px;
-        }
-
-        .feature-desc {
-          font-size: 0.85rem;
-          color: var(--login-muted);
-          line-height: 1.4;
-        }
-
-        .auth-panel {
-          flex: 1;
-          max-width: 440px;
-          width: 100%;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-        }
-
-        .auth-toggle-bar {
-          display: flex;
-          gap: 8px;
-          background: rgba(255, 255, 255, 0.05);
-          padding: 5px;
-          border-radius: 16px;
-          border: 1px solid rgba(255, 255, 255, 0.1);
-          margin-bottom: 16px;
-          width: 100%;
-        }
-
-        .toggle-tab {
-          flex: 1;
-          padding: 10px 16px;
-          border-radius: 12px;
-          border: none;
-          background: transparent;
-          color: var(--login-muted);
-          font-weight: 700;
-          font-size: 0.95rem;
-          cursor: pointer;
-          transition: all 0.2s ease;
-        }
-
-        .toggle-tab.active {
-          background: #6366f1;
-          color: white;
-          box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
-        }
-
-        .role-selector {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          margin-bottom: 16px;
-          width: 100%;
-          padding: 8px 12px;
-          border-radius: 12px;
-          background: rgba(99, 102, 241, 0.08);
-          border: 1px solid rgba(99, 102, 241, 0.2);
-        }
-
-        .role-label {
-          font-size: 0.85rem;
-          font-weight: 700;
-          color: #a5b4fc;
-        }
-
-        .role-tab {
-          flex: 1;
-          padding: 6px 12px;
-          border-radius: 8px;
-          border: 1px solid transparent;
-          background: transparent;
-          color: var(--login-muted);
-          font-weight: 700;
-          font-size: 0.85rem;
-          cursor: pointer;
-        }
-
-        .role-tab.active {
-          background: #6366f1;
-          color: white;
-        }
-
-        .auth-status {
-          background: #eef2ff;
-          color: #3730a3;
-          padding: 10px 16px;
-          border-radius: 12px;
-          margin-bottom: 12px;
-          font-weight: 700;
-          width: 100%;
-          text-align: center;
-          box-sizing: border-box;
-        }
-
-        .auth-error {
-          background: #fff1f2;
-          color: #9f1239;
-          padding: 10px 16px;
-          border-radius: 12px;
-          margin-bottom: 12px;
-          font-weight: 700;
-          width: 100%;
-          text-align: center;
-          box-sizing: border-box;
-        }
-
-        .clerk-container {
-          width: 100%;
-        }
-
-        .auth-footer-note {
-          font-size: 0.8rem;
-          color: var(--login-muted);
-          margin-top: 16px;
-          font-weight: 600;
-          text-align: center;
-        }
-
-        @media (max-width: 880px) {
-          .auth-page {
-            padding: 24px 16px;
-          }
-          .auth-shell {
-            flex-direction: column;
-            align-items: center;
-            gap: 24px;
-          }
-          .auth-brand {
-            position: static;
-            max-width: 440px;
-            text-align: center;
-            align-items: center;
-          }
-          .brand-title {
-            font-size: 2.2rem;
-          }
-          .brand-features {
-            display: none;
-          }
-        }
-      `}</style>
 
       <div className="auth-shell">
         {/* LEFT COLUMN: BRANDING (Sticky on desktop, never scrolls off) */}
         <div className="auth-brand">
           <div className="brand-header">
-            {/* Buddy SVG */}
-            <svg viewBox="0 0 120 120" width="100" height="100" aria-label={t("login.buddyAlt")}>
-              <ellipse cx="60" cy="112" rx="35" ry="6" fill="currentColor" opacity="0.1" />
-              <g>
-                <path d="M30 45C15 25 5 50 15 75Q25 65 35 60Z" fill="#f59e0b" />
-                <path d="M90 45C105 25 115 50 105 75Q95 65 85 60Z" fill="#f59e0b" />
-                <path d="M30 45C30 15 90 15 90 45 100 75 85 95 60 95 35 95 20 75 30 45Z" fill="#FFE4B5" />
-                <path d="M25 45C25 35 50 35 50 50 50 65 30 65 25 45Z" fill="#f59e0b" />
-                <circle cx="38" cy="48" r="5" fill="#451A03" />
-                <circle cx="82" cy="48" r="5" fill="#451A03" />
-                <circle cx="36.5" cy="46" r="1.5" fill="#fff" />
-                <circle cx="80.5" cy="46" r="1.5" fill="#fff" />
-                <ellipse cx="60" cy="72" rx="22" ry="16" fill="#FFF8DC" />
-                <path d="M52 65Q60 62 68 65C68 76 52 76 52 65" fill="#451A03" />
-                <path d="M50 78C55 86 65 86 70 78" stroke="#451A03" strokeWidth="2.5" strokeLinecap="round" fill="none" />
-              </g>
-            </svg>
+            <Buddy mood="wave" size={120} />
 
             <h1 className="brand-title">{t("app.name")}</h1>
             <p className="brand-subtitle">
@@ -419,21 +173,21 @@ function LoginContent({ defaultMode = "login" }) {
 
           <div className="brand-features">
             <div className="feature-card">
-              <span className="feature-icon">🐾</span>
+              <span className="tile tile--44" style={{ background: "var(--soft-green)" }}><Icon name="focus" size={24} /></span>
               <div>
                 <div className="feature-head">{t("login.feature1.head")}</div>
                 <div className="feature-desc">{t("login.feature1.desc")}</div>
               </div>
             </div>
             <div className="feature-card">
-              <span className="feature-icon">🐶</span>
+              <span className="tile tile--44" style={{ background: "var(--ice)" }}><Icon name="stuck" size={24} /></span>
               <div>
                 <div className="feature-head">{t("login.feature2.head")}</div>
                 <div className="feature-desc">{t("login.feature2.desc")}</div>
               </div>
             </div>
             <div className="feature-card">
-              <span className="feature-icon">🏆</span>
+              <span className="tile tile--44" style={{ background: "var(--gold)" }}><Icon name="star" size={24} /></span>
               <div>
                 <div className="feature-head">{t("login.feature3.head")}</div>
                 <div className="feature-desc">{t("login.feature3.desc")}</div>
@@ -445,7 +199,7 @@ function LoginContent({ defaultMode = "login" }) {
         {/* RIGHT COLUMN: AUTH PANEL */}
         <div className="auth-panel">
           {/* Mode Switcher */}
-          <LanguageSwitch style={{ alignSelf: "flex-end", marginBottom: 12 }} />
+          <LanguageSwitch className="auth-lang" />
           <div className="auth-toggle-bar">
             <button
               onClick={() => {
@@ -528,7 +282,7 @@ function LoginContent({ defaultMode = "login" }) {
 
 function LoadingFallback() {
   const t = useT();
-  return <div style={{ padding: 40, textAlign: "center" }}>{t("common.loading")}</div>;
+  return <main className="status-page"><p className="status-text" role="status">{t("common.loading")}</p></main>;
 }
 
 export default function LoginPage() {

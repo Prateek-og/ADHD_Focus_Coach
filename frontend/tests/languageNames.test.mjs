@@ -22,7 +22,8 @@ test('the names are not translated in the locale files', () => {
 });
 
 test('every language picker uses the constant', () => {
-  for (const file of ['src/i18n/LanguageSwitch.js', 'src/legacy/LegacyDashboard.js']) {
+  for (const file of ['src/i18n/LanguageSwitch.js', 'src/components/grownups/GrownParts.js',
+    'src/components/grownups/GrownDialogs.js', 'src/components/grownups/SettingsScreen.js']) {
     assert.match(read(file), /LANGUAGE_NAMES\[l\]/, file);
   }
 });

@@ -12,12 +12,12 @@ test('the browser and the backend give the same points', () => {
 });
 
 test('finishing a task also adds its reward points, like the backend', () => {
-  assert.match(read('../src/legacy/LegacyDashboard.js'), /earn\(POINTS\.task \+ \(rewardPoints\(t\?\.reward\) \|\| 0\)\)/);
+  assert.match(read('../src/lib/doneScreen.js'), /POINTS\.task \+ \(Number\(task\?\.reward_points\) \|\| 0\)/);
   assert.match(read('../../backend/app/services/progress_service.py'), /func\.sum\(Task\.reward_points\)/);
 });
 
 test('points come from the backend, not from whoever used this browser before', () => {
-  const page = read('../src/legacy/LegacyDashboard.js');
-  assert.match(page, /S\.points = summaryRes\.value\.points/);
-  assert.doesNotMatch(page, /Math\.max\(S\.points/);
+  const provider = read('../src/components/app/AppProvider.js');
+  assert.match(provider, /points: state\.summary\?\.points \?\? 0/);
+  assert.doesNotMatch(provider, /localStorage\.[a-z]+Item\([^)]*point/i);
 });

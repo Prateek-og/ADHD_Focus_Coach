@@ -5,7 +5,7 @@ import { useT } from '@/i18n';
 import { useApp } from '@/components/app/AppProvider';
 import AppGate from '@/components/app/AppGate';
 import ChildShell from '@/components/app/ChildShell';
-import AppLink from '@/components/app/AppLink';
+import Link from 'next/link';
 import Buddy from '@/components/buddy/Buddy';
 import { nextTask } from '@/lib/tasks';
 
@@ -23,7 +23,7 @@ function FocusTab() {
         <Buddy mood="rest" size={110} />
         <h1 className="now-title">{t('session.noTaskTitle')}</h1>
         <p className="muted-16">{t('session.noTaskBody')}</p>
-        <AppLink href="/" className="cta cta-primary cta--60">{t('session.backToday')}</AppLink>
+        <Link href="/" className="cta cta-primary cta--60">{t('session.backToday')}</Link>
       </section>
     </ChildShell>
   );
