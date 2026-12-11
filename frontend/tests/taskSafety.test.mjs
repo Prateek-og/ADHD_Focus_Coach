@@ -19,10 +19,17 @@ test('child screens never show the safety label', () => {
   const page = read('../src/legacy/LegacyDashboard.js');
   const child = page.slice(page.indexOf('/* ---------- CHILD: Today'), page.indexOf('/* ---------- CAREGIVER: Home'));
   assert.doesNotMatch(child, /safety/i);
-  assert.match(read('../src/app/tasks/page.js'), /isChild \? null : safetyLabel/);
-  for (const f of ['TodayScreen', 'NowCard', 'TodayPath', 'PickTaskDialog']) {
-    assert.doesNotMatch(read(`../src/components/today/${f}.js`), /safety/i, f);
+  for (const f of ['today/TodayScreen', 'today/NowCard', 'today/TodayPath', 'today/PickTaskDialog', 'focus/FocusScreen',
+    'done/DoneScreen', 'me/MeScreen', 'market/MarketScreen']) {
+    assert.doesNotMatch(read(`../src/components/${f}.js`), /safety/i, f);
   }
+});
+
+test('the caregiver sees the safety-check note on every task', () => {
+  const note = /<SafetyNote status=\{task\.safety_status\} \/>/;
+  assert.match(read('../src/components/grownups/OverviewScreen.js'), note);
+  assert.match(read('../src/components/grownups/TasksScreen.js'), note);
+  assert.match(read('../src/components/grownups/GrownParts.js'), /const label = safetyLabel\(t, status\)/);
 });
 
 test('a task that disappears while open is recognised', () => {

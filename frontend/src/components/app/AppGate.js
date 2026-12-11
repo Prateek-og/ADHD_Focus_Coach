@@ -1,6 +1,7 @@
 'use client';
 /** Shows the screen once the account has loaded; a calm loading or error page before. */
 import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useT } from '@/i18n';
 import Buddy from '@/components/buddy/Buddy';
 import { useApp } from './AppProvider';
@@ -23,11 +24,10 @@ export default function AppGate({ role, children }) {
   const t = useT();
   const wrongRole = app.status === 'ready' && role && app.role !== role;
 
+  const router = useRouter();
   useEffect(() => {
-    // TEMPORARY (Phase 3): the caregiver's start screen is the old dashboard at "/"
-    // until Grown-ups is rebuilt; it is left with a full load (old styles).
-    if (wrongRole) window.location.replace('/');
-  }, [wrongRole]);
+    if (wrongRole) router.replace('/');
+  }, [wrongRole, router]);
 
   if (app.status === 'error') {
     return (

@@ -13,6 +13,7 @@ import { useAuth, useUser } from '@clerk/nextjs';
 import { getMe, listChildren, listTasks, getTaskSteps, getProgressSummary } from '@/lib/api';
 import { uiRoleFor } from '@/lib/accountSwitch';
 import { setLanguage } from '@/i18n';
+import { CAREGIVER_LANG_KEY } from '@/lib/grownups';
 
 const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
@@ -60,8 +61,9 @@ export default function AppProvider({ children }) {
     return { tasks, steps };
   }, [token]);
 
-  const load = useCallback(async () => {
-    setState((s) => ({ ...s, status: 'loading' }));
+  /** quiet: keep the screen as it is while reloading (after an edit). */
+  const load = useCallback(async ({ quiet = false } = {}) => {
+    if (!quiet) setState((s) => ({ ...s, status: 'loading' }));
     try {
       const me = await getMe(token);
       const role = uiRoleFor(me?.role);
@@ -73,6 +75,10 @@ export default function AppProvider({ children }) {
         // A child account always uses the language its caregiver chose.
         if (child?.language) setLanguage(child.language);
       } else {
+        // The caregiver's own language: a child signed in on this device may have changed it.
+        let own = null;
+        try { own = localStorage.getItem(CAREGIVER_LANG_KEY); } catch { /* private mode */ }
+        if (own) setLanguage(own);
         kids = asList(await listChildren(token));
         let saved = null;
         try { saved = localStorage.getItem(CHILD_KEY); } catch { /* private mode */ }
@@ -89,6 +95,7 @@ export default function AppProvider({ children }) {
       setState({ status: 'ready', role, child, children: kids, tasks, steps, summary });
     } catch (err) {
       console.error('Could not load the app data:', err.message);
+      if (quiet) throw err;
       setState((s) => ({ ...s, status: 'error' }));
     }
   }, [token, loadTasks]);

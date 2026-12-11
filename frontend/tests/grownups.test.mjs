@@ -1,0 +1,115 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  taskProgress, latestFeeling, feelingChip, dayHeading, taskForm, taskBody, repeatCode, priorityName,
+  validPin, readMarks, saveReadMarks,
+} from '../src/lib/grownups.js';
+import en from '../src/i18n/locales/en.mjs';
+import hi from '../src/i18n/locales/hi.mjs';
+
+const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
+const tr = (dict) => (key, vars = {}) => dict[key].replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+
+test('task progress for the caregiver: done, started or not started', () => {
+  assert.equal(taskProgress({ status: 'TaskStatus.COMPLETED' }), 'done');
+  assert.equal(taskProgress({ status: 'IN_PROGRESS' }), 'started');
+  assert.equal(taskProgress({ status: 'PENDING' }), 'notStarted');
+});
+
+test('each task shows the child\'s latest difficulty answer', () => {
+  // The API lists feedback newest first; old rows keep the answer in `difficulty`.
+  const felt = latestFeeling([
+    { task_id: 1, task_difficulty: 'VERY_DIFFICULT' },
+    { task_id: 1, task_difficulty: 'SUPER_EASY' },
+    { task_id: 2, task_difficulty: null, difficulty: 'JUST_OKAY' },
+    { task_id: 3, task_difficulty: null },
+  ]);
+  assert.equal(felt.get(1), 'VERY_DIFFICULT');
+  assert.equal(felt.get(2), 'JUST_OKAY');
+  assert.equal(felt.has(3), false);
+  assert.deepEqual(feelingChip('SUPER_EASY'), { key: 'grown.felt.SUPER_EASY', tone: 'easy' });
+  assert.deepEqual(feelingChip('A_LITTLE_DIFFICULT'), { key: 'grown.felt.A_LITTLE_DIFFICULT', tone: 'hard' });
+  assert.deepEqual(feelingChip(undefined), { key: 'grown.felt.none', tone: 'none' });
+  for (const k of ['SUPER_EASY', 'A_LITTLE_EASY', 'JUST_OKAY', 'A_LITTLE_DIFFICULT', 'VERY_DIFFICULT', 'none']) {
+    assert.ok(en[`grown.felt.${k}`] && hi[`grown.felt.${k}`], k);
+  }
+});
+
+test('the day heading is in the reader\'s language', () => {
+  const wed = new Date(2026, 11, 9, 19, 0); // a Wednesday evening
+  assert.equal(dayHeading(tr(en), 'en-IN', wed), 'Wednesday evening');
+  assert.equal(dayHeading(tr(hi), 'hi-IN', wed), 'बुधवार शाम');
+  assert.equal(dayHeading(tr(en), 'en-IN', new Date(2026, 11, 9, 9, 0)), 'Wednesday morning');
+});
+
+test('the task form sends what the backend accepts', () => {
+  assert.equal(taskBody({ title: '   ' }), null);
+  const body = taskBody({ title: ' Tidy up ', description: '', time: '', minutes: '500', priority: 'HIGH', repeat: 'WEEKLY', reward: '250' });
+  assert.deepEqual(body, {
+    title: 'Tidy up', description: null, scheduled_at: null, priority: 3,
+    estimated_minutes: 90, recurrence: 'WEEKLY', reward_points: 100,
+  });
+  assert.equal(taskBody({ title: 'x', minutes: '', reward: '0', repeat: 'BOGUS' }).reward_points, null);
+  assert.equal(taskBody({ title: 'x', minutes: '', reward: '0', repeat: 'BOGUS' }).recurrence, 'NONE');
+  assert.match(taskBody({ title: 'x', time: '18:30' }).scheduled_at, /^\d{4}-\d\d-\d\dT/);
+  // Editing shows the task's own values.
+  const f = taskForm({ title: 'Read', description: 'p. 12', scheduled_at: null, estimated_minutes: 20, priority: 1, recurrence: 'Weekdays', reward_points: 25 });
+  assert.deepEqual(f, { title: 'Read', description: 'p. 12', time: '', minutes: '20', priority: 'LOW', repeat: 'WEEKDAYS', reward: '25' });
+  assert.equal(repeatCode(null), 'NONE');
+  assert.equal(priorityName(2), 'NORMAL');
+});
+
+test('PIN rule and read marks', () => {
+  assert.ok(validPin('1234') && validPin('123456'));
+  assert.ok(!validPin('123') && !validPin('1234567') && !validPin('12a4'));
+  const s = memory();
+  assert.equal(readMarks(s).size, 0);
+  saveReadMarks(s, new Set([1, '2']));
+  assert.deepEqual([...readMarks(s)], ['1', '2']);
+});
+
+test('every caregiver feature from the old dashboard is still there', () => {
+  const dialogs = read('../src/components/grownups/GrownDialogs.js');
+  const settings = read('../src/components/grownups/SettingsScreen.js');
+  const tasks = read('../src/components/grownups/TasksScreen.js');
+  const form = read('../src/components/grownups/TaskForm.js');
+  const overview = read('../src/components/grownups/OverviewScreen.js');
+  // Hand the device to a child: one-time ticket first, then sign out.
+  const hand = dialogs.slice(dialogs.indexOf('const hand = async'), dialogs.indexOf('return (', dialogs.indexOf('const hand = async')));
+  assert.ok(hand.indexOf('getChildSignInTicket(') < hand.indexOf("savePendingTicket(sessionStorage, ticket, 'child')"));
+  assert.ok(hand.indexOf('savePendingTicket(') < hand.indexOf("app.signOutTo('/login')"));
+  // Add child and password reset show the sign-in once; the password is never kept.
+  assert.match(dialogs, /createChild\(app\.getToken, \{/);
+  assert.match(dialogs, /resetChildPassword\(app\.getToken, child\.id\)/);
+  assert.match(dialogs, /title=\{cred \? t\('dash\.child\.signIn'[^}]*\}[^>]*locked>/);
+  assert.doesNotMatch(dialogs + settings, /localStorage\.setItem\([^)]*password/i);
+  // PIN: set, change, remove.
+  assert.match(dialogs, /setCaregiverPin\(app\.getToken, a\)/);
+  assert.match(settings, /removeCaregiverPin\(app\.getToken\)/);
+  // Child profile: language and breaks are saved on the backend.
+  assert.match(settings, /language: f\.language, max_breaks: Number\(f\.maxBreaks\) \|\| 3/);
+  assert.match(overview, /updateChild\(app\.getToken, child\.id, \{ language: lang \}\)/);
+  // Tasks: add with AI steps, edit, delete, and try the AI again.
+  assert.match(form, /breakdownTask\(getToken, taskId, `create-\$\{taskId\}`\)/);
+  assert.ok(form.indexOf('createTask(') < form.indexOf('makeSteps(app.getToken, created.id)'));
+  assert.match(form, /updateTask\(app\.getToken, task\.id, body\)/);
+  assert.match(tasks, /deleteTask\(app\.getToken, del\.id\)/);
+  assert.match(tasks, /makeSteps\(app\.getToken, task\.id\)/);
+  // Notifications are shown from their message code, in the reader's language.
+  assert.match(overview, /n\.message_key \? t\(n\.message_key, n\.message_params \|\| \{\}\) : n\.message/);
+});
+
+test('the caregiver\'s language survives a child using the same device', () => {
+  const provider = read('../src/components/app/AppProvider.js');
+  assert.match(provider, /localStorage\.getItem\(CAREGIVER_LANG_KEY\)/);
+  assert.match(read('../src/components/grownups/SettingsScreen.js'), /localStorage\.setItem\(CAREGIVER_LANG_KEY, l\)/);
+});
+
+test('caregiver Hindi uses आप, never तुम', () => {
+  for (const [k, v] of Object.entries(hi)) {
+    if (!k.startsWith('grown.')) continue;
+    assert.doesNotMatch(v, /(^|\s)(तुम|तुम्हारा|तुम्हें|करो|लिखो)(\s|[।?!,]|$)/, k);
+  }
+});

@@ -32,7 +32,8 @@ test('the old styles never leak into new screens', () => {
   // Only old pages import them, and they are left with a full page load.
   assert.doesNotMatch(read('../src/app/globals.css'), /@import/);
   assert.match(legacy, /^import '\.\/legacy\.css';$/m);
-  assert.match(read('../src/app/(app)/page.js'), /dynamic\(\(\) => import\('@\/legacy\/LegacyDashboard'\)/);
+  assert.doesNotMatch(read('../src/app/(app)/page.js'), /legacy/i);
+  assert.match(read('../src/app/(app)/classic/page.js'), /dynamic\(\(\) => import\('@\/legacy\/LegacyDashboard'\)/);
   assert.match(legacy, /const leaveTo = \(url\) => window\.location\.replace\(url\)/);
   assert.doesNotMatch(legacy, /router\.replace\('\/login'\)/);
   assert.doesNotMatch(read('../src/app/login/page.js'), /router\.push\("\/"\)/);
