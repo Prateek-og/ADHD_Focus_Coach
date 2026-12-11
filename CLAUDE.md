@@ -32,13 +32,18 @@ Hindi in Devanagari script.**
 
 | Layer | Tech | Where |
 |---|---|---|
-| Web app | Next.js 16 (App Router), React 19, Tailwind 4, Clerk (`@clerk/nextjs`), Rive | `frontend/` (see `frontend/AGENTS.md`: Next 16 has breaking changes) |
+| Web app | Next.js 16 (App Router), React 19, plain CSS in `src/app/globals.css` (Tailwind 4 is installed but not used), Clerk (`@clerk/nextjs`), Rive | `frontend/` (see `frontend/AGENTS.md`: Next 16 has breaking changes) |
 | API | FastAPI, SQLAlchemy 2, Alembic, Pydantic v2 | `backend/app/` |
 | DB | PostgreSQL (team: Supabase; local: see below). Postgres-only SQL is used (`INSERT … ON CONFLICT`), so **SQLite won't work** outside tests. | |
 | Cache / queue | Redis + RQ (cache, idempotency, rate limits, notification queue) | `app/core/redis.py`, `app/workers/` |
 | Auth | Clerk. Backend checks JWTs against Clerk JWKS. `User.role` is CAREGIVER or CHILD. Children get their own Clerk username/password account. | `app/core/security.py` |
 | AI | Gemini only (owner's decision). `AIProvider` + registry (`app/ai/registry.py`) picked by `AI_PROVIDER`. NeMo Guardrails self-check rails use the same provider (set in code, not `config.yml`). On any AI/safety failure, fixed lines from `app/ai/fallbacks.py`. | `app/ai/`, `app/guardrails/` |
 | Mobile | Expo / React Native shell (not wired to the API) | `mobile/` |
+
+Frontend map (Phase 3, v2 design in `docs/design/v2/`): routes in `src/app/(app)/` behind `AppProvider`
+(one data loader) and `AppGate` (role check). Child screens are in `src/components/{today,focus,done,me,market,lock}`,
+the caregiver's Grown-up area (Overview `/`, Tasks, Settings) in `src/components/grownups`. One `Buddy` component
+(`src/components/buddy/Buddy.js`, `mood` prop). Laptop layout at 1024 px and wider, mobile layout below.
 
 Request flow: browser → `NEXT_PUBLIC_API_URL` (FastAPI :8001) with a Clerk
 Bearer token → Clerk JWKS verification → Postgres; Redis optional; AI calls go
@@ -70,7 +75,7 @@ npm run dev                                  # http://localhost:3000
 
 # Tests
 cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 195 passed (README's "16 passed" is stale)
-cd frontend; npm test; npm run check:i18n                    # 73 passed; language check
+cd frontend; npm test; npm run check:i18n                    # 119 passed; language check
 # One-time: sh scripts/install-hooks.sh  -> the pre-commit hook runs scripts/verify.sh
 # (backend + frontend tests, language check, lint) and blocks the commit on failure.
 ```
@@ -103,7 +108,7 @@ Don't run `npm run build` while `npm run dev` is running (they share `.next`).
 ## Test accounts
 
 Clerk **development** instance only (never production). Passwords are not written
-down: reset a child's on the dashboard (Child screen), the caregiver's in the Clerk dashboard.
+down: reset a child's in the Grown-up area (Settings), the caregiver's in the Clerk dashboard.
 
 | Username | Role | Notes |
 |---|---|---|
@@ -130,13 +135,37 @@ down: reset a child's on the dashboard (Child screen), the caregiver's in the Cl
 - Don't invent credentials. Ask.
 - Schema changes go through Alembic only. Run `alembic check` after model changes.
 
+## Phase 4 backlog (backend gaps found while building Phase 3)
+
+The Phase 3 frontend works around these; each needs a backend change.
+
+- **Unlock levels in the backend.** Market unlock points live only in `frontend/src/lib/collectibles.js`
+  (cap 0, bow 0, glasses 200, scarf 300).
+- **A per-day task list.** Today and Overview show all of the child's tasks, finished ones included;
+  the API has no "tasks for this day".
+- **Avatar and accessories saved per child.** Now in the browser only (`focus-buddy-avatar` and related keys).
+- **Notification read marks.** Now in the browser only (`focus-buddy-read-notes`); no "mark read" endpoint.
+- **The caregiver's own language saved.** Now in the browser only (`focus-buddy-caregiver-language`).
+- **Protection against duplicate feedback.** The same task's feedback can be sent twice.
+- **Use the difficulty answer to adjust future steps.** Done asks one question (`task_difficulty`);
+  nothing uses the answer yet, so Buddy's reply doesn't promise smaller steps. Phase 4 also brings back
+  personalisation (the old "what the coach learned" chips and the dropped feedback questions).
+
+## Phase 5 notes
+
+- Buddy is drawn by `BuddySvg` behind `Buddy` (`mood`: idle, wave, focus, cheer, encourage, think, rest);
+  swap in the Rive file there.
+- The Market companions (`src/components/buddy/RiveCharacter.js`, files in `public/rive/`) log a Rive console
+  warning: "No `stateMachine` was specified, so the artboard's first linear animation is playing". Pass a
+  `stateMachine` once the Rive files have one.
+
 ## Known issues (found in Phase 0, 2026-12-08)
 
 Auth / child mode
 1. ~~"Child mode" used the caregiver's token~~ Fixed: switching signs in as the child's own
    account; the caregiver returns with the PIN (5 wrong tries lock it for 15 minutes).
 2. ~~Child username/password never shown~~ Fixed: shown once on creation and after a reset.
-3. ~~No way to add a child later~~ Fixed: "Add child" on the Child screen.
+3. ~~No way to add a child later~~ Fixed: "Add a child" in Grown-ups → Settings.
 4. ~~Child treated as a caregiver after sign-in~~ Fixed.
 5. ~~New-device check might lock a child out~~ Tested: a child signs in from a new browser without a code.
 
@@ -159,8 +188,8 @@ Data / UI
     `src/lib/dates.js` `apiDate()`. Use it for every API date.
 14b. Clerk's forms follow the app language (`clerk-hi.mjs`: Clerk's `hi-IN` plus our corrections).
     Only Clerk's own footer ("Secured by", "Development mode") and some icon labels stay English.
-14c. Avatar, accessory and "read" marks are stored only in the browser and shared by everyone on
-    that device. **Phase 5:** save avatar and accessory per child on the backend. Points and streak
+14c. Avatar, accessory, notification "read" marks and the caregiver's own language are stored only in the
+    browser and shared by everyone on that device (see the Phase 4 backlog). Points and streak
     come from the backend; a finished task's reward points are included.
 14d. ~~Streak days are UTC days~~ Fixed: days in Asia/Kolkata (`app/algorithms/streak.py`, `indiaDay`).
     The daily AI limit still counts UTC days (it resets at 05:30 in India).
@@ -172,8 +201,9 @@ Data / UI
     caregiver); `app/services/safety_recheck.py` tries again by itself. A refused task is hidden from the
     child and the caregiver is notified in the app. **So an unsafe title is visible to the child until
     Gemini is back (owner's decision).** Tasks from before this are "unchecked" and visible.
-14g. Breaks: `children.max_breaks` per task (default 3, caregiver's Child screen), each 1 to 5 minutes.
-14h. `GET /children` has no fixed order, so the child the dashboard opens first can change.
+14g. Breaks: `children.max_breaks` per task (default 3, Grown-ups → Settings), each 1 to 5 minutes.
+14h. `GET /children` has no fixed order, so the child the Grown-up area opens first can change
+    (the last one picked on the device is remembered).
 
 Setup / repo
 15. `requirements_win.txt` needs Python ≥ 3.12 (README says 3.11+). `google-genai` was missing (now pinned).
