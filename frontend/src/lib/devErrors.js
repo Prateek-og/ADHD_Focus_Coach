@@ -17,3 +17,9 @@ export function backendErrorMessage(err) {
 export function isNotFound(err) {
   return /^HTTP 404\b/.test(String(err?.message ?? ''));
 }
+
+/** The HTTP status of a failed API call (409 = refused by the focus rules), or null. */
+export function httpStatus(err) {
+  const m = /^HTTP ([0-9]{3})\b/.exec(String(err?.message ?? ''));
+  return m ? Number(m[1]) : null;
+}

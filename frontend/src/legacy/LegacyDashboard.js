@@ -904,8 +904,9 @@ export default function FocusBuddyApp() {
     // RENDER
     // ============================================================
     function go(screen){ 
-      // The child's Today is the new screen at "/" (full load: new styles).
+      // The child's Today and Focus are the new screens (full load: new styles).
       if(kid() && screen === 'today'){ leaveTo('/'); return; }
+      if(kid() && screen === 'focus'){ leaveTo('/focus'); return; }
       if(!S.history) S.history = [];
       if(S.screen && S.screen !== screen && S.screen !== 'login') S.history.push(S.screen);
       S.screen=screen; 

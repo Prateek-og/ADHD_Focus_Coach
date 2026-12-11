@@ -8,14 +8,13 @@
 import Link from 'next/link';
 
 export const INTERIM = {
-  '/focus': '/classic?screen=focus',
   '/me': '/classic?screen=me',
   '/market': '/classic?screen=market',
   // The child's way back to the caregiver: the old PIN dialog.
   '/lock': '/classic?switch=1',
 };
 // Old pages that still exist under their own address.
-const INTERIM_PREFIXES = ['/focus/'];
+const INTERIM_PREFIXES = [];
 
 /** Where `href` really goes now, and whether it needs a full page load. */
 export function resolveHref(href) {

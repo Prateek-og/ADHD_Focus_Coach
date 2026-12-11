@@ -306,7 +306,8 @@ export default function TasksPage() {
               <div className="row wrap">
                 {/* Only the child's own account can run a focus session. */}
                 {isChild ? (
-                  <button className="btn sm" onClick={() => router.push(`/focus/${task.id}`)}>{t('tasks.focus')}</button>
+                  // TEMPORARY (Phase 3): a full load, so the old styles stay on the old pages
+                  <a className="btn sm" href={`/focus/${task.id}`}>{t('tasks.focus')}</a>
                 ) : (
                   <>
                     <button className="btn sm quiet" onClick={() => handleBreakdown(task)}>{t('tasks.aiSteps')}</button>

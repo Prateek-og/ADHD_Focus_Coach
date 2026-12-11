@@ -28,10 +28,4 @@ test('the dashboard explains "no breaks left" before changing to the break scree
   // Breaks taken before a reload still count.
   assert.match(page, /breaksLeft = state\?\.breaks_left/);
 });
-
-test('the focus page checks both ways to ask for a break', () => {
-  const page = read('../src/app/focus/[taskId]/page.js');
-  assert.match(page, /breakUsed = focusState\?\.breaks_left === 0/);
-  assert.match(page, /if \(breakUsed\) return sayBreakUsed\(\)/);
-  assert.match(page, /stuckReason === 'NEED_BREAK' && breakUsed\) return sayBreakUsed\(\)/);
-});
+// The new Focus screen: tests/focusSession.test.mjs.
