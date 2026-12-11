@@ -609,5 +609,22 @@ const en = {
   'done.reply.VERY_DIFFICULT': 'Thank you for telling me. That was a hard one, and you did it! Your grown-up will see how it felt.',
   'done.notYet': 'This task is not finished yet.',
   'done.toFocus': 'Go to focus time',
+
+  // Phase 3: Me
+  'me.sub': 'Your buddy, your points, your streak',
+  'me.buddy': 'Your buddy',
+  'me.closet': 'Buddy’s closet',
+  'me.closetHint': 'Tap to put it on. Tap again to take it off.',
+  'me.closetNone': '{name} already has its own look.',
+  'me.closetMore': 'Find more in the Market',
+  'me.points': '{n} points',
+  'me.pointOne': '1 point',
+  'me.pointsBody': 'Finish tasks to earn more.',
+  'me.rewards': 'Rewards',
+  'me.rewardEarned': 'Earned',
+  'me.badge.firstStep': 'First step',
+  'me.badge.streak3': '3 day streak',
+  'me.badge.tenTasks': 'Ten tasks',
+  'me.badge.helper': 'Helper',
 };
 export default en;

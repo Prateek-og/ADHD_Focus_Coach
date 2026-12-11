@@ -609,5 +609,22 @@ const hi = {
   'done.reply.VERY_DIFFICULT': 'बताने के लिए धन्यवाद। यह कठिन था, और तुमने कर दिखाया! तुम्हारे बड़े देखेंगे कि यह कैसा लगा।',
   'done.notYet': 'यह काम अभी पूरा नहीं हुआ है।',
   'done.toFocus': 'ध्यान के समय पर जाओ',
+
+  // Phase 3: Me
+  'me.sub': 'तुम्हारा साथी, तुम्हारे अंक और लगातार दिन',
+  'me.buddy': 'तुम्हारा साथी',
+  'me.closet': 'बडी की अलमारी',
+  'me.closetHint': 'पहनाने के लिए दबाओ। उतारने के लिए फिर से दबाओ।',
+  'me.closetNone': '{name} का अपना ही रूप है।',
+  'me.closetMore': 'बाज़ार में और चीज़ें देखो',
+  'me.points': '{n} अंक',
+  'me.pointOne': '1 अंक',
+  'me.pointsBody': 'और अंक पाने के लिए काम पूरे करो।',
+  'me.rewards': 'इनाम',
+  'me.rewardEarned': 'मिल गया',
+  'me.badge.firstStep': 'पहला कदम',
+  'me.badge.streak3': 'लगातार 3 दिन',
+  'me.badge.tenTasks': 'दस काम',
+  'me.badge.helper': 'मददगार',
 };
 export default hi;

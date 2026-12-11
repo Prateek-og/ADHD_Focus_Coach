@@ -8,7 +8,6 @@
 import Link from 'next/link';
 
 export const INTERIM = {
-  '/me': '/classic?screen=me',
   '/market': '/classic?screen=market',
   // The child's way back to the caregiver: the old PIN dialog.
   '/lock': '/classic?switch=1',
