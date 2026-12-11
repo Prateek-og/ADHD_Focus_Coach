@@ -34,3 +34,13 @@ test('pressing an item puts it on; pressing it again takes it off', () => {
 test('the old rewards list is kept with the same milestones', () => {
   assert.deepEqual(REWARDS.map((r) => r.points), [50, 150, 300, 500]);
 });
+
+test('a Market card says what its button can do, with the real unlock levels', async () => {
+  const { marketItem } = await import('../src/lib/closet.js');
+  assert.deepEqual(marketItem(buddy(), 0, 'cap'), { id: 'cap', cost: 0, state: 'wear' });
+  assert.deepEqual(marketItem(buddy('cap'), 0, 'cap'), { id: 'cap', cost: 0, state: 'wearing' });
+  assert.deepEqual(marketItem(buddy(), 174, 'glasses'), { id: 'glasses', cost: 200, state: 'locked', missing: 26 });
+  assert.deepEqual(marketItem(buddy(), 300, 'scarf'), { id: 'scarf', cost: 300, state: 'wear' });
+  assert.equal(marketItem(buddy('none', 'robo'), 999, 'glasses').state, 'notFor');
+  assert.equal(marketItem(buddy('none', 'sobo'), 999, 'cap').state, 'notFor');
+});

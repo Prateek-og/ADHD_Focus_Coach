@@ -626,5 +626,21 @@ const hi = {
   'me.badge.streak3': 'लगातार 3 दिन',
   'me.badge.tenTasks': 'दस काम',
   'me.badge.helper': 'मददगार',
+
+  // Phase 3: Market
+  'market.sub': 'अंक बढ़ने के साथ तुम्हारे साथी के लिए नई चीज़ें खुलती हैं',
+  'market.forBuddy': 'तुम्हारे साथी के लिए',
+  'market.forBuddySub': 'जब तुम्हारे पास पूरे अंक होंगे, तब ये खुल जाएँगी।',
+  'market.free': 'मुफ़्त',
+  'market.wear': 'पहनाओ',
+  'market.wearing': 'पहना हुआ है',
+  'market.more': '{n} अंक और चाहिए',
+  'market.moreOne': '1 अंक और चाहिए',
+  'market.notFor': '{name} के लिए नहीं',
+  'market.info': 'हर पूरे काम से तुम्हें अंक मिलते हैं। तुम्हारे अंक कभी कम नहीं होते, और उनके बढ़ने पर नई चीज़ें खुलती हैं।',
+  'market.buddies': 'साथी',
+  'market.buddiesSub': 'चुनो कि तुम्हारा साथ कौन देगा। सारे साथी मुफ़्त हैं।',
+  'market.choose': 'चुनो',
+  'market.chosen': 'चुना हुआ',
 };
 export default hi;

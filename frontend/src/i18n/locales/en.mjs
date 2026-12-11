@@ -626,5 +626,21 @@ const en = {
   'me.badge.streak3': '3 day streak',
   'me.badge.tenTasks': 'Ten tasks',
   'me.badge.helper': 'Helper',
+
+  // Phase 3: Market
+  'market.sub': 'Things for your buddy unlock as your points grow',
+  'market.forBuddy': 'For your buddy',
+  'market.forBuddySub': 'They unlock when you have enough points.',
+  'market.free': 'Free',
+  'market.wear': 'Wear it',
+  'market.wearing': 'Wearing it',
+  'market.more': '{n} more points',
+  'market.moreOne': '1 more point',
+  'market.notFor': 'Not for {name}',
+  'market.info': 'Every finished task gives you points. Your points never go down, and new things unlock as they grow.',
+  'market.buddies': 'Buddies',
+  'market.buddiesSub': 'Pick who keeps you company. All buddies are free.',
+  'market.choose': 'Choose',
+  'market.chosen': 'Chosen',
 };
 export default en;

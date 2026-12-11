@@ -908,6 +908,7 @@ export default function FocusBuddyApp() {
       if(kid() && screen === 'today'){ leaveTo('/'); return; }
       if(kid() && screen === 'focus'){ leaveTo('/focus'); return; }
       if(kid() && screen === 'me'){ leaveTo('/me'); return; }
+      if(kid() && screen === 'market'){ leaveTo('/market'); return; }
       if(!S.history) S.history = [];
       if(S.screen && S.screen !== screen && S.screen !== 'login') S.history.push(S.screen);
       S.screen=screen; 

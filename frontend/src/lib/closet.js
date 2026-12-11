@@ -3,7 +3,7 @@
  * (levels in collectibles.js: there are none on the backend) and only those
  * the chosen character may wear are offered.
  */
-import { isAccessoryAllowed, isAccessoryUnlocked } from './collectibles.js';
+import { getAccessoryCost, isAccessoryAllowed, isAccessoryUnlocked } from './collectibles.js';
 
 /** Closet order: the design's cap, scarf, glasses, then our bow tie. */
 export const CLOSET_ORDER = ['cap', 'scarf', 'glasses', 'bow'];
@@ -27,6 +27,17 @@ export function moreInMarket(avatar, points) {
 
 /** Pressing a closet item: put it on, or take it off if it is on. */
 export const toggleWear = (avatar, id) => (avatar?.accessory === id ? 'none' : id);
+
+/**
+ * One Market card: its price and what its button can do.
+ * state: wearing | wear | locked (with `missing` points) | notFor (this character can't wear it)
+ */
+export function marketItem(avatar, points, id) {
+  const cost = getAccessoryCost(id);
+  if (!isAccessoryAllowed(collectibleOf(avatar), id)) return { id, cost, state: 'notFor' };
+  if (!isAccessoryUnlocked(id, points)) return { id, cost, state: 'locked', missing: cost - (Number(points) || 0) };
+  return { id, cost, state: avatar?.accessory === id ? 'wearing' : 'wear' };
+}
 
 /** The old Me screen's rewards: points milestones (kept from Phase 2). */
 export const REWARDS = [
