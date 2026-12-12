@@ -13,6 +13,7 @@ goes with आप (करें, लिखिए), is rejected.
 """
 
 import re
+import unicodedata
 
 from app.ai.hindi_register import polite_verbs
 
@@ -25,7 +26,9 @@ AUDIENCES = ("child", "caregiver")
 # 2: Hindi तुम for the child, आप for the caregiver
 # 3: polite verb forms (करें, लिखिए) are rejected for the child too
 # 4: the prompt asks more clearly for gender-neutral Hindi (not checked)
-RULE_VERSION = "4"
+# 5: letters of any other script are rejected (Hindi: Devanagari only; English:
+#    Latin only). Gemini once wrote "सफलताપూర్వਕ", mixing four Indian scripts.
+RULE_VERSION = "5"
 
 LATIN = re.compile(r"[A-Za-z]")
 DEVANAGARI = re.compile(r"[ऀ-ॿ]")
@@ -87,15 +90,28 @@ def language_instruction(language: str, audience: str = "child") -> str:
     return _INSTRUCTIONS[lang]
 
 
+def _foreign_letter(text: str, language: str) -> bool:
+    """A letter or vowel sign from a script other than the language's own."""
+    for ch in text:
+        if not unicodedata.category(ch).startswith(("L", "M")):
+            continue  # digits, punctuation, spaces, symbols, emoji
+        if language == "hi":
+            if not ("\u0900" <= ch <= "\u097F" or "\uA8E0" <= ch <= "\uA8FF"):
+                return True
+        elif not unicodedata.name(ch, "").startswith("LATIN"):
+            return True
+    return False
+
+
 def matches(text: str, language: str, audience: str = "child") -> bool:
     """True if text obeys the language rule for language and reader."""
     if normalize(language) == "hi":
-        if LATIN.search(text) or not DEVANAGARI.search(text):
+        if LATIN.search(text) or not DEVANAGARI.search(text) or _foreign_letter(text, "hi"):
             return False
         if normalize_audience(audience) == "child":
             return not (_AAP.search(text) or polite_verbs(text))
         return True
-    return not DEVANAGARI.search(text)
+    return not DEVANAGARI.search(text) and not _foreign_letter(text, "en")
 
 
 def check_language(texts: list[str], language: str, audience: str = "child") -> None:

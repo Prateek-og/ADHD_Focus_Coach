@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.ai import fallbacks, language
+from app.ai import language as language_mod
 from app.models.child import Child
 from app.models.task import FocusState, Task
 from app.models.task_step import TaskStep, TaskStepStatus
@@ -208,3 +209,23 @@ def test_refine_fallback_still_prefixes_a_politely_written_step(
                     json={"reason": "TOO_HARD", "expected_step_position": 1},
                     headers=make_auth_header(child_user.clerk_user_id))
     assert r.json()["updated_step"]["description"] == fallbacks.refine_prefix("hi") + "पाठ पढ़ें।"
+
+
+@pytest.mark.parametrize("text, language", [
+    ("इस सप्ताह 22 चरण सफलताપూర్వਕ पूरे किए।", "hi"),  # Gujarati, Telugu, Tamil, Gurmukhi letters (real reply)
+    ("আজ কাজ শেষ हुआ।", "hi"),                          # Bengali
+    ("Твой шаг is done.", "en"),                          # Cyrillic
+    ("Well done 做得好", "en"),
+])
+def test_letters_of_other_scripts_are_rejected(text, language):
+    assert not language_mod.matches(text, language)
+
+
+@pytest.mark.parametrize("text, language", [
+    ("बहुत बढ़िया! 3 कदम पूरे। ✨", "hi"),
+    ("“अच्छा” — शाबाश।", "hi"),
+    ("Great job — 3 steps done! ✨", "en"),
+    ("Café time, naïve fox.", "en"),
+])
+def test_digits_punctuation_and_emoji_are_fine(text, language):
+    assert language_mod.matches(text, language)

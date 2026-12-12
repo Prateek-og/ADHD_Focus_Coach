@@ -25,6 +25,7 @@ parser.add_argument("--runs", type=int, default=1)
 parser.add_argument("--model")
 parser.add_argument("--lang", choices=["en", "hi"], help="default: both")
 parser.add_argument("--pause", type=float, default=2, help="seconds between AI calls")
+parser.add_argument("--only", help="run only this case (breakdown, refine, decompose, buddy_lines, insight, memory)")
 args = parser.parse_args()
 if args.model:
     os.environ["GEMINI_MODEL"] = args.model  # wins over .env, this process only
@@ -208,6 +209,8 @@ for lang in [args.lang] if args.lang else ["en", "hi"]:
     gendered, lines_total, lines_kept = 0, 0, 0
     for _ in range(args.runs):
         for case in cases(lang):
+            if args.only and case["kind"] != args.only:
+                continue
             tries = [attempt(provider, case, lang)]
             # Same rule as AIService._generate: no retry after a slow error.
             slow_error = tries[0]["result"] == "error" and tries[0]["seconds"] > settings.AI_TIMEOUT_SECONDS / 2
@@ -235,7 +238,7 @@ for lang in [args.lang] if args.lang else ["en", "hi"]:
         "slowest": seconds[-1] if seconds else None,
     }, ensure_ascii=False), flush=True)
 
-if not args.lang:
+if not args.lang and args.only in (None, "memory"):
     rows = []
     for _ in range(args.runs):
         for note in NOTES:

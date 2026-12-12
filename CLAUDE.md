@@ -186,6 +186,8 @@ runs, and only CC0 sounds.
   (Phase 4 alerts are in-app only).
 - The Render backend sets the same `GEMINI_MODEL` as local (see Environment variables).
 - Reminders need a real Redis (Upstash): known issue 18.
+- Back up the Supabase database before the first deploy of this branch; the B2 migration deletes
+  duplicate feedback rows on start.
 
 ## Known issues (found in Phase 0, 2026-12-08)
 

@@ -132,8 +132,8 @@ with the app's rule.
   notes did not raise it.
 - **Weekly notes:** these were warm, used "your child" / "आपके बच्चे" with आप, and named no task. One
   Hindi note connected difficulty with the time of day, which the numbers do not link ("अक्सर दोपहर और
-  शाम के समय किए गए कार्यों में कठिनाई महसूस हुई"). The prompt forbids inventing numbers but not linking
-  unrelated ones. This needs a prompt line before launch.
+  शाम के समय किए गए कार्यों में कठिनाई महसूस हुई"). The prompt forbade inventing numbers but not linking
+  unrelated ones. Fixed the same day (see below).
 - **Tokens per call** (average over this run; third-party list price $0.30 per 1M input and $2.50 per 1M
   output tokens):
 
@@ -148,6 +148,27 @@ with the app's rule.
 
   The NeMo safety checks (input and output rails) also use Gemini, and they are not counted here or in
   `ai_usage_child_daily`.
+
+### Weekly notes after the prompt fix (2026-12-13, `gemini-3.5-flash-lite`, prompt `i2`)
+
+The prompt now says: state only patterns the numbers directly show, don't link separate numbers
+(for example hard tasks and time of day) unless the data links them, and don't guess causes. Only the
+weekly-note case was run again (`--only insight --runs 3 --pause 6`), with the same sample week. That's
+6 calls: all first try, no 429, median 0.8 seconds, about 670 input and 71 output tokens per call.
+
+- **No note linked separate numbers or guessed a cause**, in either language. Each note stated one
+  number or a plain pattern ("Most tasks were completed in the evening, with 4 finished during that
+  time", "इस सप्ताह दोपहर के समय 2 और शाम के समय 4 कार्य पूरे किए गए"), and ended with one practical idea
+  (smaller steps, timer sessions).
+- **A new problem: mixed scripts.** One Hindi reply wrote "22 चरण सफलताપూర్వਕ पूरे किए". That word
+  mixes Gujarati, Telugu, Tamil and Gurmukhi letters. The language check passed it, because it only
+  looked for Latin letters. **Fixed:** the rule (version 5) now rejects any letter from another script.
+  Hindi must use Devanagari letters only and English Latin letters only, while digits, punctuation and
+  emoji stay allowed. Under the new rule, that reply is rejected and retried, so 1 of the 3 Hindi
+  replies would have needed the retry. This applies to every AI text: steps, "I'm stuck", Buddy's
+  lines, memories and weekly notes.
+- The Hindi was formal and used आप, though somewhat technical in places ("चरण आकार छोटे पर सेट").
+  Someone fluent should still read a sample before launch.
 
 ## How to run the Hindi test
 

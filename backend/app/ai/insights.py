@@ -11,7 +11,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.ai.memories import _MEDICAL
 
-PROMPT_VERSION = "i1"
+PROMPT_VERSION = "i2"
 MIN_NOTES, MAX_NOTES, MAX_CHARS = 2, 4, 220
 
 SYSTEM_PROMPT = """You write a short weekly summary for a parent about their child's week in a focus
@@ -32,9 +32,13 @@ What the numbers mean:
 - step_size: how new tasks will be broken down (smaller, normal, bigger).
 
 Write 2 to 4 short notes (one sentence each, at most 200 characters):
-- Describe patterns you can see in the numbers, warmly and plainly.
+- Only state patterns the numbers directly show, warmly and plainly.
+- Each number stands on its own. Don't link separate numbers to each other (for example
+  hard tasks and time of day, or breaks and difficulty): the data does not say which tasks
+  were hard, when they were done or why. Only link two things if the data itself links them.
+- Don't guess causes or reasons, for the child or the family.
 - One note gives one small, practical idea for the coming week.
-- Say "your child", never a name. Don't guess at reasons in the family.
+- Say "your child", never a name.
 - No diagnosis, no medical or therapy advice, no comparison with other children.
 - Don't invent numbers that are not in the data.
 
