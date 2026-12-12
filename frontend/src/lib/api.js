@@ -340,3 +340,45 @@ export async function getAvatar(getToken, childId) {
 export async function saveAvatar(getToken, childId, avatar) {
   return apiRequest(`/children/${childId}/avatar`, { getToken, method: "PUT", body: avatar });
 }
+
+// ─── The caregiver: notes from the child, memories, weekly notes ──
+
+/** GET /children/:id/alerts — {helplines, alerts: [{id, level, category, source, text, status, created_at}]} */
+export async function getChildAlerts(getToken, childId) {
+  return apiRequest(`/children/${childId}/alerts`, { getToken });
+}
+
+/** POST /children/:id/alerts/:alertId/seen */
+export async function markAlertSeen(getToken, childId, alertId) {
+  return apiRequest(`/children/${childId}/alerts/${alertId}/seen`, { getToken, method: "POST" });
+}
+
+/** POST /children/:id/alerts/:alertId/not-a-worry */
+export async function markAlertNotAWorry(getToken, childId, alertId) {
+  return apiRequest(`/children/${childId}/alerts/${alertId}/not-a-worry`, { getToken, method: "POST" });
+}
+
+/** DELETE /children/:id/alerts/:alertId */
+export async function deleteAlert(getToken, childId, alertId) {
+  return apiRequest(`/children/${childId}/alerts/${alertId}`, { getToken, method: "DELETE" });
+}
+
+/** GET /children/:id/memories — {items: [{id, kind, text, source, created_at}], step_size} in the caregiver's language */
+export async function getMemories(getToken, childId) {
+  return apiRequest(`/children/${childId}/memories`, { getToken });
+}
+
+/** DELETE /children/:id/memories/:memoryId — forget one */
+export async function deleteMemory(getToken, childId, memoryId) {
+  return apiRequest(`/children/${childId}/memories/${memoryId}`, { getToken, method: "DELETE" });
+}
+
+/** DELETE /children/:id/memories — forget everything */
+export async function forgetMemories(getToken, childId) {
+  return apiRequest(`/children/${childId}/memories`, { getToken, method: "DELETE" });
+}
+
+/** GET /children/:id/insights — this week's notes in the caregiver's language, with the numbers */
+export async function getInsights(getToken, childId) {
+  return apiRequest(`/children/${childId}/insights`, { getToken });
+}

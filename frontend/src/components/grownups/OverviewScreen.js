@@ -2,7 +2,9 @@
 /**
  * Overview (docs/design/v2 Laptop-Grownups / Mobile-Grownups): the child's
  * day with each task's feedback, Add a task, and Settings (PIN, the child's
- * app language). Also progress and updates, which the old dashboard had.
+ * app language). Also progress and updates, which the old dashboard had,
+ * notes from the child that need a look (an urgent one as a banner on top)
+ * and what Buddy remembers.
  */
 import { useEffect, useState } from 'react';
 import { useT, useLanguage, dateLocale, LANGUAGE_NAMES } from '@/i18n';
@@ -17,6 +19,7 @@ import { PinDialog } from './GrownDialogs';
 import { Card, SafetyNote, LanguageButtons, AddChildFlow, useSay, Announcer } from './GrownParts';
 import TaskFormDialog, { StepsProblemDialog } from './TaskForm';
 import ChildPicker from './ChildPicker';
+import { AlertBanner, WorthALookCard, MemoriesCard } from './ChildNotes';
 
 function TodayCard({ onAdd }) {
   const t = useT();
@@ -204,13 +207,16 @@ export default function OverviewScreen() {
         </div>
         <ChildPicker />
       </header>
+      <AlertBanner />
       <div className="g-cols">
         <div className="g-col">
           <TodayCard onAdd={() => setDialog('task')} />
           <ProgressCard />
+          <MemoriesCard />
         </div>
         <div className="g-col">
           <SettingsCard say={say} />
+          <WorthALookCard />
           <UpdatesCard />
         </div>
       </div>

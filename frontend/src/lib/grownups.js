@@ -104,3 +104,17 @@ export const validPin = (pin) => /^[0-9]{4,6}$/.test(String(pin || ''));
  */
 export const LEGACY_READ_KEY = 'focus-buddy-read-notes';
 export const LEGACY_LANG_KEY = 'focus-buddy-caregiver-language';
+
+// ─── Notes from the child (alerts) and what Buddy remembers ───
+
+/** Urgent alerts the caregiver has not read yet: shown as a banner on the Overview. */
+export const openUrgent = (alerts) => (alerts || []).filter((a) => a.level === 'urgent' && a.status === 'new');
+
+/** Where an alert came from, as a locale key (null: the word check, no extra line). */
+export const alertSourceKey = (alert) => (alert?.source === 'word_check' ? null : 'grown.look.auto');
+
+/** "From a typed note" / "From answers". */
+export const memorySourceKey = (memory) => (memory?.source === 'answers' ? 'grown.mem.answers' : 'grown.mem.typed');
+
+/** The Overview's line about the step size of new tasks (null when normal). */
+export const stepSizeKey = (size) => (size === 'smaller' ? 'grown.mem.smaller' : size === 'bigger' ? 'grown.mem.bigger' : null);

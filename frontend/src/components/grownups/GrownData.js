@@ -1,12 +1,18 @@
 'use client';
 /**
  * What the Grown-up area needs besides the child's tasks (AppProvider):
- * the child's feedback, the notifications, and whether a caregiver PIN is
- * set. Also re-checks open safety checks, which the backend finishes by itself.
+ * the child's feedback, the notifications, whether a caregiver PIN is set,
+ * notes from the child that need a look (alerts) and what Buddy remembers.
+ * Alerts and memories come in the caregiver's language, so they load again
+ * when it changes. Also re-checks open safety checks, which the backend
+ * finishes by itself.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/components/app/AppProvider';
-import { getChildFeedback, getNotifications, getCaregiverPinStatus, markAllNotificationsRead } from '@/lib/api';
+import {
+  getChildFeedback, getNotifications, getCaregiverPinStatus, markAllNotificationsRead, getChildAlerts, getMemories,
+} from '@/lib/api';
+import { useLanguage } from '@/i18n';
 import { safetyOpen } from '@/lib/steps';
 
 const GrownContext = createContext(null);
@@ -21,6 +27,9 @@ export default function GrownData({ children }) {
   const [feedback, setFeedback] = useState({ status: 'loading', list: [] });
   const [notes, setNotes] = useState({ status: 'loading', list: [] });
   const [pin, setPin] = useState(null); // true | false | null (unknown)
+  const [alerts, setAlerts] = useState({ status: 'loading', list: [], helplines: '' });
+  const [memories, setMemories] = useState({ status: 'loading', items: [], stepSize: 'normal' });
+  const lang = useLanguage();
 
   const loadFeedback = useCallback(async () => {
     if (!childId) { setFeedback({ status: 'ready', list: [] }); return; }
@@ -48,7 +57,31 @@ export default function GrownData({ children }) {
     }
   }, [app.getToken]);
 
+  const loadAlerts = useCallback(async () => {
+    if (!childId) { setAlerts({ status: 'ready', list: [], helplines: '' }); return; }
+    try {
+      const r = await getChildAlerts(app.getToken, childId);
+      setAlerts({ status: 'ready', list: r?.alerts || [], helplines: r?.helplines || '' });
+    } catch (err) {
+      console.warn('Could not load the notes that need a look:', err.message);
+      setAlerts((a) => ({ ...a, status: 'error' }));
+    }
+  }, [app.getToken, childId]);
+
+  const loadMemories = useCallback(async () => {
+    if (!childId) { setMemories({ status: 'ready', items: [], stepSize: 'normal' }); return; }
+    try {
+      const r = await getMemories(app.getToken, childId);
+      setMemories({ status: 'ready', items: r?.items || [], stepSize: r?.step_size || 'normal' });
+    } catch (err) {
+      console.warn('Could not load what Buddy remembers:', err.message);
+      setMemories((m) => ({ ...m, status: 'error' }));
+    }
+  }, [app.getToken, childId]);
+
   useEffect(() => { loadFeedback(); }, [loadFeedback]);
+  // `lang`: the backend writes alerts' helplines and memories in the caregiver's saved language.
+  useEffect(() => { loadAlerts(); loadMemories(); }, [loadAlerts, loadMemories, lang]);
   useEffect(() => { loadNotes(); loadPin(); }, [loadNotes, loadPin]);
 
   // A task waiting for its safety check: ask again every 30 s until it is done.
@@ -59,6 +92,10 @@ export default function GrownData({ children }) {
     const id = setInterval(() => { refresh(); loadNotes(); }, SAFETY_POLL_MS);
     return () => clearInterval(id);
   }, [waiting, refresh, loadNotes]);
+
+  // A new urgent note arrives as a notification: load the alerts with it.
+  const worryCount = notes.list.filter((n) => n.message_key === 'notify.msg.CHILD_WORRY').length;
+  useEffect(() => { if (worryCount) loadAlerts(); }, [worryCount, loadAlerts]);
 
   // Read marks are saved per reader on the backend (each notification has `read`).
   const read = useMemo(() => new Set(notes.list.filter((n) => n.read).map((n) => String(n.id))), [notes.list]);
@@ -75,7 +112,9 @@ export default function GrownData({ children }) {
   }, [app.getToken]);
 
   const value = useMemo(() => ({
-    feedback, notes, pin, read, readError, loadFeedback, loadNotes, loadPin, markAllRead,
-  }), [feedback, notes, pin, read, readError, loadFeedback, loadNotes, loadPin, markAllRead]);
+    feedback, notes, pin, read, readError, alerts, memories,
+    loadFeedback, loadNotes, loadPin, markAllRead, loadAlerts, loadMemories,
+  }), [feedback, notes, pin, read, readError, alerts, memories,
+    loadFeedback, loadNotes, loadPin, markAllRead, loadAlerts, loadMemories]);
   return <GrownContext.Provider value={value}>{children}</GrownContext.Provider>;
 }
