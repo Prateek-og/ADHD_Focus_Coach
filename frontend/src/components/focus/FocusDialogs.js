@@ -19,11 +19,13 @@ export function StuckDialog({ open, onClose, onPick }) {
   );
 }
 
-export function IdleDialog({ open, onResume, onBreak, breaksLeft }) {
+/** "Still there?": Buddy's still_there line (from the line pack, else fixed), then the question. */
+export function IdleDialog({ open, onResume, onBreak, breaksLeft, line, mood = 'wave' }) {
   const t = useT();
   return (
     <Dialog open={open} onClose={onResume} title={t('session.idleTitle')}>
-      <div className="dlg-buddy"><Buddy mood="rest" size={110} /></div>
+      <div className="dlg-buddy"><Buddy mood={mood} size={110} /></div>
+      {line && <p className="dlg-text">{line}</p>}
       <p className="dlg-text">{t('session.idleBody')}</p>
       <button type="button" className="cta cta-primary cta--60 w100" onClick={onResume}>{t('session.idleResume')}</button>
       {breaksLeft !== 0 && (

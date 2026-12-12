@@ -2,15 +2,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MOODS, MOOD_NUMBER, safeMood } from '../src/lib/buddyMoods.js';
+import { MOODS, RIVE_MOODS, safeMood, svgMoodFor } from '../src/lib/buddyMoods.js';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-test('seven moods, numbered 0 to 6 for the Rive "mood" input', () => {
+test('seven SVG moods; the Rive mood numbers 0 to 7 from the API map onto them', () => {
   assert.deepEqual(MOODS, ['idle', 'wave', 'focus', 'cheer', 'encourage', 'think', 'rest']);
-  assert.equal(MOOD_NUMBER.idle, 0);
-  assert.equal(MOOD_NUMBER.rest, 6);
   assert.equal(safeMood('dance'), 'idle');
+  assert.deepEqual(RIVE_MOODS, ['idle', 'encouraging', 'happy', 'celebrate', 'thinking', 'supportive', 'calm', 'wave']);
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map(svgMoodFor),
+    ['idle', 'encourage', 'cheer', 'cheer', 'think', 'encourage', 'rest', 'wave']);
+  for (const bad of [8, -1, 2.5, '3', null]) assert.equal(svgMoodFor(bad), 'idle');
+  for (const n of [0, 1, 2, 3, 4, 5, 6, 7]) assert.ok(MOODS.includes(svgMoodFor(n)));
 });
 
 test('the SVG draws every mood and holds no words (English and Hindi share it)', () => {

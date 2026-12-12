@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   getTask, getTaskSteps, getFocusState, startFocus, letsGo,
-  completeStep, handleStuck, takeBreak, resumeFocus,
+  completeStep, handleStuck, takeBreak, resumeFocus, getBuddyLines,
 } from '@/lib/api';
 import { apiDate } from '@/lib/dates';
 import { httpStatus, isNotFound } from '@/lib/devErrors';
@@ -23,7 +23,10 @@ export default function useFocusSession(taskId, getToken) {
   const [steps, setSteps] = useState([]);
   const [fs, setFs] = useState(null); // GET /focus-state
   const [mode, setMode] = useState('work'); // work | stuck | thinking | break
-  const [say, setSay] = useState(null); // a one-off Buddy line (locale key)
+  const [say, setSayKey] = useState(null); // a one-off Buddy line (locale key)
+  const [sayCount, setSayCount] = useState(0); // picks the next line of the pack each time
+  const setSay = useCallback((key) => { setSayKey(key); if (key) setSayCount((n) => n + 1); }, []);
+  const [pack, setPack] = useState(null); // Buddy's lines for this task, if they arrived
   const [busy, setBusy] = useState(false);
   const [idle, setIdle] = useState(false);
   const [activity, setActivity] = useState(0);
@@ -47,7 +50,7 @@ export default function useFocusSession(taskId, getToken) {
     console.error('Focus action failed:', err?.message || err);
     if (isNotFound(err)) setPhase('gone');
     else setSay(line);
-  }, []);
+  }, [setSay]);
 
   // On the way in: the task, its steps, then start or wake the session.
   useEffect(() => {
@@ -68,7 +71,9 @@ export default function useFocusSession(taskId, getToken) {
         if (off) return;
         setFs(state);
         if (code(state.focus_state) === 'COMPLETED') { setPhase('finished'); return; }
-        setMode(code(state.focus_state) === 'BREAK' ? 'break' : 'work');
+        const onBreak = code(state.focus_state) === 'BREAK';
+        setMode(onBreak ? 'break' : 'work');
+        if (!onBreak) setSay('session.line.start');
         setPhase('ready');
       } catch (err) {
         if (off) return;
@@ -77,7 +82,17 @@ export default function useFocusSession(taskId, getToken) {
       }
     })();
     return () => { off = true; };
-  }, [getToken, taskId]);
+  }, [getToken, taskId, setSay]);
+
+  // Buddy's lines for this task, in the background: the fixed lines show until they arrive.
+  useEffect(() => {
+    if (phase !== 'ready') return undefined;
+    let off = false;
+    getBuddyLines(getToken, taskId)
+      .then((p) => { if (!off) setPack(p); })
+      .catch((err) => console.warn('Buddy\'s lines did not load; using the fixed lines:', err.message));
+    return () => { off = true; };
+  }, [phase, getToken, taskId]);
 
   // One clock for everything: the step timer runs only while working.
   const running = phase === 'ready' && !allDone && !idle && (mode === 'work' || mode === 'stuck');
@@ -206,7 +221,7 @@ export default function useFocusSession(taskId, getToken) {
   const breakFromIdle = () => { setIdle(false); toggleBreak(); };
 
   return {
-    phase, task, steps, fs, cur, mode, say, busy, idle, allDone,
+    phase, task, steps, fs, cur, mode, say, sayCount, pack, busy, idle, allDone,
     left, total, breakLeft, breaksLeft,
     completeCurrent, finishAll, askStuck, stuckHelped, toggleBreak, wake, breakFromIdle,
     openCount: steps.filter((s) => !stepDone(s)).length,

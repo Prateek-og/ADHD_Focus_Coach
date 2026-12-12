@@ -42,15 +42,25 @@ export function leftText(left, onBreak = false) {
   return n === 1 ? { key: 'session.minuteLeft' } : { key: 'session.minutesLeft', vars: { n } };
 }
 
+/** One-off lines that belong to a moment of Buddy's line pack (src/lib/buddyLines.js). */
+const SAY_MOMENT = { 'session.line.start': 'task_start', 'session.line.stepDone': 'step_done' };
+
 /**
  * Buddy's mood and line for what is happening now. `say` is a one-off line
- * (a step done, help received, a failure) that wins over the usual one.
+ * (the start, a step done, help received, a failure) that wins over the usual
+ * one. `moment` is set where the task's line pack has a line instead
+ * (start, step done, break); the other lines stay fixed.
  */
 export function buddyState({ mode, say = null, timeUp = false, breakOver = false, allDone = false }) {
   if (mode === 'thinking') return { mood: 'think', line: 'session.line.thinking' };
-  if (mode === 'break') return { mood: 'rest', line: breakOver ? 'session.line.breakOver' : 'session.line.break' };
+  if (mode === 'break') {
+    return breakOver ? { mood: 'rest', line: 'session.line.breakOver' } : { mood: 'rest', line: 'session.line.break', moment: 'break' };
+  }
   if (mode === 'stuck') return { mood: 'think', line: say || 'session.line.smaller' };
-  if (say) return { mood: say === 'session.line.stepDone' ? 'cheer' : 'encourage', line: say };
+  if (say && SAY_MOMENT[say]) {
+    return { mood: say === 'session.line.stepDone' ? 'cheer' : 'encourage', line: say, moment: SAY_MOMENT[say] };
+  }
+  if (say) return { mood: 'encourage', line: say };
   if (allDone) return { mood: 'cheer', line: 'session.line.allDone' };
   if (timeUp) return { mood: 'encourage', line: 'session.line.timeUp' };
   return { mood: 'focus', line: 'session.line.work' };

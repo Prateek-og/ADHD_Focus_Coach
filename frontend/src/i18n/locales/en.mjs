@@ -230,6 +230,8 @@ const en = {
   'session.line.breakOver': 'Break time is up. Come back when you are ready.',
   'session.line.timeUp': 'Time is up. No rush. Finish this step when you can.',
   'session.line.stepDone': 'Well done! On to the next step.',
+  'session.line.start': 'Let us start with one small step.',
+  'session.line.stillThere': 'I am right here. Carry on whenever you like.',
   'session.line.allDone': 'All steps done. Press “I am done”.',
   'session.line.breakUsed': 'You have had all your breaks for this task. Let us do one small step.',
   'session.line.noSteps': 'This task has no steps yet. Ask a grown-up to make them.',
@@ -254,6 +256,8 @@ const en = {
 
   // Phase 3: Done
   'done.title': 'You finished it!',
+  'done.line.taskDone': 'The task is finished! Great work!',
+  'done.line.hardDay': 'That was a hard one, and you kept trying. That matters a lot.',
   'done.pointsEarned': '{n} points earned',
   'done.question': 'How did it feel?',
   'done.feel.SUPER_EASY': 'Easy',

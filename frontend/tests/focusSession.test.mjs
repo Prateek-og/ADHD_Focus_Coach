@@ -48,7 +48,7 @@ test('Buddy has a mood from the design for every moment', () => {
   assert.deepEqual(buddyState({ mode: 'work' }), { mood: 'focus', line: 'session.line.work' });
   assert.equal(buddyState({ mode: 'thinking' }).mood, 'think');
   assert.equal(buddyState({ mode: 'stuck' }).line, 'session.line.smaller');
-  assert.deepEqual(buddyState({ mode: 'break' }), { mood: 'rest', line: 'session.line.break' });
+  assert.deepEqual(buddyState({ mode: 'break' }), { mood: 'rest', line: 'session.line.break', moment: 'break' });
   assert.equal(buddyState({ mode: 'break', breakOver: true }).line, 'session.line.breakOver');
   assert.equal(buddyState({ mode: 'work', timeUp: true }).line, 'session.line.timeUp');
   assert.equal(buddyState({ mode: 'work', allDone: true }).mood, 'cheer');

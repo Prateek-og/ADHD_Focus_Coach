@@ -11,7 +11,8 @@ import Link from 'next/link';
 import Icon from '@/components/Icon';
 import Buddy from '@/components/buddy/Buddy';
 import { SpeechBubble } from '@/components/ui/bits';
-import { getTask, getTaskSteps, submitFeedback } from '@/lib/api';
+import { getBuddyLines, getTask, getTaskSteps, submitFeedback } from '@/lib/api';
+import { doneMoment, lineText, pickLine } from '@/lib/buddyLines';
 import { isNotFound } from '@/lib/devErrors';
 import { isDone } from '@/lib/tasks';
 import { useWide } from '@/lib/useMedia';
@@ -73,6 +74,7 @@ export default function DoneScreen({ taskId }) {
   const look = wornLook(useAvatar(), app.points, app.unlockLevels);
   const [data, setData] = useState({ status: 'loading' });
   const [reply, setReply] = useState(undefined); // undefined: still asking
+  const [pack, setPack] = useState(null); // Buddy's lines: task_done, or hard_day after a hard task
 
   useEffect(() => {
     let off = false;
@@ -82,6 +84,10 @@ export default function DoneScreen({ taskId }) {
         console.error('Could not load the finished task:', err.message);
         if (!off) setData({ status: isNotFound(err) ? 'gone' : 'error' });
       });
+    // Buddy's lines in the background: the fixed line shows until they arrive.
+    getBuddyLines(app.getToken, taskId)
+      .then((p) => { if (!off) setPack(p); })
+      .catch((err) => console.warn('Buddy\'s lines did not load; using the fixed line:', err.message));
     return () => { off = true; };
   }, [app.getToken, taskId]);
 
@@ -102,14 +108,17 @@ export default function DoneScreen({ taskId }) {
   }
 
   const points = taskPoints(data.task, data.steps);
+  const cheer = pickLine(pack, doneMoment(pack), data.task.id);
   const r = reply === undefined ? null : replyFor(reply);
   const onSent = (answer) => { setReply(answer); app.refresh(); };
 
   return (
     <main className={`done ${wide ? 'done--wide' : 'done--narrow'}`}>
       <div className="done-hero">
-        <Buddy mood="cheer" size={wide ? 240 : 150} character={look.character} accessory={look.accessory} />
+        <Buddy mood={cheer.mood} size={wide ? 240 : 150} character={look.character} accessory={look.accessory} />
         <h1 className="done-title">{t('done.title')}</h1>
+        {/* Only when the question is still open: the reply below replaces it. */}
+        {!r && <SpeechBubble tail="top" size={wide ? 'md' : 'sm'} live>{lineText(t, cheer)}</SpeechBubble>}
         <div className="done-meta">
           <span className="done-task">{data.task.title}</span>
           <span className="points-pill">

@@ -289,6 +289,18 @@ export async function letsGo(getToken, taskId) {
   return apiRequest(`/tasks/${taskId}/lets-go`, { getToken, method: "POST" });
 }
 
+// ─── Buddy's lines (child only) ───────────────────────────────
+
+/** GET /tasks/:id/buddy-lines — 3 lines per moment with Rive moods, and task_was_hard */
+export async function getBuddyLines(getToken, taskId) {
+  return apiRequest(`/tasks/${taskId}/buddy-lines`, { getToken });
+}
+
+/** GET /buddy/today — {hard_day, line}: a hard_day line after a hard day */
+export async function getBuddyToday(getToken) {
+  return apiRequest("/buddy/today", { getToken });
+}
+
 // ─── Feedback endpoints ───────────────────────────────────────
 
 /** POST /tasks/:id/feedback — child submits post-task feedback */

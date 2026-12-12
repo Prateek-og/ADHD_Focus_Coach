@@ -230,6 +230,8 @@ const hi = {
   'session.line.breakOver': 'विराम का समय पूरा हुआ। जब तैयार हो, तब लौट आओ।',
   'session.line.timeUp': 'समय पूरा हुआ। कोई जल्दी नहीं। जब हो सके, यह कदम पूरा करो।',
   'session.line.stepDone': 'शाबाश! अब अगला कदम।',
+  'session.line.start': 'चलो, पहला छोटा कदम शुरू करो।',
+  'session.line.stillThere': 'मैं यहीं हूँ। जब मन हो, फिर से शुरू करो।',
   'session.line.allDone': 'सारे कदम पूरे! अब “मेरा काम हो गया” दबाओ।',
   'session.line.breakUsed': 'इस काम के सारे विराम हो चुके हैं। चलो, एक छोटा कदम करते हैं।',
   'session.line.noSteps': 'इस काम के कदम अभी नहीं बने हैं। किसी बड़े से उन्हें बनाने के लिए कहो।',
@@ -254,6 +256,8 @@ const hi = {
 
   // Phase 3: Done
   'done.title': 'तुमने कर दिखाया!',
+  'done.line.taskDone': 'काम पूरा हो गया! शाबाश!',
+  'done.line.hardDay': 'यह काम मुश्किल था, फिर भी कोशिश जारी रही। यह बहुत बड़ी बात है।',
   'done.pointsEarned': '{n} अंक मिले',
   'done.question': 'कैसा लगा?',
   'done.feel.SUPER_EASY': 'आसान',

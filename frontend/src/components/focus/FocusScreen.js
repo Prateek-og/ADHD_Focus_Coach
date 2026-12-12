@@ -13,6 +13,7 @@ import Link from 'next/link';
 import Icon from '@/components/Icon';
 import Buddy from '@/components/buddy/Buddy';
 import { SpeechBubble } from '@/components/ui/bits';
+import { lineText, pickLine } from '@/lib/buddyLines';
 import { useWide } from '@/lib/useMedia';
 import { useAvatar, wornLook } from '@/lib/avatar';
 import { clockText } from '@/lib/focusTimer';
@@ -56,9 +57,12 @@ export default function FocusScreen({ taskId }) {
   const onBreak = f.mode === 'break';
   const lt = leftText(f.left, onBreak);
   const big = onBreak ? clockText(f.breakLeft) : t(lt.key, lt.vars);
-  const buddy = buddyState({
+  const state = buddyState({
     mode: f.mode, say: f.say, timeUp: f.left <= 0, breakOver: onBreak && f.breakLeft <= 0, allDone: f.allDone,
   });
+  // Start, step done and break use the task's line pack once it has arrived.
+  const buddy = state.moment && f.pack ? pickLine(f.pack, state.moment, f.sayCount) : { mood: state.mood, key: state.line };
+  const stillThere = pickLine(f.pack, 'still_there', f.sayCount);
 
   const pressDone = () => {
     if (f.allDone) toDone();
@@ -102,7 +106,8 @@ export default function FocusScreen({ taskId }) {
   const dialogs = (
     <>
       <StuckDialog open={stuckOpen} onClose={() => setStuckOpen(false)} onPick={(r) => { setStuckOpen(false); f.askStuck(r); }} />
-      <IdleDialog open={f.idle && !stuckOpen && !finishOpen} onResume={f.wake} onBreak={f.breakFromIdle} breaksLeft={f.breaksLeft} />
+      <IdleDialog open={f.idle && !stuckOpen && !finishOpen} onResume={f.wake} onBreak={f.breakFromIdle} breaksLeft={f.breaksLeft}
+        line={lineText(t, stillThere)} mood={stillThere.mood} />
       <FinishDialog
         open={finishOpen} openCount={f.openCount} onClose={() => setFinishOpen(false)}
         onYes={async () => { setFinishOpen(false); if (await f.finishAll()) toDone(); }}
@@ -110,7 +115,7 @@ export default function FocusScreen({ taskId }) {
     </>
   );
 
-  const bubble = <SpeechBubble size={wide ? 'md' : 'xs'} live>{t(buddy.line)}</SpeechBubble>;
+  const bubble = <SpeechBubble size={wide ? 'md' : 'xs'} live>{lineText(t, buddy)}</SpeechBubble>;
 
   if (wide) {
     return (

@@ -13,7 +13,7 @@
  *        buddy is decoration and hidden from screen readers.
  *
  * Phase 5 swaps BuddySvg for the Rive file: one state machine with a number
- * input "mood" (MOOD_NUMBER in src/lib/buddyMoods.js) and a trigger "tap". Screens only use this
+ * input "mood" (RIVE_MOODS in src/lib/buddyMoods.js) and a trigger "tap". Screens only use this
  * component, so nothing else changes then.
  */
 import BuddySvg from './BuddySvg';
@@ -21,7 +21,7 @@ import RiveCharacter from './RiveCharacter';
 import { getCollectible, isAccessoryAllowed } from '@/lib/collectibles';
 import { safeMood as toMood } from '@/lib/buddyMoods';
 
-export { MOODS, MOOD_NUMBER } from '@/lib/buddyMoods';
+export { MOODS, RIVE_MOODS } from '@/lib/buddyMoods';
 
 export default function Buddy({ mood = 'idle', size = 120, accessory = 'none', character = 'buddy', label, className = '' }) {
   const safeMood = toMood(mood);
