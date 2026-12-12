@@ -131,7 +131,7 @@ $env:PYTHONIOENCODING='utf-8'
 .\.venv\Scripts\python.exe -m pytest tests -q
 ```
 
-Expected: **16 passed, 1 skipped** (the skip is the device-router test; see §7).
+Expected: **629 passed**.
 
 `tests/conftest.py` stubs:
 - `app.services.ai_service.get_ai_provider` → deterministic offline provider
@@ -139,13 +139,6 @@ Expected: **16 passed, 1 skipped** (the skip is the device-router test; see §7)
 
 Tests that touch Redis use unique IDs/keys so repeated runs stay isolated.
 
-Contract-only tests (Phase 1):
-
-```powershell
-.\.venv\Scripts\python.exe -m pytest tests/test_contracts.py -q
-```
-
-Expected: **5 passed**.
 
 ### Frontend checks
 
@@ -251,4 +244,4 @@ Forbidden combinations:
 7. Overlay each allowed accessory and confirm alignment.
 8. Verify restrictions: Snek = none, Robo = no glasses, Sobo = no cap.
 9. Open Progress: summaries/streaks come from the backend, not mock data.
-10. Run §5 commands; expect green lint, green build, 16 passed / 1 skipped.
+10. Run §5 commands; expect green lint, green build, 629 passed.

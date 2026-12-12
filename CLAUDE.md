@@ -44,6 +44,11 @@ Frontend map (Phase 3, v2 design in `docs/design/v2/`): routes in `src/app/(app)
 (one data loader) and `AppGate` (role check). Child screens are in `src/components/{today,focus,done,me,market,lock}`,
 the caregiver's Grown-up area (Overview `/`, Tasks, Settings) in `src/components/grownups`. One `Buddy` component
 (`src/components/buddy/Buddy.js`, `mood` prop). Laptop layout at 1024 px and wider, mobile layout below.
+Phase 4 additions: Buddy's lines per task (`src/lib/buddyLines.js`; the API sends Rive mood numbers,
+`svgMoodFor()` in `src/lib/buddyMoods.js` maps them to today's SVG moods), the Done note box and "What helped?"
+(`src/lib/doneScreen.js`), and on the Overview the urgent-note banner, "Worth a look" and "What your buddy
+remembers" (`grownups/ChildNotes.js`) and "This week" (`grownups/WeeklyNotes.js`). The avatar store is
+`src/lib/avatar.js` (saved per child on the API).
 
 Request flow: browser → `NEXT_PUBLIC_API_URL` (FastAPI :8001) with a Clerk
 Bearer token → Clerk JWKS verification → Postgres; Redis optional; AI calls go
@@ -74,8 +79,8 @@ npm install                                  # first time only
 npm run dev                                  # http://localhost:3000
 
 # Tests
-cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 195 passed (README's "16 passed" is stale)
-cd frontend; npm test; npm run check:i18n                    # 119 passed; language check
+cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 629 passed
+cd frontend; npm test; npm run check:i18n                    # 145 passed; language check
 # One-time: sh scripts/install-hooks.sh  -> the pre-commit hook runs scripts/verify.sh
 # (backend + frontend tests, language check, lint) and blocks the commit on failure.
 ```
@@ -135,21 +140,16 @@ down: reset a child's in the Grown-up area (Settings), the caregiver's in the Cl
 - Don't invent credentials. Ask.
 - Schema changes go through Alembic only. Run `alembic check` after model changes.
 
-## Phase 4 backlog (backend gaps found while building Phase 3)
+## Phase 4 (done on `rebuild/phase-4-ai-buddy`, 2026-12-13)
 
-The Phase 3 frontend works around these; each needs a backend change.
-
-- **Unlock levels in the backend.** Market unlock points live only in `frontend/src/lib/collectibles.js`
-  (cap 0, bow 0, glasses 200, scarf 300).
-- **A per-day task list.** Today and Overview show all of the child's tasks, finished ones included;
-  the API has no "tasks for this day".
-- **Avatar and accessories saved per child.** Now in the browser only (`focus-buddy-avatar` and related keys).
-- **Notification read marks.** Now in the browser only (`focus-buddy-read-notes`); no "mark read" endpoint.
-- **The caregiver's own language saved.** Now in the browser only (`focus-buddy-caregiver-language`).
-- **Protection against duplicate feedback.** The same task's feedback can be sent twice.
-- **Use the difficulty answer to adjust future steps.** Done asks one question (`task_difficulty`);
-  nothing uses the answer yet, so Buddy's reply doesn't promise smaller steps. Phase 4 also brings back
-  personalisation (the old "what the coach learned" chips and the dropped feedback questions).
+The Phase 3 backlog is on the API: unlock levels (`GET /children/{id}/market`), today's tasks
+(`GET /tasks?day=today`), the avatar per child, notification read marks, the caregiver's language
+(`PATCH /auth/me`), one feedback per task (a repeat returns the first, 200) and the difficulty answer
+setting the step size of new tasks. Plus: Buddy's AI lines per task, the child's Done note with a fixed
+word check and urgent/watch alerts for the caregiver, Buddy's memories (from typed notes and answers;
+the caregiver can delete them) and weekly notes for the caregiver. Plan: `docs/phase-4-plan.md`.
+Old browser keys (`focus-buddy-avatar`, `focus-buddy-read-notes`, `focus-buddy-caregiver-language`) are
+moved to the API once and then removed.
 
 ## Phase 5 notes
 
@@ -170,7 +170,8 @@ Every file has the same contract:
   numbers in Phase 5 (to decide then; for example think → 4 thinking, rest → 6 calm, wave → 7 wave).
 
 **Accessory rule:** cap and glasses can be worn together, but only one neck item (scarf or bow) at a time.
-The app today stores a single accessory (`focus-buddy-avatar`, `src/lib/avatar.js`), so this needs a change.
+The API already saves a list of accessories per child (at most 4); the web app still wears one at a time
+(`src/lib/avatar.js`), so the app side needs this change.
 
 **Rive console warning:** the current companions log "No `stateMachine` was specified, so the artboard's first
 linear animation is playing by default". The new files avoid it by passing `stateMachine: 'BuddySM'`.
@@ -218,9 +219,8 @@ Data / UI
     `src/lib/dates.js` `apiDate()`. Use it for every API date.
 14b. Clerk's forms follow the app language (`clerk-hi.mjs`: Clerk's `hi-IN` plus our corrections).
     Only Clerk's own footer ("Secured by", "Development mode") and some icon labels stay English.
-14c. Avatar, accessory, notification "read" marks and the caregiver's own language are stored only in the
-    browser and shared by everyone on that device (see the Phase 4 backlog). Points and streak
-    come from the backend; a finished task's reward points are included.
+14c. ~~Avatar, read marks and the caregiver's language stored only in the browser~~ Fixed (Phase 4): saved on
+    the API. Points and streak come from the backend; a finished task's reward points are included.
 14d. ~~Streak days are UTC days~~ Fixed: days in Asia/Kolkata (`app/algorithms/streak.py`, `indiaDay`).
     The daily AI limit still counts UTC days (it resets at 05:30 in India).
 14e. When Gemini is overloaded (503) the fixed fallback lines are used within `AI_TIMEOUT_SECONDS` per call.

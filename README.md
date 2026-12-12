@@ -140,20 +140,15 @@ uvicorn, so the Supabase schema is migrated before the API accepts traffic.
 cd ADHD_Focus_Coach\backend
 $env:PYTHONIOENCODING='utf-8'
 .\.venv\Scripts\python.exe -m pytest tests -q
-# expected: 16 passed, 1 skipped
-
-# Contract tests only
-.\.venv\Scripts\python.exe -m pytest tests/test_contracts.py -q
-# expected: 5 passed
+# expected: 629 passed
 
 # Frontend
 cd ..\frontend
+npm test          # expected: 145 passed
+npm run check:i18n  # expected: language check passed (English and formal Hindi only)
 npm run lint      # expected: no errors
 npm run build     # expected: compiled successfully
 ```
-
-The single skipped test is the device-router test; the device router is
-intentionally disabled until that module is integrated.
 
 > **Stop `npm run dev` before running `npm run build`.** Both share `.next`, and
 > building during dev corrupts the dev cache — React stops hydrating, Clerk
