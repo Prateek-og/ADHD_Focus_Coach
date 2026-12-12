@@ -104,3 +104,17 @@ def test_nothing_personal_reaches_gemini_safety_recheck(db: Session, child: Chil
     db.commit()
     assert recheck_open_tasks(db) == 1
     _assert_nothing_personal(sent_to_ai, child)
+
+
+def test_nothing_personal_reaches_gemini_buddy_lines(client: TestClient, child_user: User,
+                                                     child: Child, db: Session, sent_to_ai):
+    task = _child_with_personal_task(db, child)
+    task.safety_status = "passed"
+    task.steps_source = "manual"  # so the input check runs too
+    db.add(TaskStep(task_id=task.id, position=1, description="Ask Doe for Alex's book",
+                    estimated_minutes=2, status=TaskStepStatus.PENDING))
+    db.commit()
+    r = client.get(f"/tasks/{task.id}/buddy-lines", headers=make_auth_header(child_user.clerk_user_id))
+    assert r.status_code == 200
+    _assert_nothing_personal(sent_to_ai, child)
+    assert any("You are Buddy" in text for text in sent_to_ai)

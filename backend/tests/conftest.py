@@ -183,10 +183,37 @@ def mock_redis_and_queues(monkeypatch):
 # AI Provider and Guardrails Mock
 # ---------------------------------------------------------------------------
 
+AI_BUDDY_LINES = {
+    "en": {
+        "task_start": [("You can do this, one bit at a time.", 1), ("Off we go!", 7), ("Small steps win.", 2)],
+        "step_done": [("Nice work on that step!", 2), ("One more done!", 2), ("Keep it up!", 1)],
+        "break": [("Breathe in, breathe out.", 6), ("Stretch your arms up high.", 6), ("Sip some water.", 6)],
+        "still_there": [("Hello again! I am still here.", 7), ("Whenever you are ready.", 5), ("One tiny part now.", 5)],
+        "task_done": [("Hooray, all finished!", 3), ("What a great effort!", 3), ("You finished it!", 2)],
+        "hard_day": [("Tough tasks take courage.", 5), ("You kept trying. Well done.", 5), ("Time to rest now.", 6)],
+    },
+    "hi": {
+        "task_start": [("धीरे-धीरे सब हो जाएगा।", 1), ("चलो, शुरू करो!", 7), ("छोटे कदम, बड़ी जीत।", 2)],
+        "step_done": [("उस कदम पर बढ़िया काम!", 2), ("एक और कदम पूरा!", 2), ("ऐसे ही आगे बढ़ो!", 1)],
+        "break": [("गहरी साँस लो।", 6), ("हाथ ऊपर करके खिंचाव करो।", 6), ("थोड़ा पानी पियो।", 6)],
+        "still_there": [("नमस्ते! मैं अभी भी यहीं हूँ।", 7), ("जब मन हो, तब शुरू करो।", 5), ("बस एक छोटा हिस्सा करो।", 5)],
+        "task_done": [("वाह, सब पूरा हुआ!", 3), ("बहुत अच्छी मेहनत!", 3), ("काम पूरा हो गया!", 2)],
+        "hard_day": [("मुश्किल काम में हिम्मत लगती है।", 5), ("कोशिश जारी रही। शाबाश!", 5), ("अब आराम का समय है।", 6)],
+    },
+}
+
+
+def ai_line_pack(language: str) -> dict:
+    return {moment: [{"text": t, "mood": m} for t, m in lines]
+            for moment, lines in AI_BUDDY_LINES[language].items()}
+
+
 class DeterministicAIProvider:
     """Offline, deterministic AI provider for tests: no Gemini network calls."""
 
     def generate_json(self, system_prompt: str, user_prompt: str) -> dict:
+        if "You are Buddy" in system_prompt:
+            return ai_line_pack("hi" if "Devanagari" in system_prompt else "en")
         if "Simplify and clarify" in system_prompt or "refin" in system_prompt.lower():
             return {
                 "description": "Try one small, clear part of the step",

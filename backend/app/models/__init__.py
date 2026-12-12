@@ -18,6 +18,7 @@ from app.models.progress import ProgressSnapshot
 from app.models.ai_usage_daily import AIUsageDaily
 from app.models.ai_usage_child_daily import AIUsageChildDaily
 from app.models.notification_read import NotificationRead
+from app.models.buddy_line_pack import BuddyLinePack
 
 __all__ = [
     "TelemetryEvent",
@@ -40,4 +41,5 @@ __all__ = [
     "AIUsageDaily",
     "AIUsageChildDaily",
     "NotificationRead",
+    "BuddyLinePack",
 ]

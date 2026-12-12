@@ -19,7 +19,7 @@ from app.models.ai_usage_daily import AIUsageDaily
 from app.models.task_step import TaskStep, TaskStepStatus
 from app.models.child import Child
 from app.models.child_ai_context import ChildAIContext
-from app.ai import circuit, fallbacks, privacy
+from app.ai import buddy_lines, circuit, fallbacks, privacy
 from app.ai.language import (
     check_language,
     LanguageRuleError,
@@ -647,3 +647,45 @@ class AIService:
             )
 
         return new_steps
+
+    @staticmethod
+    def buddy_line_pack(db: Session, task: Task, child: Child | None, language: str,
+                        recent_hard: bool = False) -> dict | None:
+        """
+        One Gemini call for Buddy's lines for this task (app/ai/buddy_lines.py).
+        None means: use the fallback lines (no AI while the task's own safety
+        check is open, no budget left, Gemini down, or the reply failed).
+        """
+        if child is None or task.safety_status in SafetyStatus.OPEN:
+            return None
+        if not ai_budget.has_left(db, child.id, ai_budget.BUDDY_LINES):
+            return None
+        _, age, names, preferences, _ = AIService._child_context(db, task)
+        steps = [s.description for s in db.execute(
+            select(TaskStep).where(TaskStep.task_id == task.id).order_by(TaskStep.position.asc())
+        ).scalars().all()]
+        user_prompt = buddy_lines.user_prompt(task.title, steps, age, recent_hard, preferences)
+        # Steps the caregiver typed, and tasks from before the safety check,
+        # have not been checked yet.
+        if task.steps_source == "manual" or task.safety_status == SafetyStatus.UNCHECKED:
+            try:
+                if not AIService._input_checked(user_prompt, names):
+                    return None
+            except HTTPException:
+                return None
+        meter = Meter()
+        pack = AIService._generate(
+            "buddy_lines",
+            buddy_lines.system_prompt(),
+            user_prompt,
+            lambda raw: buddy_lines.validate_pack(raw, language),
+            buddy_lines.ai_texts,
+            language,
+            "child",
+            names=names,
+            meter=meter,
+        )
+        if pack is not None:
+            ai_budget.record(db, child.id, ai_budget.BUDDY_LINES, meter)
+            db.commit()
+        return pack

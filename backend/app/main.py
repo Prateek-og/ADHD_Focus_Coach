@@ -10,6 +10,7 @@ from app.api.child_routes import router as child_router
 from app.api.task_routes import router as task_router
 from app.api.feedback_routes import router as feedback_router
 from app.api.market_routes import router as market_router
+from app.api.buddy_routes import router as buddy_router
 from app.api.notification_routes import router as notification_router
 from app.api.progress_routes import router as progress_router
 from app.api.device_routes import router as device_router
@@ -44,6 +45,7 @@ app.include_router(child_router)
 app.include_router(task_router)
 app.include_router(feedback_router)  # Enabled: post-task feedback endpoints
 app.include_router(market_router)
+app.include_router(buddy_router)
 app.include_router(notification_router)
 app.include_router(progress_router)  # Enabled: progress summaries and streaks
 # Keep this disabled until the device module is ready for integration.

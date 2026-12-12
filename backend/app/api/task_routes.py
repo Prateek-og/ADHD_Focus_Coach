@@ -32,6 +32,8 @@ from app.schemas.task import (
 from app.services.task_service import TaskService, tasks_on_day
 from app.services.ai_service import AIService
 from app.services.focus_service import FocusService
+from app.services import buddy_service
+from app.schemas.buddy import BuddyLinePackResponse
 
 router = APIRouter(prefix="/tasks", tags=["Tasks & Focus Execution"])
 
@@ -276,3 +278,25 @@ def lets_go(
     task = verify_task_child_only(db, task_id, child_user)
     updated = FocusService.lets_go(db, task)
     return TaskResponse.model_validate(updated)
+
+
+@router.get("/{task_id}/buddy-lines", response_model=BuddyLinePackResponse)
+def get_buddy_lines(
+    task_id: int,
+    db: Session = Depends(get_db),
+    child_user: User = Depends(require_child_role),
+) -> BuddyLinePackResponse:
+    """
+    Buddy's lines for each moment of this task, with Rive moods. The app
+    fetches this in the background and shows its fixed lines until it arrives.
+    Never an error for AI problems: the fixed lines come back instead.
+    """
+    task = verify_task_child_only(db, task_id, child_user)
+    lines, source, language = buddy_service.line_pack(db, task)
+    return BuddyLinePackResponse(
+        task_id=task.id,
+        language=language,
+        source=source,
+        task_was_hard=buddy_service.task_was_hard(db, task),
+        lines=lines,
+    )
