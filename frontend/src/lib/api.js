@@ -70,6 +70,11 @@ export async function getMe(getToken) {
   return apiRequest("/auth/me", { getToken });
 }
 
+/** PATCH /auth/me — the caregiver saves their own app language ("en" | "hi") */
+export async function updateMe(getToken, updates) {
+  return apiRequest("/auth/me", { getToken, method: "PATCH", body: updates });
+}
+
 // ─── Caregiver PIN (optional, for switching back on a shared device) ──
 
 /** GET /auth/caregiver-pin — {is_set} */
@@ -190,10 +195,16 @@ export async function createTask(getToken, taskData) {
   });
 }
 
-/** GET /tasks?child_id=X — list tasks (caregiver sees all, child sees own) */
-export async function listTasks(getToken, childId = null) {
-  const qs = childId ? `?child_id=${childId}` : "";
-  return apiRequest(`/tasks${qs}`, { getToken });
+/**
+ * GET /tasks?child_id=X&day=YYYY-MM-DD — list tasks (caregiver sees all, child sees own).
+ * With `day` (an India day): that day's tasks, unfinished ones from earlier days included.
+ */
+export async function listTasks(getToken, childId = null, day = null) {
+  const params = new URLSearchParams();
+  if (childId) params.set("child_id", childId);
+  if (day) params.set("day", day);
+  const qs = params.toString();
+  return apiRequest(`/tasks${qs ? `?${qs}` : ""}`, { getToken });
 }
 
 /** GET /tasks/:id — get single task */
@@ -291,7 +302,29 @@ export async function submitFeedback(getToken, taskId, feedbackData) {
 
 // ─── Notification endpoints ───────────────────────────────────
 
-/** GET /notifications — list notifications for current user */
+/** GET /notifications — list notifications for current user (each with `read`) */
 export async function getNotifications(getToken) {
   return apiRequest("/notifications", { getToken });
+}
+
+/** POST /notifications/read-all — mark every notification read for this reader */
+export async function markAllNotificationsRead(getToken) {
+  return apiRequest("/notifications/read-all", { getToken, method: "POST" });
+}
+
+// ─── Market and the buddy's look ──────────────────────────────
+
+/** GET /market — points and accessory unlock levels (a child may leave out child_id) */
+export async function getMarket(getToken, childId = null) {
+  return apiRequest(`/market${childQuery(childId)}`, { getToken });
+}
+
+/** GET /children/:id/avatar — {character, accessories} */
+export async function getAvatar(getToken, childId) {
+  return apiRequest(`/children/${childId}/avatar`, { getToken });
+}
+
+/** PUT /children/:id/avatar — save the buddy's look (403 when an item is still locked) */
+export async function saveAvatar(getToken, childId, avatar) {
+  return apiRequest(`/children/${childId}/avatar`, { getToken, method: "PUT", body: avatar });
 }

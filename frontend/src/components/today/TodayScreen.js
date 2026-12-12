@@ -32,7 +32,7 @@ export default function TodayScreen() {
   const lang = useLanguage();
   const wide = useWide();
   const app = useApp();
-  const avatar = wornLook(useAvatar(), app.points);
+  const avatar = wornLook(useAvatar(), app.points, app.unlockLevels);
   const [picking, setPicking] = useState(false);
 
   const tasks = orderTasks(app.tasks);

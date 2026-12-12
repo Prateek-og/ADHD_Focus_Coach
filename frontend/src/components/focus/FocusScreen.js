@@ -29,7 +29,7 @@ export default function FocusScreen({ taskId }) {
   const app = useApp();
   const router = useRouter();
   const wide = useWide();
-  const look = wornLook(useAvatar(), app.points);
+  const look = wornLook(useAvatar(), app.points, app.unlockLevels);
   const f = useFocusSession(taskId, app.getToken);
   const [stuckOpen, setStuckOpen] = useState(false);
   const [finishOpen, setFinishOpen] = useState(false);

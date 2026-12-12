@@ -3,13 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   taskProgress, latestFeeling, feelingChip, dayHeading, taskForm, taskBody, repeatCode, priorityName,
-  validPin, readMarks, saveReadMarks,
+  validPin,
 } from '../src/lib/grownups.js';
 import en from '../src/i18n/locales/en.mjs';
 import hi from '../src/i18n/locales/hi.mjs';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
-const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 const tr = (dict) => (key, vars = {}) => dict[key].replace(/\{(\w+)\}/g, (_, k) => vars[k]);
 
 test('task progress for the caregiver: done, started or not started', () => {
@@ -61,13 +60,9 @@ test('the task form sends what the backend accepts', () => {
   assert.equal(priorityName(2), 'NORMAL');
 });
 
-test('PIN rule and read marks', () => {
+test('PIN rule', () => {
   assert.ok(validPin('1234') && validPin('123456'));
   assert.ok(!validPin('123') && !validPin('1234567') && !validPin('12a4'));
-  const s = memory();
-  assert.equal(readMarks(s).size, 0);
-  saveReadMarks(s, new Set([1, '2']));
-  assert.deepEqual([...readMarks(s)], ['1', '2']);
 });
 
 test('every caregiver feature from the old dashboard is still there', () => {
@@ -101,10 +96,24 @@ test('every caregiver feature from the old dashboard is still there', () => {
   assert.match(overview, /n\.message_key \? t\(n\.message_key, n\.message_params \|\| \{\}\) : n\.message/);
 });
 
-test('the caregiver\'s language survives a child using the same device', () => {
+test('the caregiver\'s language is saved on the backend and survives a child using the same device', () => {
   const provider = read('../src/components/app/AppProvider.js');
-  assert.match(provider, /localStorage\.getItem\(CAREGIVER_LANG_KEY\)/);
-  assert.match(read('../src/components/grownups/SettingsScreen.js'), /localStorage\.setItem\(CAREGIVER_LANG_KEY, l\)/);
+  assert.match(provider, /setLanguage\(await caregiverLanguage\(token, me\)\)/);
+  assert.match(provider, /updateMe\(token, \{ language: old \}\)/); // the one-time move
+  const settings = read('../src/components/grownups/SettingsScreen.js');
+  assert.match(settings, /await updateMe\(app\.getToken, \{ language: l \}\)/);
+  assert.doesNotMatch(settings, /localStorage/);
+});
+
+test('read marks, unlock levels and today\'s tasks come from the API', () => {
+  const grown = read('../src/components/grownups/GrownData.js');
+  assert.match(grown, /markAllNotificationsRead\(app\.getToken\)/);
+  assert.match(grown, /notes\.list\.filter\(\(n\) => n\.read\)/);
+  assert.doesNotMatch(grown, /localStorage/);
+  const provider = read('../src/components/app/AppProvider.js');
+  assert.match(provider, /listTasks\(token, childId, role === 'child' \? today : null\)/);
+  assert.match(provider, /getMarket\(token, childId\)/);
+  assert.match(read('../src/components/grownups/OverviewScreen.js'), /orderTasks\(app\.todayTasks\)/);
 });
 
 test('caregiver Hindi uses आप, never तुम', () => {

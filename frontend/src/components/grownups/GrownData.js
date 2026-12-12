@@ -6,9 +6,8 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/components/app/AppProvider';
-import { getChildFeedback, getNotifications, getCaregiverPinStatus } from '@/lib/api';
+import { getChildFeedback, getNotifications, getCaregiverPinStatus, markAllNotificationsRead } from '@/lib/api';
 import { safetyOpen } from '@/lib/steps';
-import { readMarks, saveReadMarks } from '@/lib/grownups';
 
 const GrownContext = createContext(null);
 export const useGrown = () => useContext(GrownContext);
@@ -22,7 +21,6 @@ export default function GrownData({ children }) {
   const [feedback, setFeedback] = useState({ status: 'loading', list: [] });
   const [notes, setNotes] = useState({ status: 'loading', list: [] });
   const [pin, setPin] = useState(null); // true | false | null (unknown)
-  const [read, setRead] = useState(() => new Set());
 
   const loadFeedback = useCallback(async () => {
     if (!childId) { setFeedback({ status: 'ready', list: [] }); return; }
@@ -51,7 +49,7 @@ export default function GrownData({ children }) {
   }, [app.getToken]);
 
   useEffect(() => { loadFeedback(); }, [loadFeedback]);
-  useEffect(() => { loadNotes(); loadPin(); setRead(readMarks(localStorage)); }, [loadNotes, loadPin]);
+  useEffect(() => { loadNotes(); loadPin(); }, [loadNotes, loadPin]);
 
   // A task waiting for its safety check: ask again every 30 s until it is done.
   const waiting = app.tasks.some((t) => safetyOpen(t.safety_status));
@@ -62,14 +60,22 @@ export default function GrownData({ children }) {
     return () => clearInterval(id);
   }, [waiting, refresh, loadNotes]);
 
-  const markAllRead = useCallback(() => {
-    const next = new Set([...read, ...notes.list.map((n) => String(n.id))]);
-    saveReadMarks(localStorage, next);
-    setRead(next);
-  }, [read, notes.list]);
+  // Read marks are saved per reader on the backend (each notification has `read`).
+  const read = useMemo(() => new Set(notes.list.filter((n) => n.read).map((n) => String(n.id))), [notes.list]);
+  const [readError, setReadError] = useState(false);
+  const markAllRead = useCallback(async () => {
+    setReadError(false);
+    try {
+      await markAllNotificationsRead(app.getToken);
+      setNotes((n) => ({ ...n, list: n.list.map((x) => ({ ...x, read: true })) }));
+    } catch (err) {
+      console.warn('Could not mark the notifications read:', err.message);
+      setReadError(true);
+    }
+  }, [app.getToken]);
 
   const value = useMemo(() => ({
-    feedback, notes, pin, read, loadFeedback, loadNotes, loadPin, markAllRead,
-  }), [feedback, notes, pin, read, loadFeedback, loadNotes, loadPin, markAllRead]);
+    feedback, notes, pin, read, readError, loadFeedback, loadNotes, loadPin, markAllRead,
+  }), [feedback, notes, pin, read, readError, loadFeedback, loadNotes, loadPin, markAllRead]);
   return <GrownContext.Provider value={value}>{children}</GrownContext.Provider>;
 }

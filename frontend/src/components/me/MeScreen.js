@@ -62,7 +62,7 @@ export default function MeScreen() {
   const app = useApp();
   const wide = useWide();
   const avatar = useAvatar();
-  const look = wornLook(avatar, app.points);
+  const look = wornLook(avatar, app.points, app.unlockLevels);
   const streakLine = app.streak === 1 ? t('today.streak.oneDay') : t('today.streak.days', { n: app.streak });
 
   if (wide) {
@@ -81,7 +81,7 @@ export default function MeScreen() {
               <Buddy mood="idle" size={250} character={look.character} accessory={look.accessory} />
               <div className="me-buddy-title">{t('me.buddy')}</div>
             </section>
-            <div className="me-card"><Closet avatar={avatar} points={app.points} wide /></div>
+            <div className="me-card"><Closet avatar={avatar} points={app.points} levels={app.unlockLevels} wide /></div>
           </div>
           <div className="me-right">
             <div className="me-grid">
@@ -107,7 +107,7 @@ export default function MeScreen() {
           <div className="me-buddy-sub">{pointsText(t, app.points)} · {app.streak ? streakLine : t('today.streak.none')}</div>
         </div>
       </section>
-      <Closet avatar={avatar} points={app.points} />
+      <Closet avatar={avatar} points={app.points} levels={app.unlockLevels} />
       <Rewards points={app.points} />
       <Link href="/lock" className="cta cta-secondary cta--56">
         <Icon name="lock" size={22} />{t('nav.grownups')}

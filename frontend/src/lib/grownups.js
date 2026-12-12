@@ -97,14 +97,10 @@ export function taskBody(form, current = null) {
 /** The backend's PIN rule (app/core/pin.py). */
 export const validPin = (pin) => /^[0-9]{4,6}$/.test(String(pin || ''));
 
-/** Notification read marks: kept in this browser only (the API has no "read"). */
-export const READ_KEY = 'focus-buddy-read-notes';
-export function readMarks(storage) {
-  try { return new Set(JSON.parse(storage.getItem(READ_KEY) || '[]').map(String)); } catch { return new Set(); }
-}
-export function saveReadMarks(storage, ids) {
-  try { storage.setItem(READ_KEY, JSON.stringify([...ids].map(String).slice(-500))); } catch { /* private mode */ }
-}
-
-/** The caregiver's own screen language, kept apart from the child's (shared device). */
-export const CAREGIVER_LANG_KEY = 'focus-buddy-caregiver-language';
+/**
+ * Phase 3 kept these in the browser; the backend has them now (read marks on
+ * each notification, the caregiver's language in GET /auth/me). AppProvider
+ * moves the language once and removes both keys.
+ */
+export const LEGACY_READ_KEY = 'focus-buddy-read-notes';
+export const LEGACY_LANG_KEY = 'focus-buddy-caregiver-language';

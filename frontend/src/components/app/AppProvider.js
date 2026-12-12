@@ -2,7 +2,12 @@
 /**
  * Loads the signed-in account once and shares it with every screen:
  * role, the child (for a child account) or the caregiver's children, the
- * selected child's tasks with their steps, and points and streak.
+ * selected child's tasks with their steps, points and streak, the Market's
+ * unlock levels and the buddy's look.
+ *
+ * Tasks: a child gets today's list (GET /tasks?day=, India day, unfinished
+ * tasks from earlier days included). A caregiver gets every task (Tasks
+ * screen) and `todayTasks` for the Overview.
  *
  * Only real API data is shown. Nothing is invented or kept "locally" when a
  * call fails: the failure is shown and logged.
@@ -10,10 +15,17 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth, useUser } from '@clerk/nextjs';
-import { getMe, listChildren, listTasks, getTaskSteps, getProgressSummary } from '@/lib/api';
+import {
+  getMe, updateMe, listChildren, listTasks, getTaskSteps, getProgressSummary, getMarket, getAvatar, saveAvatar,
+} from '@/lib/api';
 import { uiRoleFor } from '@/lib/accountSwitch';
 import { setLanguage } from '@/i18n';
-import { CAREGIVER_LANG_KEY } from '@/lib/grownups';
+import { LEGACY_LANG_KEY, LEGACY_READ_KEY } from '@/lib/grownups';
+import { indiaDay } from '@/lib/dates';
+import { unlockLevels } from '@/lib/collectibles';
+import {
+  forgetLegacyAvatar, fromApi, initAvatar, isDefault, legacyAvatar, toApi,
+} from '@/lib/avatar';
 
 const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
@@ -26,6 +38,55 @@ const asList = (d) => (Array.isArray(d) ? d : d?.items || d?.tasks || d?.childre
 
 function readSessionRole() {
   try { return JSON.parse(localStorage.getItem(SESSION_KEY))?.role || null; } catch { return null; }
+}
+
+function readStored(key) {
+  try { return localStorage.getItem(key); } catch { return null; } // private mode
+}
+
+function forget(key) {
+  try { localStorage.removeItem(key); } catch { /* private mode */ }
+}
+
+/**
+ * The caregiver's own language, saved on the backend. A value this browser
+ * kept in Phase 3 is moved to the server once (only over the default "en").
+ */
+async function caregiverLanguage(token, me) {
+  let lang = me?.language || 'en';
+  const old = readStored(LEGACY_LANG_KEY);
+  if (old && old !== lang && lang === 'en' && (old === 'en' || old === 'hi')) {
+    try {
+      lang = (await updateMe(token, { language: old }))?.language || old;
+    } catch (err) {
+      console.warn('Could not move the saved language to the server:', err.message);
+      return lang;
+    }
+  }
+  forget(LEGACY_LANG_KEY);
+  forget(LEGACY_READ_KEY); // read marks now come from the API
+  return lang;
+}
+
+/**
+ * The child's buddy look from the backend. For a signed-in child, a look this
+ * browser kept in Phase 3 is moved to the server once, if the server has none.
+ */
+async function loadAvatar(token, childId, role) {
+  let avatar = fromApi(await getAvatar(token, childId));
+  if (role !== 'child') return avatar;
+  const old = legacyAvatar(localStorage);
+  if (old && isDefault(avatar) && !isDefault(old)) {
+    try {
+      avatar = fromApi(await saveAvatar(token, childId, toApi(old)));
+    } catch (err) {
+      // An accessory that is no longer unlocked: keep the character at least.
+      console.warn('Could not move the saved look to the server:', err.message);
+      try { avatar = fromApi(await saveAvatar(token, childId, toApi({ ...old, accessory: 'none' }))); } catch { /* keep default */ }
+    }
+  }
+  forgetLegacyAvatar(localStorage);
+  return avatar;
 }
 
 export default function AppProvider({ children }) {
@@ -44,21 +105,29 @@ export default function AppProvider({ children }) {
     child: null, // {id, name, language, ...}
     children: [], // caregiver only
     tasks: [],
+    todayIds: [], // ids of today's tasks (the same as `tasks` for a child)
     steps: {}, // task id -> steps
     summary: null,
+    unlockLevels: null, // {cap: 0, glasses: 200, ...} from GET /market; null if it did not load
   });
   const [pickedId, setPickedIdState] = useState(null);
   const loadedFor = useRef(null);
 
-  const loadTasks = useCallback(async (childId) => {
-    const tasks = asList(await listTasks(token, childId));
+  const loadTasks = useCallback(async (childId, role) => {
+    const today = indiaDay(new Date());
+    const [list, todayList] = await Promise.all([
+      listTasks(token, childId, role === 'child' ? today : null),
+      role === 'caregiver' ? listTasks(token, childId, today) : Promise.resolve(null),
+    ]);
+    const tasks = asList(list);
+    const todayIds = (todayList ? asList(todayList) : tasks).map((t) => t.id);
     const stepLists = await Promise.all(tasks.map((t) => getTaskSteps(token, t.id).catch((err) => {
       console.warn(`Could not load the steps of task ${t.id}:`, err.message);
       return null;
     })));
     const steps = {};
     tasks.forEach((t, i) => { if (stepLists[i]) steps[t.id] = stepLists[i]; });
-    return { tasks, steps };
+    return { tasks, todayIds, steps };
   }, [token]);
 
   /** quiet: keep the screen as it is while reloading (after an edit). */
@@ -75,24 +144,35 @@ export default function AppProvider({ children }) {
         // A child account always uses the language its caregiver chose.
         if (child?.language) setLanguage(child.language);
       } else {
-        // The caregiver's own language: a child signed in on this device may have changed it.
-        let own = null;
-        try { own = localStorage.getItem(CAREGIVER_LANG_KEY); } catch { /* private mode */ }
-        if (own) setLanguage(own);
+        // The caregiver's own language (a child signed in on this device may have changed the screen's).
+        setLanguage(await caregiverLanguage(token, me));
         kids = asList(await listChildren(token));
         let saved = null;
         try { saved = localStorage.getItem(CHILD_KEY); } catch { /* private mode */ }
         child = kids.find((c) => String(c.id) === saved) || kids[0] || null;
       }
       const childId = role === 'caregiver' ? child?.id ?? null : null;
-      const [{ tasks, steps }, summary] = await Promise.all([
-        child ? loadTasks(childId) : Promise.resolve({ tasks: [], steps: {} }),
+      const [{ tasks, todayIds, steps }, summary, market, avatar] = await Promise.all([
+        child ? loadTasks(childId, role) : Promise.resolve({ tasks: [], todayIds: [], steps: {} }),
         getProgressSummary(token, childId).catch((err) => {
           console.warn('Could not load points and streak:', err.message);
           return null;
         }),
+        child ? getMarket(token, childId).catch((err) => {
+          console.warn('Could not load the Market:', err.message);
+          return null;
+        }) : Promise.resolve(null),
+        child ? loadAvatar(token, child.id, role).catch((err) => {
+          console.warn('Could not load the buddy\'s look:', err.message);
+          return null;
+        }) : Promise.resolve(null),
       ]);
-      setState({ status: 'ready', role, child, children: kids, tasks, steps, summary });
+      // A look that did not load is shown as the default and can't be saved over.
+      initAvatar(avatar, avatar && child ? (a) => saveAvatar(token, child.id, toApi(a)) : null);
+      setState({
+        status: 'ready', role, child, children: kids, tasks, todayIds, steps, summary,
+        unlockLevels: market ? unlockLevels(market) : null,
+      });
     } catch (err) {
       console.error('Could not load the app data:', err.message);
       if (quiet) throw err;
@@ -116,11 +196,11 @@ export default function AppProvider({ children }) {
     const childId = state.role === 'caregiver' ? state.child?.id ?? null : null;
     if (!state.child) return;
     try {
-      const [{ tasks, steps }, summary] = await Promise.all([
-        loadTasks(childId),
+      const [{ tasks, todayIds, steps }, summary] = await Promise.all([
+        loadTasks(childId, state.role),
         getProgressSummary(token, childId).catch(() => null),
       ]);
-      setState((s) => ({ ...s, tasks, steps, summary: summary ?? s.summary }));
+      setState((s) => ({ ...s, tasks, todayIds, steps, summary: summary ?? s.summary }));
     } catch (err) {
       console.warn('Could not refresh the tasks:', err.message);
     }
@@ -149,11 +229,16 @@ export default function AppProvider({ children }) {
     router.replace(url);
   }, [signOut, router]);
 
+  const todayTasks = useMemo(() => {
+    const ids = new Set(state.todayIds);
+    return state.tasks.filter((t) => ids.has(t.id));
+  }, [state.tasks, state.todayIds]);
+
   const value = useMemo(() => ({
-    ...state, getToken: token, load, refresh, pickedId, setPickedId, selectChild, signOutTo,
+    ...state, todayTasks, getToken: token, load, refresh, pickedId, setPickedId, selectChild, signOutTo,
     points: state.summary?.points ?? 0,
     streak: state.summary?.current_streak ?? 0,
-  }), [state, token, load, refresh, pickedId, setPickedId, selectChild, signOutTo]);
+  }), [state, todayTasks, token, load, refresh, pickedId, setPickedId, selectChild, signOutTo]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

@@ -22,7 +22,7 @@ function TodayCard({ onAdd }) {
   const t = useT();
   const app = useApp();
   const grown = useGrown();
-  const tasks = orderTasks(app.tasks);
+  const tasks = orderTasks(app.todayTasks);
   const felt = latestFeeling(grown.feedback.list);
   const done = tasks.filter((x) => taskProgress(x) === 'done').length;
   return (
@@ -129,6 +129,7 @@ function UpdatesCard() {
     <Card title={t('grown.updates')} sub={unread ? t('grown.unread', { n: unread }) : null}
       aside={unread ? <button type="button" className="g-link" onClick={grown.markAllRead}>{t('grown.markRead')}</button> : null}>
       {grown.notes.status === 'error' && <p className="g-note">{t('grown.updatesFailed')}</p>}
+      {grown.readError && <p className="g-note" role="alert">{t('grown.markReadFailed')}</p>}
       {grown.notes.status === 'ready' && !list.length && <p className="g-note">{t('dash.notes.emptyBody')}</p>}
       {list.length > 0 && (
         <ul className="g-list">

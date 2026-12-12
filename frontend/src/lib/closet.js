@@ -1,6 +1,6 @@
 /**
  * Buddy's closet (Me) and the rewards list. Accessories unlock by points
- * (levels in collectibles.js: there are none on the backend) and only those
+ * (`levels` from GET /market, see collectibles.unlockLevels) and only those
  * the chosen character may wear are offered.
  */
 import { getAccessoryCost, isAccessoryAllowed, isAccessoryUnlocked } from './collectibles.js';
@@ -12,17 +12,17 @@ export const CLOSET_ORDER = ['cap', 'scarf', 'glasses', 'bow'];
 export const collectibleOf = (avatar) => (avatar?.character && avatar.character !== 'buddy' ? avatar.character : 'none');
 
 /** What the character can wear right now: allowed for it and unlocked. */
-export function closetItems(avatar, points) {
+export function closetItems(avatar, points, levels) {
   const c = collectibleOf(avatar);
   return CLOSET_ORDER
-    .filter((id) => isAccessoryAllowed(c, id) && isAccessoryUnlocked(id, points))
+    .filter((id) => isAccessoryAllowed(c, id) && isAccessoryUnlocked(id, points, levels))
     .map((id) => ({ id, on: avatar?.accessory === id }));
 }
 
 /** True when the Market still has something this character could wear. */
-export function moreInMarket(avatar, points) {
+export function moreInMarket(avatar, points, levels) {
   const c = collectibleOf(avatar);
-  return CLOSET_ORDER.some((id) => isAccessoryAllowed(c, id) && !isAccessoryUnlocked(id, points));
+  return CLOSET_ORDER.some((id) => isAccessoryAllowed(c, id) && !isAccessoryUnlocked(id, points, levels));
 }
 
 /** Pressing a closet item: put it on, or take it off if it is on. */
@@ -32,10 +32,11 @@ export const toggleWear = (avatar, id) => (avatar?.accessory === id ? 'none' : i
  * One Market card: its price and what its button can do.
  * state: wearing | wear | locked (with `missing` points) | notFor (this character can't wear it)
  */
-export function marketItem(avatar, points, id) {
-  const cost = getAccessoryCost(id);
+export function marketItem(avatar, points, id, levels) {
+  const cost = getAccessoryCost(id, levels);
   if (!isAccessoryAllowed(collectibleOf(avatar), id)) return { id, cost, state: 'notFor' };
-  if (!isAccessoryUnlocked(id, points)) return { id, cost, state: 'locked', missing: cost - (Number(points) || 0) };
+  if (!Number.isFinite(cost)) return { id, cost: null, state: 'unknown' };
+  if (!isAccessoryUnlocked(id, points, levels)) return { id, cost, state: 'locked', missing: cost - (Number(points) || 0) };
   return { id, cost, state: avatar?.accessory === id ? 'wearing' : 'wear' };
 }
 

@@ -7,9 +7,9 @@ import { getCollectible } from '@/lib/collectibles';
 import { closetItems, collectibleOf, moreInMarket, toggleWear } from '@/lib/closet';
 import { setAvatar } from '@/lib/avatar';
 
-export default function Closet({ avatar, points, wide }) {
+export default function Closet({ avatar, points, levels, wide }) {
   const t = useT();
-  const items = closetItems(avatar, points);
+  const items = closetItems(avatar, points, levels);
   const character = getCollectible(collectibleOf(avatar));
   return (
     <section className={`closet${wide ? ' closet--wide' : ''}`} aria-labelledby="closet-title">
@@ -32,7 +32,7 @@ export default function Closet({ avatar, points, wide }) {
       ) : (
         <p className="muted-16">{t('me.closetNone', { name: t(character.nameKey) })}</p>
       )}
-      {moreInMarket(avatar, points) && (
+      {moreInMarket(avatar, points, levels) && (
         <Link href="/market" className="link-btn closet-more"><Icon name="market" size={22} />{t('me.closetMore')}</Link>
       )}
     </section>

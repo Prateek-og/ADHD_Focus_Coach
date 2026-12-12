@@ -25,7 +25,7 @@ export default function LockScreen() {
   const app = useApp();
   const router = useRouter();
   const wide = useWide();
-  const look = wornLook(useAvatar(), app.points);
+  const look = wornLook(useAvatar(), app.points, app.unlockLevels);
   const [pin, setPin] = useState('');
   const [msg, setMsg] = useState({ key: 'lock.enter', error: false });
   const [busy, setBusy] = useState(false);

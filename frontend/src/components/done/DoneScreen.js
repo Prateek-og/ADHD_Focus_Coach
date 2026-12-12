@@ -70,7 +70,7 @@ export default function DoneScreen({ taskId }) {
   const t = useT();
   const app = useApp();
   const wide = useWide();
-  const look = wornLook(useAvatar(), app.points);
+  const look = wornLook(useAvatar(), app.points, app.unlockLevels);
   const [data, setData] = useState({ status: 'loading' });
   const [reply, setReply] = useState(undefined); // undefined: still asking
 

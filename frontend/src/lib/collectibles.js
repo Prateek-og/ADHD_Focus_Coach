@@ -83,12 +83,12 @@ export const COLLECTIBLES = [
 ];
 
 export const ACCESSORIES = [
-  { id: "none", nameKey: "accessory.none.name", icon: "✖️", descriptionKey: "accessory.none.description", unlockPoints: 0 },
-  // Cap and Bow are always free; the rest are earned with focus points.
-  { id: "cap", nameKey: "accessory.cap.name", icon: "🧢", descriptionKey: "accessory.cap.description", unlockPoints: 0 },
-  { id: "glasses", nameKey: "accessory.glasses.name", icon: "👓", descriptionKey: "accessory.glasses.description", unlockPoints: 200 },
-  { id: "scarf", nameKey: "accessory.scarf.name", icon: "🧣", descriptionKey: "accessory.scarf.description", unlockPoints: 300 },
-  { id: "bow", nameKey: "accessory.bow.name", icon: "🎀", descriptionKey: "accessory.bow.description", unlockPoints: 0 },
+  { id: "none", nameKey: "accessory.none.name", icon: "✖️", descriptionKey: "accessory.none.description" },
+  // Unlock levels come from the backend (GET /market, app/core/collectibles.py).
+  { id: "cap", nameKey: "accessory.cap.name", icon: "🧢", descriptionKey: "accessory.cap.description" },
+  { id: "glasses", nameKey: "accessory.glasses.name", icon: "👓", descriptionKey: "accessory.glasses.description" },
+  { id: "scarf", nameKey: "accessory.scarf.name", icon: "🧣", descriptionKey: "accessory.scarf.description" },
+  { id: "bow", nameKey: "accessory.bow.name", icon: "🎀", descriptionKey: "accessory.bow.description" },
 ];
 
 export function getCollectible(id) {
@@ -117,12 +117,27 @@ export function isAccessoryAllowed(collectibleId, accessoryId) {
   return buddy.allowedAccessories.includes(accessoryId);
 }
 
-/** Points needed before an accessory can be worn (cap, bow and none are free). */
-export function getAccessoryCost(accessoryId) {
-  return getAccessory(accessoryId).unlockPoints || 0;
+/**
+ * The unlock levels from GET /market: {cap: 0, glasses: 200, ...}. The
+ * backend owns them (app/core/collectibles.py).
+ */
+export function unlockLevels(market) {
+  const levels = {};
+  for (const item of market?.accessories || []) levels[item.id] = Number(item.unlock_points) || 0;
+  return levels;
+}
+
+/**
+ * Points needed before an accessory can be worn. "none" is always free; an
+ * accessory whose level is unknown (the Market did not load) stays locked.
+ */
+export function getAccessoryCost(accessoryId, levels) {
+  if (!accessoryId || accessoryId === "none") return 0;
+  const cost = levels?.[accessoryId];
+  return Number.isFinite(cost) ? cost : Infinity;
 }
 
 /** Unlock happens automatically as soon as the child has enough points. */
-export function isAccessoryUnlocked(accessoryId, points) {
-  return (Number(points) || 0) >= getAccessoryCost(accessoryId);
+export function isAccessoryUnlocked(accessoryId, points, levels) {
+  return (Number(points) || 0) >= getAccessoryCost(accessoryId, levels);
 }

@@ -7,8 +7,7 @@
 import { useEffect, useState } from 'react';
 import { useT, useLanguage, setLanguage, LANGUAGES, LANGUAGE_NAMES } from '@/i18n';
 import { useApp } from '@/components/app/AppProvider';
-import { updateChild, getChildLogin, removeCaregiverPin } from '@/lib/api';
-import { CAREGIVER_LANG_KEY } from '@/lib/grownups';
+import { updateChild, getChildLogin, removeCaregiverPin, updateMe } from '@/lib/api';
 import { useGrown } from './GrownData';
 import { Field, ErrorLine, PinDialog, ResetPasswordDialog, CredentialsDialog, ConfirmDialog } from './GrownDialogs';
 import { Card, LanguageButtons, Announcer, useSay, AddChildFlow } from './GrownParts';
@@ -165,11 +164,20 @@ function PinCard({ say }) {
 
 function MyLanguageCard({ say }) {
   const t = useT();
+  const app = useApp();
   const lang = useLanguage();
-  const pick = (l) => {
-    try { localStorage.setItem(CAREGIVER_LANG_KEY, l); } catch { /* private mode */ }
+  // Saved on the backend (users.language): weekly notes and alerts use it too.
+  const pick = async (l) => {
+    const before = lang;
     setLanguage(l);
-    say(t('grown.myLang.saved', { lang: LANGUAGE_NAMES[l] }));
+    try {
+      await updateMe(app.getToken, { language: l });
+      say(t('grown.myLang.saved', { lang: LANGUAGE_NAMES[l] }));
+    } catch (err) {
+      console.warn('Could not save the language:', err.message);
+      setLanguage(before);
+      say(t('grown.myLang.failed'));
+    }
   };
   return (
     <Card title={t('dash.myLang.title')}>

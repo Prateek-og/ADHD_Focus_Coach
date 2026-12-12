@@ -1,7 +1,7 @@
 'use client';
 /**
  * Market (docs/design/v2 Laptop-Market / Mobile-Market): things for the
- * buddy that unlock with points (levels in collectibles.js), and the buddy
+ * buddy that unlock with points (levels from GET /market), and the buddy
  * characters the old Market offered, in the same card style.
  */
 import { useT } from '@/i18n';
@@ -38,7 +38,9 @@ function AccessoryCard({ item, avatar, wide }) {
   const name = t(`accessory.${item.id}.name`);
   const character = t(getCollectible(collectibleOf(avatar)).nameKey);
   let action;
-  if (item.state === 'locked') {
+  if (item.state === 'unknown') {
+    action = <button type="button" className="m-act m-act--off" disabled>{t('market.unavailable')}</button>;
+  } else if (item.state === 'locked') {
     action = (
       <button type="button" className="m-act m-act--off" disabled>
         {item.missing === 1 ? t('market.moreOne') : t('market.more', { n: item.missing })}
@@ -63,7 +65,7 @@ function AccessoryCard({ item, avatar, wide }) {
         <Icon name={item.id} size={wide ? 52 : 33} color={ink} />
       </div>
       <div className="m-name">{name}</div>
-      <Price cost={item.cost} />
+      {item.cost !== null && <Price cost={item.cost} />}
       {action}
     </li>
   );
@@ -95,7 +97,7 @@ export default function MarketScreen() {
   const app = useApp();
   const wide = useWide();
   const avatar = useAvatar();
-  const items = CLOSET_ORDER.map((id) => marketItem(avatar, app.points, id));
+  const items = CLOSET_ORDER.map((id) => marketItem(avatar, app.points, id, app.unlockLevels));
 
   return (
     <div className={`market ${wide ? 'market--wide' : 'market--narrow'}`}>
