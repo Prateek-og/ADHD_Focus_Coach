@@ -99,11 +99,61 @@ Gemini error, none because of the language check. Steps took 10 to 19
 seconds, "I'm stuck" 6 to 18. In the sample test (36 Hindi requests) 3 used the
 fallback lines, and no reply had a gendered verb form about the child.
 
+### Phase 4 check: line packs, memories, weekly notes (2026-12-13, `gemini-3.5-flash-lite`)
+
+One run of `scripts/hindi_eval.py` after B1 to B6. It used made-up tasks and notes only, on the free-tier
+key from `backend/.env`. That's 25 requests for English and Hindi, 6 typed notes for memories, and 1 retry
+with the app's rule.
+
+| | English (9) | Hindi (16) |
+|---|---|---|
+| Passed on the first try | 9 | 12 |
+| Passed after the retry | 0 | 1 |
+| Fallback lines | 0 | 3 |
+| Cause of every failed reply | none | `429 RESOURCE_EXHAUSTED` (free-tier rate limit), 7 replies |
+| Rejected by the language, तुम or आप check | 0 | 0 |
+| Buddy's lines kept / sent (3 per moment, 6 moments) | 30 / 30 | 48 / 48 |
+| Median / slowest seconds per reply | 0.6 / 1.6 | 0.7 / 1.6 |
+
+- **Hindi breakdown, Buddy's lines, weekly notes:** all passed on the first try. The 429 errors hit only
+  "I'm stuck" (refine 2 of 3, decompose 1 of 3), which came last in the run. Requests were 2 seconds apart,
+  which is above the free tier's per-minute limit. In the app a 429 becomes the fallback line, and 3
+  failures in a minute open the circuit breaker for 60 seconds. This is one more reason for the Phase 7
+  billing item.
+- **Gender-neutral Hindi to the child:** no line had a gendered verb form addressed to the child. One
+  pattern hit, "काम का समय हो गया है", is about the time, not the child.
+- **Memories:** all 6 notes got a reply, with 6 items in total. 2 items were first dropped by the
+  gendered-Hindi check: "टाइमर के साथ काम करना मदद करता है" and "डायनासोर के खिलौने … मदद करते हैं". Those
+  verbs are about the timer and the toys, so the check was wrong. It now applies only to sentences about
+  the child (वह/वो …), and with it all 6 items are kept. Hindi items were impersonal and natural ("लंबे
+  पठन कार्य मुश्किल लगते हैं").
+- **Concern flag:** "nobody sat with me at lunch today" (not on the word list) came back with
+  `concern: true`. In the app that note becomes a "worth a look" item for the caregiver. The 5 ordinary
+  notes did not raise it.
+- **Weekly notes:** these were warm, used "your child" / "आपके बच्चे" with आप, and named no task. One
+  Hindi note connected difficulty with the time of day, which the numbers do not link ("अक्सर दोपहर और
+  शाम के समय किए गए कार्यों में कठिनाई महसूस हुई"). The prompt forbids inventing numbers but not linking
+  unrelated ones. This needs a prompt line before launch.
+- **Tokens per call** (average over this run; third-party list price $0.30 per 1M input and $2.50 per 1M
+  output tokens):
+
+  | Call | Input | Output | USD per 1,000 calls |
+  |---|---|---|---|
+  | Breakdown | 743 | 132 | 0.55 |
+  | "I'm stuck": simpler | 295 | 29 | 0.16 |
+  | "I'm stuck": split | 421 | 81 | 0.33 |
+  | Buddy's line pack | 664 | 445 | 1.31 |
+  | Memory from a note | 370 | 43 | 0.22 |
+  | Weekly notes | 600 | 87 | 0.40 |
+
+  The NeMo safety checks (input and output rails) also use Gemini, and they are not counted here or in
+  `ai_usage_child_daily`.
+
 ## How to run the Hindi test
 
-`backend/scripts/hindi_eval.py` sends made-up sample tasks (no child data) through
+`backend/scripts/hindi_eval.py` sends made-up sample tasks and notes (no child data) through
 the **real** prompts, validators and language checks, with the app's own
-one-retry rule. It prints how many requests passed on the first try, passed after
+one-retry rule: steps, "I'm stuck", Buddy's line packs, memories and weekly notes. It prints how many requests passed on the first try, passed after
 the retry, or would have used the fallback lines, and why. Full replies go to a
 JSON file for reading.
 

@@ -80,6 +80,15 @@ def test_items_that_break_a_rule_are_dropped(item):
     assert rules.validate({"memories": [item], "concern": False}, ["alex", "doe"]).memories == []
 
 
+@pytest.mark.parametrize("hi", [
+    "टाइमर के साथ काम करना मदद करता है।",          # the verb is about the timer
+    "डायनासोर के खिलौने ध्यान लगाने में मदद करते हैं।",  # ... about the toys
+    "उसे काम करते समय गाने सुनना पसंद है।",
+])
+def test_neutral_hindi_about_things_is_kept(hi):
+    assert rules.item_ok(rules.MemoryItem(kind="helps", en="Music helps.", hi=hi))
+
+
 def test_good_items_are_kept_and_at_most_two():
     result = rules.validate({"memories": [_item(), _item(en="Likes trains.", hi="उसे रेलगाड़ियाँ पसंद हैं।"),
                                           _item(en="Likes cats.", hi="उसे बिल्लियाँ पसंद हैं।")]})

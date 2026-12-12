@@ -50,8 +50,15 @@ Return only JSON, exactly in this shape:
 
 USER_PROMPT = "The child's note:\n{note}"
 
-# Hindi verb forms that show the child's gender (about the child: third person).
-_GENDERED = re.compile(r"(?:करता|करती|रहता|रहती|सकता|सकती|चाहता|चाहती|पाता|पाती)\s+(?:है|हैं|था|थी)")
+# Hindi verb forms that show the child's gender, in a sentence about the child
+# ("वह … पसंद करता है"). The same verb about a thing is fine: "टाइमर के साथ काम
+# करना मदद करता है" (found by scripts/hindi_eval.py, 2026-12-13).
+_GENDERED_VERB = re.compile(r"(?:करता|करती|रहता|रहती|सकता|सकती|चाहता|चाहती|पाता|पाती)\s+(?:है|हैं|था|थी)")
+_CHILD_SUBJECT = re.compile(r"(?<![\u0900-\u097F])(?:वह|वो)(?![\u0900-\u097F])")
+
+
+def gendered(hi: str) -> bool:
+    return bool(_CHILD_SUBJECT.search(hi) and _GENDERED_VERB.search(hi))
 _MEDICAL = re.compile(
     r"adhd|diagnos|disorder|medic|autis|anxi|depress|therap|doctor|पीड़ित|बीमार|दवा|विकार|चिकित्स",
     re.IGNORECASE,
@@ -78,7 +85,7 @@ def item_ok(item: MemoryItem, names: list[str] | tuple[str, ...] = ()) -> bool:
     lowered = f" {en.lower()} {hi} "
     if any(name.lower() in lowered for name in names):
         return False
-    if _MEDICAL.search(en) or _MEDICAL.search(hi) or _GENDERED.search(hi):
+    if _MEDICAL.search(en) or _MEDICAL.search(hi) or gendered(hi):
         return False
     return matches(en, "en", "caregiver") and matches(hi, "hi", "caregiver")
 
