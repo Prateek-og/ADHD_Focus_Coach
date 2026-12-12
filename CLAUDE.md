@@ -178,6 +178,15 @@ linear animation is playing by default". The new files avoid it by passing `stat
 **Sounds:** played by the app (not inside the Rive files), with a mute button, silent while the focus timer
 runs, and only CC0 sounds.
 
+## Phase 7 launch checklist
+
+- Before any real child uses the app, the Gemini key must be on a billing-enabled project
+  (on the free tier Google may use prompts and replies to improve its products; decided 2026-12-13).
+- Urgent child-text alerts must also reach the caregiver by email or push before launch
+  (Phase 4 alerts are in-app only).
+- The Render backend sets the same `GEMINI_MODEL` as local (see Environment variables).
+- Reminders need a real Redis (Upstash): known issue 18.
+
 ## Known issues (found in Phase 0, 2026-12-08)
 
 Auth / child mode
