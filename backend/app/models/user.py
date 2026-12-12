@@ -1,7 +1,7 @@
 from datetime import datetime
 import enum
 
-from sqlalchemy import DateTime, Enum, Integer, String
+from sqlalchemy import DateTime, Enum, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -39,4 +39,10 @@ class User(Base):
     )
     pin_locked_until: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+
+    # The caregiver's own app language ("en" or "hi"). Used for AI insights,
+    # alerts and notification text. A child's language is children.language.
+    language: Mapped[str] = mapped_column(
+        String(2), nullable=False, default="en", server_default=text("'en'")
     )

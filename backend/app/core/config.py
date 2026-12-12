@@ -21,8 +21,15 @@ class Settings(BaseSettings):
     # out, the fixed fallback lines are used. Gemini refuses less than 10.
     AI_TIMEOUT_SECONDS: int = Field(default=12, ge=10)
     AI_BREAKDOWN_DAILY_LIMIT: int = 10
+    # Per child and India day (app/services/ai_budget.py). Over the limit the
+    # fixed fallback lines are used, never an error.
+    AI_STUCK_DAILY_LIMIT: int = 15
+    AI_BUDDY_LINES_DAILY_LIMIT: int = 8
+    AI_MEMORY_DAILY_LIMIT: int = 5
+    AI_INSIGHT_DAILY_LIMIT: int = 1
     AI_RESPONSE_CACHE_TTL_SECONDS: int = 2592000
-    AI_PROMPT_VERSION: str = "v2"
+    # Part of the AI cache keys. v3: age band and privacy scrub in the prompts.
+    AI_PROMPT_VERSION: str = "v3"
     # How often open safety checks are tried again (Gemini was down). 0 = off.
     SAFETY_RECHECK_SECONDS: int = 60
     # Comma-separated list of browser origins allowed by CORS.

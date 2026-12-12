@@ -32,6 +32,8 @@ class GeminiProvider(AIProvider):
             ),
         )
         self.model = settings.GEMINI_MODEL
+        # (input tokens, output tokens) of the last call, for the AI budget table.
+        self.last_usage: tuple[int, int] | None = None
 
     def generate_json(
         self,
@@ -49,6 +51,14 @@ class GeminiProvider(AIProvider):
                 temperature=0.7,
             ),
         )
+
+        usage = getattr(response, "usage_metadata", None)
+        if usage is not None:
+            # Thinking tokens are billed as output.
+            self.last_usage = (
+                usage.prompt_token_count or 0,
+                (usage.candidates_token_count or 0) + (getattr(usage, "thoughts_token_count", 0) or 0),
+            )
 
         content = response.text
 

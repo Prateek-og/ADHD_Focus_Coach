@@ -26,13 +26,13 @@ DEVICE_NOT_REGISTERED = "DeviceNotRegistered"
 
 
 
-def _recipient_language(child: Child, user_id: int | None) -> str:
-    """The child's language when the child receives it. Caregivers choose
-    their language in the browser only, so their stored text is English;
-    the web app shows the message code in the caregiver's language."""
+def _recipient_language(db: Session, child: Child, user_id: int | None) -> str:
+    """The language of the stored text: the child's, or the caregiver's own
+    (users.language). The web app shows the message code in the reader's language."""
     if user_id is not None and user_id == child.user_id:
         return child.language or "en"
-    return "en"
+    user = db.get(User, user_id) if user_id is not None else None
+    return (user.language if user else None) or "en"
 
 class NotificationService:
     # ---------------------------------------------------------
@@ -214,7 +214,7 @@ class NotificationService:
 
         target_user_id = child.user_id or child.caregiver_id
         key, params, message = notification_text.task_reminder(
-            task.title, _recipient_language(child, target_user_id)
+            task.title, _recipient_language(db, child, target_user_id)
         )
 
         notification = Notification(
@@ -251,7 +251,7 @@ class NotificationService:
     def add_task_blocked(db: Session, task: Task, child: Child) -> None:
         """Tell the caregiver (in the app) that a task is now hidden. The caller commits."""
         key, params, message = notification_text.task_blocked(
-            task.title, _recipient_language(child, child.caregiver_id)
+            task.title, _recipient_language(db, child, child.caregiver_id)
         )
         db.add(Notification(
             user_id=child.caregiver_id,
@@ -288,7 +288,7 @@ class NotificationService:
             if pending_notifs:
                 for notification in pending_notifs:
                     key, params, message = notification_text.task_reminder(
-                        task.title, _recipient_language(child, notification.user_id)
+                        task.title, _recipient_language(db, child, notification.user_id)
                     )
                     notification.scheduled_at = task.scheduled_at
                     notification.message = message

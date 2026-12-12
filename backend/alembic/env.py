@@ -19,6 +19,7 @@ from app.models.telemetry import TelemetryEvent
 from app.models.device import Device
 from app.models.progress import ProgressSnapshot
 from app.models.ai_usage_daily import AIUsageDaily
+from app.models.ai_usage_child_daily import AIUsageChildDaily
 
 
 config = context.config

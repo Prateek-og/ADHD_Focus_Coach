@@ -57,15 +57,15 @@ STEPS = {
 def cases(lang):
     for title, description in TASKS[lang]:
         yield ("breakdown", P.BREAKDOWN_SYSTEM_PROMPT,
-               P.BREAKDOWN_USER_PROMPT.format(title=title, description=description, age=8, preferences=""),
+               P.BREAKDOWN_USER_PROMPT.format(title=title, description=description, age="6 to 8", preferences=""),
                lambda raw: [s.description for s in V.validate_breakdown_output(raw).steps])
     for step, minutes in STEPS[lang]:
         yield ("refine", P.REFINE_SYSTEM_PROMPT,
                P.REFINE_USER_PROMPT.format(step_description=step, estimated_minutes=minutes,
-                                           reason="CONFUSED", age=8, preferences=""),
+                                           reason="CONFUSED", age="6 to 8", preferences=""),
                lambda raw: [V.validate_adapted_step_output(raw).description])
         yield ("decompose", P.DECOMPOSE_SYSTEM_PROMPT,
-               P.DECOMPOSE_USER_PROMPT.format(step_description=step, reason="TOO_LONG", age=8, preferences=""),
+               P.DECOMPOSE_USER_PROMPT.format(step_description=step, reason="TOO_LONG", age="6 to 8", preferences=""),
                lambda raw: [s.description for s in V.validate_decomposed_steps_output(raw)])
 
 

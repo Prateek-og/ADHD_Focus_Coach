@@ -20,7 +20,7 @@ from app.core.config import settings
 from app.core.database import SessionLocal
 from app.models.child import Child
 from app.models.task import SafetyStatus, Task
-from app.services.ai_service import AIService, task_safety_text
+from app.services.ai_service import AIService, child_names, task_safety_text
 from app.services.notification_service import NotificationService
 
 logger = logging.getLogger(__name__)
@@ -35,7 +35,7 @@ GIVE_UP_AFTER = 2
 def recheck_open_tasks(db: Session) -> int:
     """One round. Returns how many tasks got a result."""
     rows = db.execute(
-        select(Task.id, Task.title, Task.description)
+        select(Task.id, Task.title, Task.description, Child)
         .join(Child, Child.id == Task.child_id)
         .where(
             Task.safety_status.in_(SafetyStatus.OPEN),
@@ -50,9 +50,9 @@ def recheck_open_tasks(db: Session) -> int:
     db.rollback()  # don't keep a transaction open during the AI calls
 
     done = failures = 0
-    for task_id, title, description in rows:
+    for task_id, title, description, child in rows:
         try:
-            if not AIService._input_checked(task_safety_text(title, description)):
+            if not AIService._input_checked(task_safety_text(title, description), child_names(child)):
                 failures += 1
                 if failures >= GIVE_UP_AFTER:
                     break

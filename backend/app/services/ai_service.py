@@ -7,7 +7,6 @@ import logging
 import hashlib
 import json
 import time
-from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
@@ -20,7 +19,7 @@ from app.models.ai_usage_daily import AIUsageDaily
 from app.models.task_step import TaskStep, TaskStepStatus
 from app.models.child import Child
 from app.models.child_ai_context import ChildAIContext
-from app.ai import fallbacks
+from app.ai import circuit, fallbacks, privacy
 from app.ai.language import (
     check_language,
     LanguageRuleError,
@@ -45,6 +44,8 @@ from app.ai.validators import (
     validate_decomposed_steps_output,
 )
 from app.schemas.ai import AITaskBreakdown, AITaskStep
+from app.services import ai_budget
+from app.services.ai_budget import Meter, india_today
 
 logger = logging.getLogger(__name__)
 
@@ -68,25 +69,97 @@ def get_ai_provider() -> AIProvider:
     return create_provider(settings)
 
 
+def child_names(child: Child | None) -> list[str]:
+    """The words privacy.scrub() removes from everything sent to Gemini."""
+    return privacy.name_words(child.name if child else None)
+
+
+class AIUnavailable(Exception):
+    """The provider call itself failed (outage, timeout): counts for the circuit breaker."""
+
+
 class AIService:
     @staticmethod
-    def _input_checked(text: str) -> bool:
+    def _child_context(db: Session, task: Task) -> tuple[Child | None, str, list[str], str, str]:
+        """(child, age band, name words, preferences, language) for a task's prompts."""
+        child = db.execute(select(Child).where(Child.id == task.child_id)).scalar_one_or_none()
+        context = db.execute(
+            select(ChildAIContext).where(ChildAIContext.child_id == task.child_id)
+        ).scalar_one_or_none()
+        return (
+            child,
+            privacy.age_band(child.age if child else None),
+            child_names(child),
+            context.preferences if context else "",
+            child_language(child),
+        )
+
+    @staticmethod
+    def _stuck_ai_allowed(db: Session, task: Task, step: TaskStep, reason: str,
+                          names: list[str]) -> bool:
         """
-        Run the input safety check. Blocked input still raises 400.
-        Returns False when the check itself is unavailable: the caller then
-        skips the AI call and uses the fixed fallback lines.
+        "I'm stuck" may use AI: the task's own safety check is done, the child
+        has stuck uses left today, and the step text passes the input check.
         """
+        return (
+            task.safety_status not in SafetyStatus.OPEN
+            and ai_budget.has_left(db, task.child_id, ai_budget.STUCK)
+            and AIService._input_checked(
+                f"Current step: {step.description}\nReason: {reason}", names
+            )
+        )
+
+    @staticmethod
+    def _input_checked(text: str, names: list[str] | tuple[str, ...] = ()) -> bool:
+        """
+        Run the input safety check on the scrubbed text. Blocked input still
+        raises 400. Returns False when the check itself is unavailable (or the
+        circuit breaker is open): the caller then skips the AI call and uses
+        the fixed fallback lines.
+        """
+        if not circuit.allow():
+            logger.warning("Gemini circuit open: input safety check skipped, using fallback.")
+            return False
         try:
-            GuardrailsService.check_input(text)
+            GuardrailsService.check_input(privacy.scrub(text, names))
             return True
         except HTTPException as exc:
             if exc.status_code == status.HTTP_400_BAD_REQUEST:
                 raise
+            circuit.record_failure()
             logger.error("Input safety check unavailable, using fallback: %s", exc.detail)
             return False
 
     @staticmethod
-    def _task_checked(db: Session, task: Task, preferences: str) -> bool:
+    def _output_checked(text: str) -> bool:
+        """Output safety check. False when it refuses the text or is unavailable."""
+        if not circuit.allow():
+            return False
+        try:
+            GuardrailsService.check_output(text)
+            return True
+        except HTTPException as exc:
+            if exc.status_code == status.HTTP_503_SERVICE_UNAVAILABLE:
+                circuit.record_failure()
+            logger.error("AI output not shown (%s); using fallback.", exc.detail)
+            return False
+
+    @staticmethod
+    def _ask(system_prompt: str, user_prompt: str, meter: Meter | None) -> dict:
+        """One provider call. Provider failures become AIUnavailable."""
+        provider = get_ai_provider()
+        try:
+            raw = provider.generate_json(system_prompt, user_prompt)
+        except Exception as exc:
+            circuit.record_failure()
+            raise AIUnavailable(str(exc)) from exc
+        if meter is not None:
+            meter.add(getattr(provider, "last_usage", None))
+        return raw
+
+    @staticmethod
+    def _task_checked(db: Session, task: Task, preferences: str,
+                      names: list[str] | tuple[str, ...] = ()) -> bool:
         """
         Safety check of a task's own text, recorded on the task. Refused text
         raises 400 and hides the task from the child. Returns False when the
@@ -94,7 +167,7 @@ class AIService:
         """
         try:
             checked = AIService._input_checked(
-                task_safety_text(task.title, task.description, preferences)
+                task_safety_text(task.title, task.description, preferences), names
             )
         except HTTPException:
             task.safety_status = SafetyStatus.BLOCKED
@@ -108,14 +181,21 @@ class AIService:
 
     @staticmethod
     def _generate(kind: str, system_prompt: str, user_prompt: str, validate, to_texts, language: str,
-                  audience: str = "child"):
+                  audience: str = "child", *, names: list[str] | tuple[str, ...] = (),
+                  meter: Meter | None = None):
         """
         Ask the provider in the target language (one retry), validate the JSON
         and the language rule, then run the output safety check. Returns None
         on any failure so the caller uses its fixed fallback lines.
+
+        The user prompt is scrubbed (app/ai/privacy.py) with the child's names.
+        The system prompts are fixed text and never hold data.
         """
-        # All current AI text (steps, simplified steps) is read by the child.
+        if not circuit.allow():
+            logger.warning("Gemini circuit open: AI %s skipped, using fallback.", kind)
+            return None
         system_prompt = system_prompt + language_instruction(language, audience)
+        user_prompt = privacy.scrub(user_prompt, names)
         result = None
         broke_language_rule = False
         started = time.monotonic()
@@ -127,7 +207,7 @@ class AIService:
             if attempt == 2 and slow and not broke_language_rule:
                 break
             try:
-                raw = get_ai_provider().generate_json(system_prompt, user_prompt)
+                raw = AIService._ask(system_prompt, user_prompt, meter)
                 candidate = validate(raw)
                 check_language(to_texts(candidate), language, audience)
                 result = candidate
@@ -135,13 +215,12 @@ class AIService:
             except Exception as exc:
                 broke_language_rule = isinstance(exc, LanguageRuleError)
                 logger.warning("AI %s attempt %d failed: %s", kind, attempt, exc)
+                if not circuit.allow():
+                    break
         if result is None:
             logger.error("AI %s failed; using fallback.", kind)
             return None
-        try:
-            GuardrailsService.check_output("\n".join(to_texts(result)))
-        except HTTPException as exc:
-            logger.error("AI %s output not shown (%s); using fallback.", kind, exc.detail)
+        if not AIService._output_checked("\n".join(to_texts(result))):
             return None
         return result
 
@@ -172,7 +251,7 @@ class AIService:
         used = db.execute(
             select(AIUsageDaily.breakdown_count).where(
                 AIUsageDaily.caregiver_id == caregiver_id,
-                AIUsageDaily.usage_date == datetime.now(timezone.utc).date(),
+                AIUsageDaily.usage_date == india_today(),
             )
         ).scalar_one_or_none()
         if (used or 0) >= settings.AI_BREAKDOWN_DAILY_LIMIT:
@@ -187,8 +266,8 @@ class AIService:
 
     @staticmethod
     def _reserve_daily_breakdown(db: Session, caregiver_id: int) -> None:
-        """Atomically reserve one caregiver breakdown for the current UTC day."""
-        today = datetime.now(timezone.utc).date()
+        """Atomically reserve one caregiver breakdown for the current India day."""
+        today = india_today()
         limit = settings.AI_BREAKDOWN_DAILY_LIMIT
         stmt = (
             pg_insert(AIUsageDaily)
@@ -264,7 +343,8 @@ class AIService:
             select(Child).where(Child.id == task.child_id)
         ).scalar_one_or_none()
 
-        age = child.age if child else 8
+        age = privacy.age_band(child.age if child else None)
+        names = child_names(child)
         context = db.execute(
             select(ChildAIContext).where(ChildAIContext.child_id == task.child_id)
         ).scalar_one_or_none()
@@ -289,13 +369,14 @@ class AIService:
 
         breakdown_data: AITaskBreakdown | None = None
         steps_source = "ai"
+        meter = Meter()
 
         if cached_template:
             # Cached entries passed the output safety check when stored.
             breakdown_data = validate_breakdown_output(cached_template)
             task.safety_status = SafetyStatus.PASSED
             mark("Cached response validation")
-        elif AIService._task_checked(db, task, preferences):
+        elif AIService._task_checked(db, task, preferences, names):
             mark("Input guardrails")
             user_prompt = BREAKDOWN_USER_PROMPT.format(
                 title=task.title,
@@ -310,6 +391,8 @@ class AIService:
                 validate_breakdown_output,
                 lambda b: [step.description for step in b.steps],
                 language,
+                names=names,
+                meter=meter,
             )
             mark("AI generation and output guardrails")
             # Cache only real, safety-checked AI output (never the fallback,
@@ -334,6 +417,7 @@ class AIService:
         # Generic fallback steps are free: the caregiver got no AI steps.
         if steps_source == "ai":
             AIService._reserve_daily_breakdown(db, caregiver_id)
+            ai_budget.record(db, task.child_id, ai_budget.BREAKDOWN, meter)
         mark("Quota reservation")
 
         # Persist generated steps
@@ -390,11 +474,8 @@ class AIService:
             if cached:
                 db.refresh(step)
                 return step
-        # No AI while the task's own safety check is still open.
-        input_ok = task.safety_status not in SafetyStatus.OPEN and AIService._input_checked(
-            f"Current step: {step.description}\n"
-            f"Reason for adaptation: {reason}"
-        )
+        _, age, names, preferences, language = AIService._child_context(db, task)
+        input_ok = AIService._stuck_ai_allowed(db, task, step, reason, names)
         # Lock the task row so concurrent requests cannot exceed the task-wide cap.
         locked_task = db.execute(
             select(Task).where(Task.id == task.id).with_for_update()
@@ -405,16 +486,6 @@ class AIService:
                 detail="This task has already used its one allowed refinement.",
             )
 
-        child = db.execute(
-            select(Child).where(Child.id == task.child_id)
-        ).scalar_one_or_none()
-        age = child.age if child else 8
-        context = db.execute(
-            select(ChildAIContext).where(ChildAIContext.child_id == task.child_id)
-        ).scalar_one_or_none()
-        preferences = context.preferences if context else ""
-        language = child_language(child)
-
         user_prompt = REFINE_USER_PROMPT.format(
             step_description=step.description,
             estimated_minutes=step.estimated_minutes,
@@ -424,6 +495,7 @@ class AIService:
         )
 
         adapted = None
+        meter = Meter()
         if input_ok:
             adapted = AIService._generate(
                 "refine",
@@ -432,8 +504,11 @@ class AIService:
                 validate_adapted_step_output,
                 lambda a: [a.description],
                 language,
+                names=names,
+                meter=meter,
             )
         if adapted is not None:
+            ai_budget.record(db, task.child_id, ai_budget.STUCK, meter)
             step.description = adapted.description
             step.estimated_minutes = adapted.estimated_minutes
         else:
@@ -482,10 +557,8 @@ class AIService:
                         .order_by(TaskStep.position.asc())
                     ).scalars().all()
                 )
-        input_ok = task.safety_status not in SafetyStatus.OPEN and AIService._input_checked(
-            f"Current step: {step.description}\n"
-            f"Reason for decomposition: {reason}"
-        )
+        _, age, names, preferences, language = AIService._child_context(db, task)
+        input_ok = AIService._stuck_ai_allowed(db, task, step, reason, names)
         locked_task = db.execute(
             select(Task).where(Task.id == task.id).with_for_update()
         ).scalar_one()
@@ -495,15 +568,6 @@ class AIService:
                 detail="This task has used both allowed decompositions.",
             )
 
-        child = db.execute(
-            select(Child).where(Child.id == task.child_id)
-        ).scalar_one_or_none()
-        age = child.age if child else 8
-        context = db.execute(
-            select(ChildAIContext).where(ChildAIContext.child_id == task.child_id)
-        ).scalar_one_or_none()
-        preferences = context.preferences if context else ""
-        language = child_language(child)
         user_prompt = DECOMPOSE_USER_PROMPT.format(
             step_description=step.description,
             reason=reason,
@@ -512,6 +576,7 @@ class AIService:
         )
 
         decomposed_items = None
+        meter = Meter()
         if input_ok:
             decomposed_items = AIService._generate(
                 "decompose",
@@ -520,8 +585,12 @@ class AIService:
                 validate_decomposed_steps_output,
                 lambda items: [item.description for item in items],
                 language,
+                names=names,
+                meter=meter,
             )
-        if decomposed_items is None:
+        if decomposed_items is not None:
+            ai_budget.record(db, task.child_id, ai_budget.STUCK, meter)
+        else:
             text, minutes = fallbacks.decompose_first_step(language)
             decomposed_items = [
                 AITaskStep(description=text, estimated_minutes=minutes),

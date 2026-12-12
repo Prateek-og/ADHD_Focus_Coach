@@ -226,6 +226,52 @@ class FakeGuardrails:
 
 
 @pytest.fixture(autouse=True)
+def reset_ai_circuit():
+    """Each test starts with the Gemini circuit breaker closed (app/ai/circuit.py)."""
+    from app.ai import circuit
+    circuit.reset()
+    yield
+    circuit.reset()
+
+
+class RecordingProvider:
+    """Wraps a provider and keeps every prompt sent, for privacy tests."""
+
+    def __init__(self, inner=None, sent=None):
+        self.inner = inner or DeterministicAIProvider()
+        self.sent = sent if sent is not None else []
+        self.last_usage = (100, 50)
+
+    def generate_json(self, system_prompt: str, user_prompt: str) -> dict:
+        self.sent.append(system_prompt)
+        self.sent.append(user_prompt)
+        return self.inner.generate_json(system_prompt, user_prompt)
+
+
+class RecordingGuardrails:
+    """Allows everything and keeps every text the safety check saw."""
+
+    def __init__(self, sent):
+        self.sent = sent
+
+    def check(self, messages, rail_types):
+        self.sent.extend(m["content"] for m in messages)
+        return FakeGuardrails(blocked=False).check(messages, rail_types)
+
+
+@pytest.fixture
+def sent_to_ai(monkeypatch) -> list[str]:
+    """Every text that would have gone to Gemini (prompts and safety checks)."""
+    import app.services.ai_service as ai_service
+    import app.guardrails.guardrails_service as guardrails_mod
+
+    sent: list[str] = []
+    monkeypatch.setattr(ai_service, "get_ai_provider", lambda: RecordingProvider(sent=sent))
+    monkeypatch.setattr(guardrails_mod, "get_guardrails", lambda: RecordingGuardrails(sent))
+    return sent
+
+
+@pytest.fixture(autouse=True)
 def mock_ai_and_guardrails(monkeypatch):
     """Replace external LLM and NeMo Guardrails calls with offline deterministic stubs."""
     import app.services.ai_service as ai_service
