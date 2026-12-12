@@ -29,6 +29,7 @@ from app.schemas.user import (
     CaregiverPinStatus,
     CaregiverUnlockRequest,
     CaregiverUnlockResponse,
+    MeUpdate,
     UserOnboardRequest,
     UserResponse,
 )
@@ -110,6 +111,8 @@ def get_me(
         "id": current_user.id,
         "clerk_user_id": current_user.clerk_user_id,
         "role": str(current_user.role),
+        # The caregiver's own language (a child's is in "child" below).
+        "language": current_user.language or "en",
     }
     # A child account also gets its own profile basics, so the app can show
     # the child's language without caregiver-only endpoints.
@@ -119,6 +122,18 @@ def get_me(
     if child is not None:
         me["child"] = {"id": child.id, "name": child.name, "language": child.language}
     return me
+
+@router.patch("/me")
+def update_me(
+    data: MeUpdate,
+    db: Session = Depends(get_db),
+    caregiver: User = Depends(require_caregiver),
+):
+    """The caregiver saves their own app language (used for insights and alerts too)."""
+    caregiver.language = data.language
+    db.commit()
+    return {"language": caregiver.language}
+
 
 # ---------------------------------------------------------------------------
 # Optional caregiver PIN (switching back from a child's session)

@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, text
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -57,6 +57,10 @@ class Child(Base):
         default=3,
         server_default=text("3"),
     )
+
+    # The buddy's look (app/core/collectibles.py). None: the default buddy.
+    avatar_character: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    avatar_accessories: Mapped[list | None] = mapped_column(JSON, nullable=True)
 
     is_deleted: Mapped[bool] = mapped_column(
         Boolean,

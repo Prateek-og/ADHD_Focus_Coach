@@ -4,7 +4,7 @@ and notification hooks.
 """
 
 import logging
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
@@ -15,8 +15,28 @@ from app.models.user import User, UserRole
 from app.schemas.task import TaskCreate, TaskUpdate
 from app.services.notification_service import NotificationService
 from app.core.security import verify_child_ownership
+from app.algorithms.streak import local_day
 
 logger = logging.getLogger(__name__)
+
+
+def tasks_on_day(tasks: list[Task], day: date) -> list[Task]:
+    """
+    The tasks for one India day: tasks finished that day, and unfinished tasks
+    due that day or earlier (carried over), or with no time at all. Tasks for a
+    later day and cancelled tasks are left out. `recurrence` is not used.
+    """
+    result = []
+    for task in tasks:
+        if task.status == TaskStatus.CANCELLED:
+            continue
+        if task.status == TaskStatus.COMPLETED:
+            finished = task.completed_at or task.last_activity_at
+            if finished is not None and local_day(finished) == day:
+                result.append(task)
+        elif task.scheduled_at is None or local_day(task.scheduled_at) <= day:
+            result.append(task)
+    return result
 
 
 class TaskService:
@@ -196,7 +216,11 @@ class TaskService:
             task.reward_points = data.reward_points
 
         if data.status is not None:
-            task.status = data.status
+            if data.status == TaskStatus.COMPLETED:
+                task.mark_completed()
+            else:
+                task.status = data.status
+                task.completed_at = None
 
         if "scheduled_at" in data.model_fields_set:
             if task.scheduled_at != data.scheduled_at:

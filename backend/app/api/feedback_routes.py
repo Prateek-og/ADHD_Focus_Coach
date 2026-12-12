@@ -1,6 +1,6 @@
 """Feedback endpoints for child submissions and caregiver review."""
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -26,12 +26,17 @@ router = APIRouter(tags=["Feedback"])
 def submit_task_feedback(
     task_id: int,
     data: FeedbackCreate,
+    response: Response,
     db: Session = Depends(get_db),
     child_user: User = Depends(require_child_role),
 ) -> FeedbackResponse:
+    """201 for new feedback; 200 with the first one if this task already has feedback."""
     task = verify_task_child_only(db, task_id, child_user)
     child = get_child_for_user(task.child_id, child_user, db)
-    feedback = FeedbackService.submit_feedback(db, task, child, data)
+    existing = FeedbackService.existing_feedback(db, child.id, task.id)
+    feedback = existing or FeedbackService.submit_feedback(db, task, child, data)
+    if existing is not None:
+        response.status_code = status.HTTP_200_OK
     return FeedbackResponse.model_validate(feedback)
 
 

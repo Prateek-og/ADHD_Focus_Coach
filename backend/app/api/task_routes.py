@@ -3,6 +3,8 @@ Task, AI breakdown, and Focus Execution API routes.
 Follows authoritative contract in ADHD_Focus_Coach_API_Documentation_Corrected.pdf.
 """
 
+from datetime import date
+
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -27,7 +29,7 @@ from app.schemas.task import (
     StepStuckRequest,
     StepStuckResponse,
 )
-from app.services.task_service import TaskService
+from app.services.task_service import TaskService, tasks_on_day
 from app.services.ai_service import AIService
 from app.services.focus_service import FocusService
 
@@ -53,6 +55,7 @@ def create_task(
 @router.get("", response_model=list[TaskResponse])
 def list_tasks(
     child_id: int | None = None,
+    day: date | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[TaskResponse]:
@@ -60,8 +63,11 @@ def list_tasks(
     List tasks:
     Caregiver sees tasks for their children (optional child_id filter).
     Child sees only their own tasks.
+    day=YYYY-MM-DD (India day): only that day's tasks (task_service.tasks_on_day).
     """
     tasks = TaskService.get_tasks_for_user(db, current_user, child_id=child_id)
+    if day is not None:
+        tasks = tasks_on_day(tasks, day)
     return [TaskResponse.model_validate(t) for t in tasks]
 
 

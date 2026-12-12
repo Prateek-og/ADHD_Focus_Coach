@@ -31,3 +31,5 @@ class NotificationResponse(BaseModel):
     message_params: dict | None = None
     scheduled_at: datetime
     status: NotificationStatus
+    # Read by the user asking (per reader: a caregiver also sees the child's).
+    read: bool = False

@@ -17,6 +17,7 @@ from app.models.device import Device
 from app.models.progress import ProgressSnapshot
 from app.models.ai_usage_daily import AIUsageDaily
 from app.models.ai_usage_child_daily import AIUsageChildDaily
+from app.models.notification_read import NotificationRead
 
 __all__ = [
     "TelemetryEvent",
@@ -38,4 +39,5 @@ __all__ = [
     "ProgressSnapshot",
     "AIUsageDaily",
     "AIUsageChildDaily",
+    "NotificationRead",
 ]

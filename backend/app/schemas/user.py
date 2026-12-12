@@ -1,5 +1,6 @@
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -24,6 +25,12 @@ class UserResponse(BaseModel):
     clerk_user_id: str
     role: UserRole
     created_at: datetime
+
+
+class MeUpdate(BaseModel):
+    """The caregiver's own app language. A child's language is set by the caregiver."""
+
+    language: Literal["en", "hi"]
 
 
 class CaregiverPinSet(BaseModel):

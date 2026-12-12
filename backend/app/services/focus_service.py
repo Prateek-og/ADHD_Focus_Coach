@@ -257,7 +257,7 @@ class FocusService:
             FocusFSMAction.COMPLETE_ALL_STEPS,
         )
 
-        task.status = TaskStatus.COMPLETED
+        task.mark_completed()
         task.current_step_position = None
 
         db.commit()

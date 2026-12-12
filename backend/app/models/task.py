@@ -138,6 +138,13 @@ class Task(Base):
         nullable=False
     )
 
+    # When the task was finished (for the per-day list). Older finished tasks
+    # got their last_activity_at in the migration.
+    completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
     is_deleted: Mapped[bool] = mapped_column(
     Boolean,
     default=False,
@@ -152,6 +159,11 @@ class Task(Base):
     @property
     def hidden_from_child(self) -> bool:
         return self.safety_status in SafetyStatus.HIDDEN
+
+    def mark_completed(self) -> None:
+        self.status = TaskStatus.COMPLETED
+        if self.completed_at is None:
+            self.completed_at = datetime.now(timezone.utc)
 
     def reopen_safety_check(self) -> None:
         """The text needs a (new) check. A hidden task stays hidden until it passes."""

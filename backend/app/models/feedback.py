@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String
+from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -36,4 +36,9 @@ class Feedback(Base):
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=datetime.utcnow, nullable=False
+    )
+
+    # One feedback per task: a second submit returns the first (double taps).
+    __table_args__ = (
+        UniqueConstraint("child_id", "task_id", name="uq_feedback_child_task"),
     )

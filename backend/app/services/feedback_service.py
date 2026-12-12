@@ -14,6 +14,7 @@ import logging
 
 from fastapi import HTTPException, status
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.feedback import Feedback
@@ -107,6 +108,9 @@ class FeedbackService:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Task does not belong to child",
             )
+        existing = FeedbackService.existing_feedback(db, child.id, task.id)
+        if existing is not None:
+            return existing
 
         try:
             # Serialize feedback submissions for this child. This prevents
@@ -183,9 +187,22 @@ class FeedbackService:
             db.refresh(feedback)
             return feedback
 
+        except IntegrityError:
+            # The same feedback arrived twice at the same moment.
+            db.rollback()
+            existing = FeedbackService.existing_feedback(db, child.id, task.id)
+            if existing is None:
+                raise
+            return existing
         except Exception:
             db.rollback()
             raise
+
+    @staticmethod
+    def existing_feedback(db: Session, child_id: int, task_id: int) -> Feedback | None:
+        return db.execute(
+            select(Feedback).where(Feedback.child_id == child_id, Feedback.task_id == task_id)
+        ).scalar_one_or_none()
 
     @staticmethod
     def get_feedback_for_child(

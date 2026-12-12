@@ -152,6 +152,7 @@ class TaskResponse(BaseModel):
     focus_state: FocusState
     last_activity_at: datetime | None
     steps_source: str | None = None
+    completed_at: datetime | None = None
     # unchecked | pending | passed | blocked | held (app/models/task.py SafetyStatus)
     safety_status: str = "unchecked"
 
