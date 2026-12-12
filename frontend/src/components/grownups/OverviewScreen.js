@@ -20,6 +20,7 @@ import { Card, SafetyNote, LanguageButtons, AddChildFlow, useSay, Announcer } fr
 import TaskFormDialog, { StepsProblemDialog } from './TaskForm';
 import ChildPicker from './ChildPicker';
 import { AlertBanner, WorthALookCard, MemoriesCard } from './ChildNotes';
+import WeeklyNotes from './WeeklyNotes';
 
 function TodayCard({ onAdd }) {
   const t = useT();
@@ -212,6 +213,7 @@ export default function OverviewScreen() {
         <div className="g-col">
           <TodayCard onAdd={() => setDialog('task')} />
           <ProgressCard />
+          <WeeklyNotes />
           <MemoriesCard />
         </div>
         <div className="g-col">

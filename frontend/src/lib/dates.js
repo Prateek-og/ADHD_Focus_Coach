@@ -56,3 +56,10 @@ export function showDateTime(value, locale) {
 export function showTime(value, locale) {
   return apiDate(value)?.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', ...clock(locale) }) || '';
 }
+
+/** A plain API day ("2026-12-07", no time) shown as a date, e.g. "7 December". */
+export function showDay(day, locale) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day || ''));
+  if (!m) return '';
+  return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString(locale, { day: 'numeric', month: 'long', timeZone: 'UTC' });
+}
