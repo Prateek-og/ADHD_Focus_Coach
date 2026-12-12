@@ -51,7 +51,8 @@ BREAKDOWN_USER_PROMPT = """Break down the following task into 3 to 5 concrete mi
 Task title: {title}
 Task description: {description}
 Child age group: {age}
-Child preferences / context: {preferences}
+What we know about this child: {preferences}
+Step size: {step_size}
 
 Important:
 - Base the steps on the task description, not just the title.
@@ -83,7 +84,7 @@ REFINE_USER_PROMPT = """Original Step: {step_description}
 Estimated Minutes: {estimated_minutes}
 Stuck Reason: {reason}
 Child age group: {age}
-Child Preferences: {preferences}
+What we know about this child: {preferences}
 
 Provide an adapted, easier single step.
 """
@@ -123,7 +124,7 @@ Requirements:
 DECOMPOSE_USER_PROMPT = """Original Step: {step_description}
 Stuck Reason: {reason}
 Child age group: {age}
-Child Preferences: {preferences}
+What we know about this child: {preferences}
 
 Split this step into 2 smaller micro-steps.
 """

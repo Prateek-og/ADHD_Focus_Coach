@@ -217,6 +217,7 @@ def test_prompt_formatting():
         description="Fold clean clothes from dryer",
         age=10,
         preferences="Likes short timers",
+        step_size="Normal: 3 to 5 steps of 1 to 4 minutes each.",
     )
     assert "Fold Laundry" in user_prompt
     assert "10" in user_prompt

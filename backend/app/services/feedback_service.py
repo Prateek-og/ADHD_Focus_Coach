@@ -24,7 +24,7 @@ from app.models.child import Child
 from app.schemas.feedback import FeedbackCreate
 from app.models.child_text_alert import AlertSource
 from app.safety import child_text
-from app.services import child_alerts
+from app.services import child_alerts, memory_store
 
 logger = logging.getLogger(__name__)
 
@@ -180,6 +180,9 @@ class FeedbackService:
             )
 
             preferences = derive_preferences(latest_feedback)
+            memory_store.sync_answer_memories(
+                db, child.id, preference_codes("; ".join(preferences))
+            )
 
             context = db.execute(
                 select(ChildAIContext)

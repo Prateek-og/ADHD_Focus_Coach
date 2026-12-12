@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
@@ -71,3 +72,16 @@ class ChildExportResponse(BaseModel):
     preferences: str | None = None
     # helped_by codes (SMALL_STEPS, TIMER, ...) for showing preferences in any language.
     preference_codes: list[str] = []
+    # "What your buddy remembers", both languages.
+    memories: list["ExportedMemory"] = []
+
+
+class ExportedMemory(BaseModel):
+    kind: str
+    text_en: str
+    text_hi: str
+    source: str
+    created_at: datetime
+
+
+ChildExportResponse.model_rebuild()

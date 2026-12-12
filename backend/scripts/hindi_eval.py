@@ -57,7 +57,8 @@ STEPS = {
 def cases(lang):
     for title, description in TASKS[lang]:
         yield ("breakdown", P.BREAKDOWN_SYSTEM_PROMPT,
-               P.BREAKDOWN_USER_PROMPT.format(title=title, description=description, age="6 to 8", preferences=""),
+               P.BREAKDOWN_USER_PROMPT.format(title=title, description=description, age="6 to 8", preferences="nothing yet",
+                                              step_size="Normal: 3 to 5 steps of 1 to 4 minutes each."),
                lambda raw: [s.description for s in V.validate_breakdown_output(raw).steps])
     for step, minutes in STEPS[lang]:
         yield ("refine", P.REFINE_SYSTEM_PROMPT,

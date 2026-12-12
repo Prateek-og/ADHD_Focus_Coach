@@ -18,8 +18,7 @@ from app.models.task import SafetyStatus, Task
 from app.models.ai_usage_daily import AIUsageDaily
 from app.models.task_step import TaskStep, TaskStepStatus
 from app.models.child import Child
-from app.models.child_ai_context import ChildAIContext
-from app.ai import buddy_lines, circuit, fallbacks, privacy
+from app.ai import buddy_lines, circuit, fallbacks, memories, privacy
 from app.ai.language import (
     check_language,
     LanguageRuleError,
@@ -46,6 +45,7 @@ from app.ai.validators import (
 from app.schemas.ai import AITaskBreakdown, AITaskStep
 from app.services import ai_budget
 from app.services.ai_budget import Meter, india_today
+from app.services import memory_store
 
 logger = logging.getLogger(__name__)
 
@@ -81,16 +81,17 @@ class AIUnavailable(Exception):
 class AIService:
     @staticmethod
     def _child_context(db: Session, task: Task) -> tuple[Child | None, str, list[str], str, str]:
-        """(child, age band, name words, preferences, language) for a task's prompts."""
+        """
+        (child, age band, name words, what Buddy remembers, language) for a
+        task's prompts. "Remembers" is up to 5 English memory items
+        (app/services/memory_store.py), in place of the old preference sentences.
+        """
         child = db.execute(select(Child).where(Child.id == task.child_id)).scalar_one_or_none()
-        context = db.execute(
-            select(ChildAIContext).where(ChildAIContext.child_id == task.child_id)
-        ).scalar_one_or_none()
         return (
             child,
             privacy.age_band(child.age if child else None),
             child_names(child),
-            context.preferences if context else "",
+            memory_store.prompt_text(db, task.child_id),
             child_language(child),
         )
 
@@ -180,9 +181,9 @@ class AIService:
         return checked
 
     @staticmethod
-    def _generate(kind: str, system_prompt: str, user_prompt: str, validate, to_texts, language: str,
-                  audience: str = "child", *, names: list[str] | tuple[str, ...] = (),
-                  meter: Meter | None = None):
+    def _generate(kind: str, system_prompt: str, user_prompt: str, validate, to_texts,
+                  language: str | None, audience: str = "child", *,
+                  names: list[str] | tuple[str, ...] = (), meter: Meter | None = None):
         """
         Ask the provider in the target language (one retry), validate the JSON
         and the language rule, then run the output safety check. Returns None
@@ -190,11 +191,15 @@ class AIService:
 
         The user prompt is scrubbed (app/ai/privacy.py) with the child's names.
         The system prompts are fixed text and never hold data.
+
+        language None: the reply holds both languages, the system prompt says
+        so, and validate() checks each text itself (app/ai/memories.py).
         """
         if not circuit.allow():
             logger.warning("Gemini circuit open: AI %s skipped, using fallback.", kind)
             return None
-        system_prompt = system_prompt + language_instruction(language, audience)
+        if language is not None:
+            system_prompt = system_prompt + language_instruction(language, audience)
         user_prompt = privacy.scrub(user_prompt, names)
         result = None
         broke_language_rule = False
@@ -209,7 +214,8 @@ class AIService:
             try:
                 raw = AIService._ask(system_prompt, user_prompt, meter)
                 candidate = validate(raw)
-                check_language(to_texts(candidate), language, audience)
+                if language is not None:
+                    check_language(to_texts(candidate), language, audience)
                 result = candidate
                 break
             except Exception as exc:
@@ -220,14 +226,15 @@ class AIService:
         if result is None:
             logger.error("AI %s failed; using fallback.", kind)
             return None
-        if not AIService._output_checked("\n".join(to_texts(result))):
+        shown = to_texts(result)
+        if shown and not AIService._output_checked("\n".join(shown)):
             return None
         return result
 
     @staticmethod
     def _breakdown_cache_key(
         child_id: int, title: str, description: str, age: int, preferences: str,
-        language: str = "en",
+        language: str = "en", step_size: str = "normal",
     ) -> str:
         """Child-scoped exact-match cache; never shared across children."""
         payload = {
@@ -236,6 +243,7 @@ class AIService:
             "description": " ".join((description or "").lower().split()),
             "age": age,
             "preferences": " ".join((preferences or "").lower().split()),
+            "step_size": step_size,
             "language": language,
             "provider": settings.ai_provider,
             "model": settings.ai_model,
@@ -345,10 +353,8 @@ class AIService:
 
         age = privacy.age_band(child.age if child else None)
         names = child_names(child)
-        context = db.execute(
-            select(ChildAIContext).where(ChildAIContext.child_id == task.child_id)
-        ).scalar_one_or_none()
-        preferences = context.preferences if context else ""
+        preferences = memory_store.prompt_text(db, task.child_id)
+        step_size = memory_store.step_size_hint(db, task.child_id)
         language = child_language(child)
         caregiver_id = child.caregiver_id if child else None
         mark("Child and preferences queries")
@@ -362,7 +368,7 @@ class AIService:
         mark("Quota check")
 
         cache_key = AIService._breakdown_cache_key(
-            task.child_id, task.title, task.description or "", age, preferences, language
+            task.child_id, task.title, task.description or "", age, preferences, language, step_size
         )
         cached_template = get_ai_response_cache(cache_key)
         mark("AI response cache lookup")
@@ -382,7 +388,8 @@ class AIService:
                 title=task.title,
                 description=task.description or "",
                 age=age,
-                preferences=preferences,
+                preferences=preferences or "nothing yet",
+                step_size=memories.STEP_SIZE[step_size],
             )
             breakdown_data = AIService._generate(
                 "breakdown",
@@ -689,3 +696,35 @@ class AIService:
             ai_budget.record(db, child.id, ai_budget.BUDDY_LINES, meter)
             db.commit()
         return pack
+
+    @staticmethod
+    def note_memories(db: Session, child: Child, note: str) -> tuple[memories.Extraction | None, bool]:
+        """
+        What to remember from the child's Done note (app/ai/memories.py).
+        Returns (result, blocked): result None means no AI this time (budget,
+        circuit, safety check unavailable, or the reply failed); blocked means
+        the input safety check refused the note. The caller has already run the
+        fixed word check: a flagged note never comes here.
+        """
+        if not ai_budget.has_left(db, child.id, ai_budget.MEMORY):
+            return None, False
+        names = child_names(child)
+        try:
+            if not AIService._input_checked(note, names):
+                return None, False
+        except HTTPException:
+            return None, True
+        meter = Meter()
+        result = AIService._generate(
+            "memory",
+            memories.SYSTEM_PROMPT,
+            memories.USER_PROMPT.format(note=note),
+            lambda raw: memories.validate(raw, names),
+            memories.texts,
+            None,
+            names=names,
+            meter=meter,
+        )
+        if meter.calls:
+            ai_budget.record(db, child.id, ai_budget.MEMORY, meter)
+        return result, False

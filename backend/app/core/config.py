@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     AI_INSIGHT_DAILY_LIMIT: int = 1
     AI_RESPONSE_CACHE_TTL_SECONDS: int = 2592000
     # Part of the AI cache keys. v3: age band and privacy scrub in the prompts.
-    AI_PROMPT_VERSION: str = "v3"
+    AI_PROMPT_VERSION: str = "v4"
     # How often open safety checks are tried again (Gemini was down). 0 = off.
     SAFETY_RECHECK_SECONDS: int = 60
     # Comma-separated list of browser origins allowed by CORS.

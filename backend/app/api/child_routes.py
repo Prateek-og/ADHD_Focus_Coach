@@ -36,11 +36,13 @@ from app.models.feedback import Feedback
 from app.models.child_ai_context import ChildAIContext
 from app.models.user import User, UserRole
 from app.services.feedback_service import preference_codes
+from app.services import memory_store
 from app.schemas.child import (
     ChildCreate,
     ChildUpdate,
     ChildResponse,
     ChildExportResponse,
+    ExportedMemory,
     ChildLoginResponse,
     ChildPasswordReset,
     ChildPasswordResetResponse,
@@ -397,4 +399,8 @@ def export_child_data(
         total_feedback=len(feedbacks),
         preferences=context.preferences if context else None,
         preference_codes=preference_codes(context.preferences if context else None),
+        memories=[
+            ExportedMemory.model_validate(m, from_attributes=True)
+            for m in memory_store.memories_for_child(db, child_id)
+        ],
     )

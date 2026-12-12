@@ -20,11 +20,10 @@ from app.models.feedback import Feedback
 from app.models.task import Task, TaskStatus
 from app.services.ai_budget import india_today
 from app.services.ai_service import AIService, child_language
+from app.services.memory_store import EASY_ANSWERS, HARD_ANSWERS, recent_answers  # noqa: F401
 
 logger = logging.getLogger(__name__)
 
-HARD_ANSWERS = ("A_LITTLE_DIFFICULT", "VERY_DIFFICULT")
-EASY_ANSWERS = ("SUPER_EASY", "A_LITTLE_EASY")
 HARD_DAY_TASKS = 2
 
 
@@ -56,16 +55,6 @@ def hard_day(db: Session, child: Child, day: date | None = None) -> bool:
     today = [t for t in finished if (t.completed_at or t.last_activity_at)
              and local_day(t.completed_at or t.last_activity_at) == day]
     return sum(task_was_hard(db, t) for t in today) >= HARD_DAY_TASKS
-
-
-def recent_answers(db: Session, child_id: int, n: int = 3) -> list[str]:
-    """The child's last n difficulty answers, newest first."""
-    return [a for a in db.execute(
-        select(Feedback.task_difficulty)
-        .where(Feedback.child_id == child_id, Feedback.task_difficulty.is_not(None))
-        .order_by(Feedback.created_at.desc(), Feedback.id.desc())
-        .limit(n)
-    ).scalars().all()]
 
 
 def recent_tasks_hard(db: Session, child_id: int) -> bool:
