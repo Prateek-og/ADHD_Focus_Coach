@@ -22,6 +22,9 @@ from app.models.child_ai_context import ChildAIContext
 from app.models.task import Task
 from app.models.child import Child
 from app.schemas.feedback import FeedbackCreate
+from app.models.child_text_alert import AlertSource
+from app.safety import child_text
+from app.services import child_alerts
 
 logger = logging.getLogger(__name__)
 
@@ -102,6 +105,10 @@ class FeedbackService:
         """
         Save feedback, prune history to the latest 10 rows, and recalculate
         the child's current preferences in one database transaction.
+
+        A note (comment) goes through the fixed word check first
+        (app/safety/child_text.py); a match stores an alert for the caregiver
+        in the same transaction. The result is on feedback.screen.
         """
         if task.child_id != child.id:
             raise HTTPException(
@@ -137,9 +144,18 @@ class FeedbackService:
                 focus_level=data.focus_level,
                 when_stuck=data.when_stuck,
                 next_time=data.next_time,
+                comment=data.comment,
             )
             db.add(feedback)
             db.flush()  # Assign ID and make the new row visible to this transaction.
+
+            screen = child_text.screen(data.comment) if data.comment else child_text.Screen()
+            if screen.level:
+                child_alerts.add_alert(
+                    db, child,
+                    level=screen.level, category=screen.category, source=AlertSource.WORD_CHECK,
+                    text=data.comment, pattern=screen.pattern, feedback_id=feedback.id,
+                )
 
             latest_feedback = list(
                 db.execute(
@@ -185,6 +201,7 @@ class FeedbackService:
 
             db.commit()
             db.refresh(feedback)
+            feedback.screen = screen
             return feedback
 
         except IntegrityError:

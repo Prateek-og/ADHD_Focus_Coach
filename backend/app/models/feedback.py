@@ -29,6 +29,10 @@ class Feedback(Base):
     when_stuck: Mapped[str | None] = mapped_column(String(40), nullable=True)
     next_time: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
+    # What the child typed in the Done box (optional, at most 200 characters).
+    # Checked by app/safety/child_text.py before anything else.
+    comment: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
     # Legacy columns retained so existing feedback rows remain readable.
     # New submissions should use the seven fields above.
     feeling: Mapped[str | None] = mapped_column(String(50), nullable=True)

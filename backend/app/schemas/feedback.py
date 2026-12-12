@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 TaskDifficulty = Literal[
@@ -69,6 +69,16 @@ class FeedbackCreate(BaseModel):
     focus_level: FocusLevel | None = None
     when_stuck: WhenStuck | None = None
     next_time: NextTime | None = None
+    # The optional typing box ("Anything you want to tell Buddy?").
+    comment: str | None = Field(default=None, max_length=200)
+
+    @field_validator("comment")
+    @classmethod
+    def tidy_comment(cls, value):
+        if value is None:
+            return None
+        value = " ".join(value.split())
+        return value or None
 
     @model_validator(mode="after")
     def require_at_least_one_answer(self):
@@ -81,8 +91,8 @@ class FeedbackCreate(BaseModel):
             "when_stuck",
             "next_time",
         )
-        if not any(getattr(self, field) is not None for field in answer_fields):
-            raise ValueError("At least one feedback answer is required")
+        if not any(getattr(self, field) is not None for field in answer_fields + ("comment",)):
+            raise ValueError("At least one feedback answer or a note is required")
         return self
 
 
@@ -99,7 +109,21 @@ class FeedbackResponse(BaseModel):
     focus_level: str | None
     when_stuck: str | None
     next_time: str | None
+    comment: str | None = None
     # Returned for compatibility with rows created before this questionnaire.
     feeling: str | None = None
     difficulty: str | None = None
     created_at: datetime
+
+
+class ChildReply(BaseModel):
+    """A fixed reply to a worrying note (app/safety/replies.py), in the child's language."""
+
+    code: Literal["worry_urgent", "worry_watch"]
+    text: str
+    mood: int
+
+
+class FeedbackSubmitResponse(FeedbackResponse):
+    # None: the app shows its usual reply for the difficulty answer.
+    reply: ChildReply | None = None

@@ -53,3 +53,26 @@ def test_the_gendered_check_catches_what_it_should():
     assert GENDERED.search("तुम यह कर सकते हो")
     assert GENDERED.search("तुम थक गए हो")
     assert not GENDERED.search("यह काम आसान है")
+
+
+@pytest.mark.parametrize("level", ["urgent", "watch"])
+@pytest.mark.parametrize("language", ["en", "hi"])
+def test_worry_replies_to_the_child(level, language):
+    from app.safety import replies
+
+    text = replies.child_reply(level, language)
+    assert matches(text, language, "child")
+    if language == "hi":
+        assert not GENDERED.search(text), text
+    assert ("1098" in text) == (level == "urgent")
+
+
+@pytest.mark.parametrize("language", ["en", "hi"])
+def test_caregiver_alert_texts(language):
+    from app.safety import replies
+    from app.services import notification_text
+
+    for text in (replies.helplines(language), notification_text.child_worry(1, language)[2]):
+        assert matches(text, language, "caregiver")
+        for number in ("112", "1098", "14416"):
+            assert number in text

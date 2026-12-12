@@ -12,7 +12,9 @@ from app.core.security import (
     verify_task_child_only,
 )
 from app.models.user import User
-from app.schemas.feedback import FeedbackCreate, FeedbackResponse
+from app.schemas.feedback import ChildReply, FeedbackCreate, FeedbackResponse, FeedbackSubmitResponse
+from app.safety import replies
+from app.services.ai_service import child_language
 from app.services.feedback_service import FeedbackService
 
 router = APIRouter(tags=["Feedback"])
@@ -20,7 +22,7 @@ router = APIRouter(tags=["Feedback"])
 
 @router.post(
     "/tasks/{task_id}/feedback",
-    response_model=FeedbackResponse,
+    response_model=FeedbackSubmitResponse,
     status_code=status.HTTP_201_CREATED,
 )
 def submit_task_feedback(
@@ -29,15 +31,28 @@ def submit_task_feedback(
     response: Response,
     db: Session = Depends(get_db),
     child_user: User = Depends(require_child_role),
-) -> FeedbackResponse:
-    """201 for new feedback; 200 with the first one if this task already has feedback."""
+) -> FeedbackSubmitResponse:
+    """
+    201 for new feedback; 200 with the first one if this task already has
+    feedback. A worrying note gets a fixed reply (never AI) in the child's
+    language; the caregiver is alerted (app/services/child_alerts.py).
+    """
     task = verify_task_child_only(db, task_id, child_user)
     child = get_child_for_user(task.child_id, child_user, db)
     existing = FeedbackService.existing_feedback(db, child.id, task.id)
-    feedback = existing or FeedbackService.submit_feedback(db, task, child, data)
     if existing is not None:
         response.status_code = status.HTTP_200_OK
-    return FeedbackResponse.model_validate(feedback)
+        return FeedbackSubmitResponse.model_validate(existing)
+    feedback = FeedbackService.submit_feedback(db, task, child, data)
+    result = FeedbackSubmitResponse.model_validate(feedback)
+    level = feedback.screen.level
+    if level:
+        result.reply = ChildReply(
+            code=f"worry_{level}",
+            text=replies.child_reply(level, child_language(child)),
+            mood=replies.MOOD,
+        )
+    return result
 
 
 @router.get(

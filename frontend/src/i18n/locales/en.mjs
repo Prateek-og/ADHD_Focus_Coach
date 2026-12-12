@@ -161,6 +161,7 @@ const en = {
   'dash.ob.failed': 'Could not save the child profile. Please try again.',
 
   // Notification messages (same text as backend app/services/notification_text.py)
+  'notify.msg.CHILD_WORRY': 'Your child wrote something in a note that may need your attention. Please read it in the Grown-up area and talk with your child calmly. If your child may be in danger right now, call 112. Child Helpline: 1098. Free mental health support (Tele-MANAS, 24x7): 14416.',
   'notify.msg.TASK_BLOCKED': 'The safety check stopped "{title}". Your child can\'t see this task now. Please edit or delete it.',
   'notify.msg.TASK_REMINDER': 'It\'s time for "{title}".',
 
