@@ -153,11 +153,30 @@ The Phase 3 frontend works around these; each needs a backend change.
 
 ## Phase 5 notes
 
-- Buddy is drawn by `BuddySvg` behind `Buddy` (`mood`: idle, wave, focus, cheer, encourage, think, rest);
-  swap in the Rive file there.
-- The Market companions (`src/components/buddy/RiveCharacter.js`, files in `public/rive/`) log a Rive console
-  warning: "No `stateMachine` was specified, so the artboard's first linear animation is playing". Pass a
-  `stateMachine` once the Rive files have one.
+**Avatars: 4 Rive files**, `buddy.riv`, `momo.riv`, `tara.riv`, `golu.riv`. They replace the current yellow
+Buddy SVG (`BuddySvg` behind `src/components/buddy/Buddy.js`) and the Market companions Ducky, Robo, Snek and
+Sobo (`public/rive/*.riv`, `RiveCharacter.js`, `src/lib/collectibles.js`). Don't copy them in before Phase 5.
+
+Every file has the same contract:
+
+- Artboard `Buddy`, 240 x 280, transparent background. Show it with Fit `Contain`.
+- State machine `BuddySM`, view model `BuddyVM` with:
+  - `mood`, a number 0 to 7: 0 idle, 1 encouraging, 2 happy, 3 celebrate, 4 thinking, 5 supportive,
+    6 calm, 7 wave;
+  - `isTalking` (boolean);
+  - `celebrate` and `wave` (triggers);
+  - `hasCap`, `hasGlasses`, `hasScarf`, `hasBow` (booleans).
+- Today `Buddy` takes `mood` = idle, wave, focus, cheer, encourage, think or rest. These need mapping to the
+  numbers in Phase 5 (to decide then; for example think → 4 thinking, rest → 6 calm, wave → 7 wave).
+
+**Accessory rule:** cap and glasses can be worn together, but only one neck item (scarf or bow) at a time.
+The app today stores a single accessory (`focus-buddy-avatar`, `src/lib/avatar.js`), so this needs a change.
+
+**Rive console warning:** the current companions log "No `stateMachine` was specified, so the artboard's first
+linear animation is playing by default". The new files avoid it by passing `stateMachine: 'BuddySM'`.
+
+**Sounds:** played by the app (not inside the Rive files), with a mute button, silent while the focus timer
+runs, and only CC0 sounds.
 
 ## Known issues (found in Phase 0, 2026-12-08)
 
