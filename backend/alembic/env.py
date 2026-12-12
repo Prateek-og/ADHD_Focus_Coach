@@ -24,6 +24,7 @@ from app.models.notification_read import NotificationRead
 from app.models.buddy_line_pack import BuddyLinePack
 from app.models.child_text_alert import ChildTextAlert, SafetyFalseAlarm
 from app.models.buddy_memory import BuddyMemory
+from app.models.caregiver_insight import CaregiverInsight
 
 
 config = context.config

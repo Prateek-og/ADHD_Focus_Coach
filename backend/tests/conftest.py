@@ -214,6 +214,10 @@ class DeterministicAIProvider:
     def generate_json(self, system_prompt: str, user_prompt: str) -> dict:
         if "You are Buddy" in system_prompt:
             return ai_line_pack("hi" if "Devanagari" in system_prompt else "en")
+        if "weekly summary for a parent" in system_prompt:
+            if "Devanagari" in system_prompt:
+                return {"notes": ["इस हफ़्ते अच्छी प्रगति हुई।", "अगले हफ़्ते छोटे ब्रेक आज़माएँ।"]}
+            return {"notes": ["Good progress this week.", "Try short breaks next week."]}
         if "remember useful things" in system_prompt:
             if "dinosaur" in user_prompt.lower():
                 return {"memories": [{"kind": "likes", "en": "Likes dinosaurs.",
@@ -328,21 +332,21 @@ def client(db: Session) -> Generator[TestClient, None, None]:
 
     app.dependency_overrides[get_db] = _override_get_db
 
-    # Background work (memory_service.learn_from_note) opens its own session:
+    # Background work (memory notes, insights) opens its own session:
     # give it the test one. TestClient runs background tasks before returning.
     from contextlib import contextmanager
-    import app.services.memory_service as memory_service
+    import app.core.database as database
 
     @contextmanager
     def _test_session():
         yield db
 
-    original_scope = memory_service.session_scope
-    memory_service.session_scope = _test_session
+    original_scope = database.background_session
+    database.background_session = _test_session
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
-    memory_service.session_scope = original_scope
+    database.background_session = original_scope
 
 
 # ---------------------------------------------------------------------------

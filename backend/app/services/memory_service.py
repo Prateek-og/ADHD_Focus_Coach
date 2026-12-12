@@ -10,9 +10,8 @@ here ever answers the child.
 """
 
 import logging
-from contextlib import contextmanager
 
-from app.core.database import SessionLocal
+from app.core import database
 from app.models.child import Child
 from app.models.child_text_alert import AlertSource
 from app.models.feedback import Feedback
@@ -26,19 +25,9 @@ logger = logging.getLogger(__name__)
 WORTH_A_LOOK = "worth_a_look"
 
 
-@contextmanager
-def session_scope():
-    """Its own session: the request's session is closed by now. Tests swap this."""
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
-
-
 def learn_from_note(feedback_id: int) -> None:
     try:
-        with session_scope() as db:
+        with database.background_session() as db:
             _learn(db, feedback_id)
     except Exception:
         logger.exception("Learning from note %s failed; nothing stored.", feedback_id)

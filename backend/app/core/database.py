@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 from collections.abc import Generator
 
 from sqlalchemy import create_engine
@@ -31,3 +32,17 @@ def get_db() -> Generator[Session, None, None]:
     finally:
         db.close()
  
+
+
+@contextmanager
+def background_session() -> Generator[Session, None, None]:
+    """
+    A session for work done after the response (FastAPI BackgroundTasks):
+    the request's own session is closed by then. Tests swap this for the
+    test session.
+    """
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()

@@ -18,7 +18,7 @@ from app.models.task import SafetyStatus, Task
 from app.models.ai_usage_daily import AIUsageDaily
 from app.models.task_step import TaskStep, TaskStepStatus
 from app.models.child import Child
-from app.ai import buddy_lines, circuit, fallbacks, memories, privacy
+from app.ai import buddy_lines, circuit, fallbacks, insights, memories, privacy
 from app.ai.language import (
     check_language,
     LanguageRuleError,
@@ -728,3 +728,30 @@ class AIService:
         if meter.calls:
             ai_budget.record(db, child.id, ai_budget.MEMORY, meter)
         return result, False
+
+    @staticmethod
+    def insight_notes(db: Session, child: Child, stats: dict, memory_text: str, step_size: str,
+                      language: str) -> list[str] | None:
+        """
+        The caregiver's weekly notes (app/ai/insights.py), in their language
+        with आप. Only numbers, answer codes and memory items go to Gemini.
+        None: no budget, Gemini down, or the reply failed a check.
+        """
+        if not ai_budget.has_left(db, child.id, ai_budget.INSIGHT):
+            return None
+        names = child_names(child)
+        meter = Meter()
+        notes = AIService._generate(
+            "insight",
+            insights.SYSTEM_PROMPT,
+            insights.user_prompt(stats, memory_text, step_size),
+            lambda raw: insights.validate(raw, names),
+            lambda n: n,
+            language,
+            "caregiver",
+            names=names,
+            meter=meter,
+        )
+        if meter.calls:
+            ai_budget.record(db, child.id, ai_budget.INSIGHT, meter)
+        return notes
