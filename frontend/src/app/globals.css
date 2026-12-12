@@ -413,6 +413,21 @@ a { color: inherit; text-decoration: none; }
 }
 .feel-grid--4 .feel-btn { min-height: 110px; }
 .feel-btn[aria-pressed="true"] { border-color: var(--green-edge); background: var(--soft-green); box-shadow: 0 4px 0 var(--green-edge); }
+.done-q2 { margin: 4px 0 0; font-family: var(--f-head); font-weight: 700; font-size: 18px; }
+.done--wide .done-q2 { font-size: 21px; }
+.helped-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.helped-btn {
+  min-height: 48px; padding: 8px 14px; border-radius: 999px; border: 2px solid var(--edge); background: #fff;
+  cursor: pointer; font-size: 16px; font-weight: 700; color: var(--ink);
+}
+.helped-btn[aria-pressed="true"] { border-color: var(--green-edge); background: var(--soft-green); }
+.done-note { display: flex; flex-direction: column; gap: 6px; }
+.done-note-box {
+  width: 100%; resize: vertical; min-height: 64px; padding: 10px 14px; border-radius: 16px;
+  border: 2px solid var(--edge); background: #fff; font-size: 17px; line-height: 1.4;
+}
+.done-note-box:focus { border-color: var(--green-edge); }
+.done-note-foot { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--muted); }
 .done-row { display: flex; gap: 10px; }
 .done--wide .done-row { gap: 12px; }
 .done-row .cta { min-height: 58px; font-size: 20px; }

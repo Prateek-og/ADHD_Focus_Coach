@@ -1,7 +1,10 @@
 'use client';
 /**
  * Done (docs/design/v2 Laptop-Done / Mobile-Done): "You finished it!", the
- * points this task earned, one question (how did it feel?) and Buddy's reply.
+ * points this task earned, how it felt, an optional "What helped?", an
+ * optional note to Buddy (the grown-up can read it too) and Buddy's reply.
+ * The reply is always a fixed line; a worrying note gets the backend's fixed
+ * reply. Nothing here waits for AI.
  */
 import { useEffect, useState } from 'react';
 import { useT } from '@/i18n';
@@ -17,24 +20,26 @@ import { isNotFound } from '@/lib/devErrors';
 import { isDone } from '@/lib/tasks';
 import { useWide } from '@/lib/useMedia';
 import { useAvatar, wornLook } from '@/lib/avatar';
-import { FEELINGS, feedbackBody, replyFor, taskPoints } from '@/lib/doneScreen';
+import { FEELINGS, HELPED, NOTE_MAX, feedbackBody, replyFor, taskPoints } from '@/lib/doneScreen';
 
-function FeelQuestion({ wide, onSent, taskId }) {
+function DoneQuestions({ wide, onSent, taskId }) {
   const t = useT();
   const app = useApp();
   const [pick, setPick] = useState(null);
+  const [helped, setHelped] = useState(null);
+  const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  const send = async (answer) => {
-    if (!answer) { onSent(null); return; }
+  const send = async (body) => {
+    if (!body) { onSent({ answer: null }); return; }
     setSaving(true);
     setFailed(false);
     try {
-      await submitFeedback(app.getToken, taskId, feedbackBody(answer));
-      onSent(answer);
+      const res = await submitFeedback(app.getToken, taskId, body);
+      onSent({ answer: body.task_difficulty ?? null, noted: Boolean(body.comment), worry: res?.reply ?? null });
     } catch (err) {
-      // Not sent: say so and keep the answer, so one tap tries again.
+      // Not sent: say so and keep the answers, so one tap tries again.
       console.error('Feedback save failed:', err.message);
       setFailed(true);
     } finally {
@@ -56,10 +61,33 @@ function FeelQuestion({ wide, onSent, taskId }) {
           </button>
         ))}
       </div>
+      <h3 className="done-q2" id="helped-q">{t('done.helped.question')}</h3>
+      <div role="group" aria-labelledby="helped-q" className="helped-row">
+        {HELPED.map((h) => (
+          <button
+            key={h} type="button" className="helped-btn" aria-pressed={helped === h} disabled={saving}
+            onClick={() => setHelped((x) => (x === h ? null : h))}
+          >
+            {t(`done.helped.${h}`)}
+          </button>
+        ))}
+      </div>
+      <div className="done-note">
+        <label className="done-q2" htmlFor="done-note">{t('done.note.label')}</label>
+        <textarea
+          id="done-note" className="done-note-box" rows={wide ? 3 : 2} maxLength={NOTE_MAX}
+          value={note} onChange={(e) => setNote(e.target.value)} disabled={saving}
+          aria-describedby="done-note-hint done-note-count"
+        />
+        <div className="done-note-foot">
+          <span id="done-note-hint">{t('done.note.hint')}</span>
+          <span id="done-note-count" aria-live="polite">{t('done.note.count', { n: note.length, max: NOTE_MAX })}</span>
+        </div>
+      </div>
       {failed && <p className="form-error" role="alert">{t('done.failed')}</p>}
       <div className="done-row">
         <button type="button" className="cta cta-secondary done-skip" onClick={() => send(null)} disabled={saving}>{t('done.skip')}</button>
-        <button type="button" className="cta cta-primary grow" onClick={() => send(pick)} disabled={saving}>
+        <button type="button" className="cta cta-primary grow" onClick={() => send(feedbackBody({ answer: pick, helped, note }))} disabled={saving}>
           {saving ? t('done.saving') : t('done.send')}
         </button>
       </div>
@@ -73,7 +101,7 @@ export default function DoneScreen({ taskId }) {
   const wide = useWide();
   const look = wornLook(useAvatar(), app.points, app.unlockLevels);
   const [data, setData] = useState({ status: 'loading' });
-  const [reply, setReply] = useState(undefined); // undefined: still asking
+  const [sent, setSent] = useState(undefined); // undefined: still asking; else {answer, noted, worry}
   const [pack, setPack] = useState(null); // Buddy's lines: task_done, or hard_day after a hard task
 
   useEffect(() => {
@@ -109,8 +137,8 @@ export default function DoneScreen({ taskId }) {
 
   const points = taskPoints(data.task, data.steps);
   const cheer = pickLine(pack, doneMoment(pack), data.task.id);
-  const r = reply === undefined ? null : replyFor(reply);
-  const onSent = (answer) => { setReply(answer); app.refresh(); };
+  const r = sent === undefined ? null : replyFor(sent.answer, sent);
+  const onSent = (result) => { setSent(result); app.refresh(); };
 
   return (
     <main className={`done ${wide ? 'done--wide' : 'done--narrow'}`}>
@@ -133,14 +161,14 @@ export default function DoneScreen({ taskId }) {
           <div className="done-reply">
             <div className="buddy-row">
               <Buddy mood={r.mood} size={wide ? 110 : 84} character={look.character} accessory={look.accessory} />
-              <SpeechBubble size={wide ? 'md' : 'sm'} live>{t(r.key)}</SpeechBubble>
+              <SpeechBubble size={wide ? 'md' : 'sm'} live>{lineText(t, r)}</SpeechBubble>
             </div>
             <Link href="/" className={`cta cta-primary ${wide ? 'cta--62' : 'cta--60'}`}>
               <Icon name="today" size={22} color="#12330A" />{t('session.backToday')}
             </Link>
           </div>
         ) : (
-          <FeelQuestion wide={wide} taskId={taskId} onSent={onSent} />
+          <DoneQuestions wide={wide} taskId={taskId} onSent={onSent} />
         )}
       </section>
     </main>
