@@ -154,7 +154,7 @@ def test_avatar_defaults_and_rules(client: TestClient, child_user: User, child: 
     assert put("buddy", ["cap", "bow"]).status_code == 200                  # free items
     assert put("buddy", ["glasses"]).status_code == 403                      # 200 points needed
     assert put("buddy", ["scarf", "bow"]).status_code == 422                 # two neck items
-    assert put("snek", ["cap"]).status_code == 422                           # snek wears nothing
+    assert put("snek", ["cap"]).status_code == 422                           # retired in Phase 5
     assert put("dragon", []).status_code == 422
     assert put("buddy", ["cap", "cap"]).status_code == 422
 
@@ -174,7 +174,7 @@ def test_market_unlocks_follow_points(points, unlocked, client: TestClient, chil
     body = client.get("/market", headers=make_auth_header(child_user.clerk_user_id)).json()
     assert body["points"] == points
     assert {a["id"] for a in body["accessories"] if a["unlocked"]} == unlocked
-    assert {c["id"] for c in body["characters"]} >= {"buddy", "snek"}
+    assert [c["id"] for c in body["characters"]] == ["buddy", "momo", "tara", "golu"]
 
 
 def test_avatar_and_market_access(client: TestClient, caregiver: User, caregiver2: User,

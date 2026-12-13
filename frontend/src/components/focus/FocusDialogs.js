@@ -2,7 +2,7 @@
 /** The three questions Focus can ask: what is tricky, still there, all done? */
 import { useT } from '@/i18n';
 import Dialog from '@/components/ui/Dialog';
-import Buddy from '@/components/buddy/Buddy';
+import Buddy, { MOOD } from '@/components/buddy/Buddy';
 import { STUCK_REASONS } from '@/lib/focusSession';
 
 export function StuckDialog({ open, onClose, onPick }) {
@@ -20,11 +20,13 @@ export function StuckDialog({ open, onClose, onPick }) {
 }
 
 /** "Still there?": Buddy's still_there line (from the line pack, else fixed), then the question. */
-export function IdleDialog({ open, onResume, onBreak, breaksLeft, line, mood = 'wave' }) {
+export function IdleDialog({ open, onResume, onBreak, breaksLeft, line, mood = MOOD.wave, look = null }) {
   const t = useT();
   return (
     <Dialog open={open} onClose={onResume} title={t('session.idleTitle')}>
-      <div className="dlg-buddy"><Buddy mood={mood} size={110} /></div>
+      <div className="dlg-buddy">
+        <Buddy mood={mood} size={110} character={look?.character} accessories={look?.accessories} saying={open ? line : null} />
+      </div>
       {line && <p className="dlg-text">{line}</p>}
       <p className="dlg-text">{t('session.idleBody')}</p>
       <button type="button" className="cta cta-primary cta--60 w100" onClick={onResume}>{t('session.idleResume')}</button>

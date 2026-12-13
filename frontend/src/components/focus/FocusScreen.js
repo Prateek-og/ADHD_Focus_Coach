@@ -11,7 +11,7 @@ import { useApp } from '@/components/app/AppProvider';
 import { StatusPage } from '@/components/app/AppGate';
 import Link from 'next/link';
 import Icon from '@/components/Icon';
-import Buddy from '@/components/buddy/Buddy';
+import Buddy, { MOOD } from '@/components/buddy/Buddy';
 import { SpeechBubble } from '@/components/ui/bits';
 import { lineText, pickLine } from '@/lib/buddyLines';
 import { useWide } from '@/lib/useMedia';
@@ -40,12 +40,12 @@ export default function FocusScreen({ taskId }) {
   useEffect(() => { if (f.phase === 'finished') router.replace(`/done/${taskId}`); }, [f.phase, router, taskId]);
 
   if (f.phase === 'loading' || f.phase === 'finished') {
-    return <StatusPage mood="focus"><p className="status-text" role="status">{t('common.loading')}</p></StatusPage>;
+    return <StatusPage mood={MOOD.idle}><p className="status-text" role="status">{t('common.loading')}</p></StatusPage>;
   }
   if (f.phase !== 'ready' && f.phase !== 'completed') {
     const key = f.phase === 'gone' ? 'task.gone' : f.phase === 'noSteps' ? 'session.line.noSteps' : 'app.loadFailed';
     return (
-      <StatusPage mood={f.phase === 'noSteps' ? 'think' : 'encourage'}>
+      <StatusPage mood={f.phase === 'noSteps' ? MOOD.thinking : MOOD.encouraging}>
         <p className="status-text" role="alert">{t(key)}</p>
         <Link href="/" className="cta cta-primary cta--60">{t('session.backToday')}</Link>
       </StatusPage>
@@ -107,7 +107,7 @@ export default function FocusScreen({ taskId }) {
     <>
       <StuckDialog open={stuckOpen} onClose={() => setStuckOpen(false)} onPick={(r) => { setStuckOpen(false); f.askStuck(r); }} />
       <IdleDialog open={f.idle && !stuckOpen && !finishOpen} onResume={f.wake} onBreak={f.breakFromIdle} breaksLeft={f.breaksLeft}
-        line={lineText(t, stillThere)} mood={stillThere.mood} />
+        line={lineText(t, stillThere)} mood={stillThere.mood} look={look} />
       <FinishDialog
         open={finishOpen} openCount={f.openCount} onClose={() => setFinishOpen(false)}
         onYes={async () => { setFinishOpen(false); if (await f.finishAll()) toDone(); }}
@@ -115,7 +115,10 @@ export default function FocusScreen({ taskId }) {
     </>
   );
 
-  const bubble = <SpeechBubble size={wide ? 'md' : 'xs'} live>{lineText(t, buddy)}</SpeechBubble>;
+  const said = lineText(t, buddy);
+  const bubble = <SpeechBubble size={wide ? 'md' : 'xs'} live>{said}</SpeechBubble>;
+  // The last step ticked: Buddy celebrates once.
+  const cue = f.allDone ? 'celebrate' : null;
 
   if (wide) {
     return (
@@ -129,7 +132,7 @@ export default function FocusScreen({ taskId }) {
           </div>
           <div className="focus-side">
             <div className="focus-buddy">
-              <Buddy mood={buddy.mood} size={120} character={look.character} accessory={look.accessory} />
+              <Buddy mood={buddy.mood} size={120} character={look.character} accessories={look.accessories} saying={said} cue={cue} />
               {bubble}
             </div>
             <FocusSteps steps={f.steps} current={f.cur} busy={f.busy || onBreak || f.mode === 'thinking'} onDone={f.completeCurrent} />
@@ -150,7 +153,7 @@ export default function FocusScreen({ taskId }) {
         {breaksNote}
       </div>
       <div className="buddy-row">
-        <Buddy mood={buddy.mood} size={70} character={look.character} accessory={look.accessory} />
+        <Buddy mood={buddy.mood} size={70} character={look.character} accessories={look.accessories} saying={said} cue={cue} />
         {bubble}
       </div>
       <CurrentStepCard

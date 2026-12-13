@@ -340,6 +340,7 @@ test('caregiver: alerts with helplines, Worth a look, memories, This week, langu
     if (!typed) { await page.waitForTimeout(5000); await page.reload(); }
   }
   note('memory from the typed note (en)', typed ? 'shown' : 'not shown within 30 s');
+  await expect(mem.getByText(text.en['grown.mem.answers']).first()).toBeVisible(); // drawn again after the last reload
   const before = await mem.locator('.g-row').count();
   await mem.locator('.g-row').first().locator('.g-icon--danger').click();
   await expect(mem.locator('.g-row')).toHaveCount(before - 1);

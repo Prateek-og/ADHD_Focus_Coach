@@ -62,6 +62,8 @@ export async function signInAs(page, _secret, username) {
 
 /** Calls the API as the signed-in account (its Clerk session token). */
 export async function api(page, method, path, body) {
+  // Right after a navigation or reload Clerk may still be loading.
+  await page.waitForFunction(() => window.Clerk?.session, null, { timeout: 30_000 });
   return page.evaluate(async ({ base, method, path, body }) => {
     const token = await window.Clerk.session.getToken();
     const r = await fetch(base + path, {
@@ -115,4 +117,24 @@ export async function hindiProblems(page, audience, userText = []) {
   for (const u of [...userText].filter(Boolean).sort((a, b) => b.length - a.length)) shown = shown.split(u).join('');
   const [{ problems }] = JSON.parse(e2eState(['check-text'], JSON.stringify([{ text: shown, audience }])));
   return problems;
+}
+
+/**
+ * Deletes a Clerk user by username (development instance only: loadClerkEnv() accepts sk_test_ keys
+ * only). For the throwaway test child; returns how many were deleted.
+ */
+export async function deleteClerkUser(username) {
+  if (!loadClerkEnv()) throw new Error('Clerk development keys missing');
+  const backend = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY });
+  const { data } = await backend.users.getUserList({ username: [username] });
+  for (const user of data || []) await backend.users.deleteUser(user.id);
+  return data?.length || 0;
+}
+
+/** Whether a Clerk user with this username exists (development instance). */
+export async function clerkUserExists(username) {
+  loadClerkEnv();
+  const backend = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY });
+  const { data } = await backend.users.getUserList({ username: [username] });
+  return Boolean(data?.length);
 }

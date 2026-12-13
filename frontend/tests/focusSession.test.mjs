@@ -44,16 +44,18 @@ test('time left is said in whole minutes, rounded up', () => {
   assert.deepEqual(leftText(100, true), { key: 'session.onBreak' });
 });
 
-test('Buddy has a mood from the design for every moment', () => {
-  assert.deepEqual(buddyState({ mode: 'work' }), { mood: 'focus', line: 'session.line.work' });
-  assert.equal(buddyState({ mode: 'thinking' }).mood, 'think');
+test('Buddy has a Rive mood for every moment (the mood table in the kit)', () => {
+  assert.deepEqual(buddyState({ mode: 'work' }), { mood: 0, line: 'session.line.work' }); // idle while working
+  assert.equal(buddyState({ mode: 'thinking' }).mood, 4); // thinking: the AI is preparing a reply
+  assert.equal(buddyState({ mode: 'stuck' }).mood, 5); // supportive: "I'm stuck" pressed
   assert.equal(buddyState({ mode: 'stuck' }).line, 'session.line.smaller');
-  assert.deepEqual(buddyState({ mode: 'break' }), { mood: 'rest', line: 'session.line.break', moment: 'break' });
-  assert.equal(buddyState({ mode: 'break', breakOver: true }).line, 'session.line.breakOver');
+  assert.deepEqual(buddyState({ mode: 'break' }), { mood: 6, line: 'session.line.break', moment: 'break' }); // calm
+  assert.deepEqual(buddyState({ mode: 'break', breakOver: true }), { mood: 7, line: 'session.line.breakOver' }); // wave: back from a break
   assert.equal(buddyState({ mode: 'work', timeUp: true }).line, 'session.line.timeUp');
-  assert.equal(buddyState({ mode: 'work', allDone: true }).mood, 'cheer');
-  assert.equal(buddyState({ mode: 'work', say: 'session.line.stepDone' }).mood, 'cheer');
-  assert.equal(buddyState({ mode: 'work', say: 'session.line.failed' }).mood, 'encourage');
+  assert.equal(buddyState({ mode: 'work', allDone: true }).mood, 3); // celebrate: task finished
+  assert.equal(buddyState({ mode: 'work', say: 'session.line.stepDone' }).mood, 2); // happy: a step is done
+  assert.equal(buddyState({ mode: 'work', say: 'session.line.start' }).mood, 1); // encouraging: a task starts
+  assert.equal(buddyState({ mode: 'work', say: 'session.line.failed' }).mood, 1);
 });
 
 test('"I am stuck" reasons are ones the backend knows; a break has its own button', () => {

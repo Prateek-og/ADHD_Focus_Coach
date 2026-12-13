@@ -8,12 +8,13 @@ import { useT } from '@/i18n';
 import { useApp } from '@/components/app/AppProvider';
 import Link from 'next/link';
 import Icon from '@/components/Icon';
-import Buddy from '@/components/buddy/Buddy';
+import Buddy, { MOOD } from '@/components/buddy/Buddy';
 import { PointsPill, StreakCard } from '@/components/ui/bits';
 import { useWide } from '@/lib/useMedia';
 import { useAvatar, wornLook } from '@/lib/avatar';
 import { REWARDS } from '@/lib/closet';
 import Closet from './Closet';
+import BuddyPicker from './BuddyPicker';
 
 function pointsText(t, n) {
   return n === 1 ? t('me.pointOne') : t('me.points', { n });
@@ -78,9 +79,10 @@ export default function MeScreen() {
         <div className="me-cols">
           <div className="me-left">
             <section className="me-buddy">
-              <Buddy mood="idle" size={250} character={look.character} accessory={look.accessory} />
+              <Buddy mood={MOOD.idle} size={250} character={look.character} accessories={look.accessories} />
               <div className="me-buddy-title">{t('me.buddy')}</div>
             </section>
+            <div className="me-card"><BuddyPicker avatar={avatar} /></div>
             <div className="me-card"><Closet avatar={avatar} points={app.points} levels={app.unlockLevels} wide /></div>
           </div>
           <div className="me-right">
@@ -101,12 +103,13 @@ export default function MeScreen() {
         <PointsPill points={app.points} />
       </header>
       <section className="me-buddy me-buddy--row">
-        <Buddy mood="idle" size={128} character={look.character} accessory={look.accessory} />
+        <Buddy mood={MOOD.idle} size={128} character={look.character} accessories={look.accessories} />
         <div className="min0 me-buddy-text">
           <div className="me-buddy-title">{t('me.buddy')}</div>
           <div className="me-buddy-sub">{pointsText(t, app.points)} · {app.streak ? streakLine : t('today.streak.none')}</div>
         </div>
       </section>
+      <BuddyPicker avatar={avatar} />
       <Closet avatar={avatar} points={app.points} levels={app.unlockLevels} />
       <Rewards points={app.points} />
       <Link href="/lock" className="cta cta-secondary cta--56">

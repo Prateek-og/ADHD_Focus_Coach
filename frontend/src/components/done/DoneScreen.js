@@ -12,7 +12,7 @@ import { useApp } from '@/components/app/AppProvider';
 import { StatusPage } from '@/components/app/AppGate';
 import Link from 'next/link';
 import Icon from '@/components/Icon';
-import Buddy from '@/components/buddy/Buddy';
+import Buddy, { MOOD } from '@/components/buddy/Buddy';
 import { SpeechBubble } from '@/components/ui/bits';
 import { getBuddyLines, getTask, getTaskSteps, submitFeedback } from '@/lib/api';
 import { doneMoment, lineText, pickLine } from '@/lib/buddyLines';
@@ -120,13 +120,13 @@ export default function DoneScreen({ taskId }) {
   }, [app.getToken, taskId]);
 
   if (data.status === 'loading') {
-    return <StatusPage mood="cheer"><p className="status-text" role="status">{t('common.loading')}</p></StatusPage>;
+    return <StatusPage mood={MOOD.happy}><p className="status-text" role="status">{t('common.loading')}</p></StatusPage>;
   }
   if (data.status !== 'ready' || !isDone(data.task)) {
     const key = data.status === 'gone' ? 'task.gone' : data.status === 'error' ? 'app.loadFailed' : 'done.notYet';
     const toFocus = data.status === 'ready';
     return (
-      <StatusPage mood="encourage">
+      <StatusPage mood={MOOD.encouraging}>
         <p className="status-text" role="alert">{t(key)}</p>
         <Link href={toFocus ? `/focus/${taskId}` : '/'} className="cta cta-primary cta--60">
           {toFocus ? t('done.toFocus') : t('session.backToday')}
@@ -143,7 +143,8 @@ export default function DoneScreen({ taskId }) {
   return (
     <main className={`done ${wide ? 'done--wide' : 'done--narrow'}`}>
       <div className="done-hero">
-        <Buddy mood={cheer.mood} size={wide ? 240 : 150} character={look.character} accessory={look.accessory} />
+        <Buddy mood={cheer.mood} size={wide ? 240 : 150} character={look.character} accessories={look.accessories}
+          saying={r ? null : lineText(t, cheer)} cue="celebrate" />
         <h1 className="done-title">{t('done.title')}</h1>
         {/* Only when the question is still open: the reply below replaces it. */}
         {!r && <SpeechBubble tail="top" size={wide ? 'md' : 'sm'} live>{lineText(t, cheer)}</SpeechBubble>}
@@ -160,7 +161,7 @@ export default function DoneScreen({ taskId }) {
         {r ? (
           <div className="done-reply">
             <div className="buddy-row">
-              <Buddy mood={r.mood} size={wide ? 110 : 84} character={look.character} accessory={look.accessory} />
+              <Buddy mood={r.mood} size={wide ? 110 : 84} character={look.character} accessories={look.accessories} saying={lineText(t, r)} />
               <SpeechBubble size={wide ? 'md' : 'sm'} live>{lineText(t, r)}</SpeechBubble>
             </div>
             <Link href="/" className={`cta cta-primary ${wide ? 'cta--62' : 'cta--60'}`}>

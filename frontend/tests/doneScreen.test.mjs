@@ -42,16 +42,16 @@ test('the note box says the grown-up can read it, in both languages', () => {
 
 test('a worrying note gets the backend\'s fixed reply, with the supportive mood', () => {
   const worry = { code: 'worry_urgent', text: 'Thank you for telling me. Please tell a grown-up you trust.', mood: 5 };
-  assert.deepEqual(replyFor('SUPER_EASY', { noted: true, worry }), { text: worry.text, mood: 'encourage' });
-  assert.deepEqual(replyFor(null, { noted: true }), { key: 'done.reply.noted', mood: 'cheer' });
+  assert.deepEqual(replyFor('SUPER_EASY', { noted: true, worry }), { text: worry.text, mood: 5 });
+  assert.deepEqual(replyFor(null, { noted: true }), { key: 'done.reply.noted', mood: 2 });
   const screen = read('../src/components/done/DoneScreen.js');
   assert.match(screen, /worry: res\?\.reply \?\? null/);
 });
 
 test('Buddy replies to every answer, and to a skip, without promising smaller steps', () => {
-  assert.deepEqual(replyFor(null), { key: 'done.reply.none', mood: 'wave' });
-  assert.equal(replyFor('SUPER_EASY').mood, 'cheer');
-  assert.equal(replyFor('VERY_DIFFICULT').mood, 'encourage');
+  assert.deepEqual(replyFor(null), { key: 'done.reply.none', mood: 7 });
+  assert.equal(replyFor('SUPER_EASY').mood, 2);
+  assert.equal(replyFor('VERY_DIFFICULT').mood, 5);
   for (const f of FEELINGS) {
     const line = en[replyFor(f.code).key];
     assert.ok(line, f.code);

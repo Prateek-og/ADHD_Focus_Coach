@@ -1,8 +1,9 @@
 'use client';
 /**
  * Market (docs/design/v2 Laptop-Market / Mobile-Market): things for the
- * buddy that unlock with points (levels from GET /market), and the buddy
- * characters the old Market offered, in the same card style.
+ * buddy that unlock with points (levels from GET /market), and the four
+ * buddies (all free), in the same card style. Cap and glasses can be worn
+ * together; the scarf and the bow tie take each other off.
  */
 import { useT } from '@/i18n';
 import { useApp } from '@/components/app/AppProvider';
@@ -11,8 +12,8 @@ import Buddy from '@/components/buddy/Buddy';
 import { PointsPill } from '@/components/ui/bits';
 import { useWide } from '@/lib/useMedia';
 import { setAvatar, useAvatar } from '@/lib/avatar';
-import { COLLECTIBLES, getCollectible } from '@/lib/collectibles';
-import { CLOSET_ORDER, collectibleOf, marketItem, toggleWear } from '@/lib/closet';
+import { CHARACTERS } from '@/lib/collectibles';
+import { CLOSET_ORDER, marketItem, toggleWear } from '@/lib/closet';
 
 // Tile colours from the design (cap, scarf, glasses); the bow tie gets the green one.
 const TILE = {
@@ -36,7 +37,6 @@ function AccessoryCard({ item, avatar, wide }) {
   const t = useT();
   const [bg, ink] = TILE[item.id];
   const name = t(`accessory.${item.id}.name`);
-  const character = t(getCollectible(collectibleOf(avatar)).nameKey);
   let action;
   if (item.state === 'unknown') {
     action = <button type="button" className="m-act m-act--off" disabled>{t('market.unavailable')}</button>;
@@ -46,14 +46,12 @@ function AccessoryCard({ item, avatar, wide }) {
         {item.missing === 1 ? t('market.moreOne') : t('market.more', { n: item.missing })}
       </button>
     );
-  } else if (item.state === 'notFor') {
-    action = <button type="button" className="m-act m-act--off" disabled>{t('market.notFor', { name: character })}</button>;
   } else {
     const on = item.state === 'wearing';
     action = (
       <button
         type="button" className={`m-act ${on ? 'm-act--on' : 'm-act--go'}`} aria-pressed={on}
-        onClick={() => setAvatar({ accessory: toggleWear(avatar, item.id) })}
+        onClick={() => setAvatar({ accessories: toggleWear(avatar, item.id) })}
       >
         {on ? t('market.wearing') : t('market.wear')}
       </button>
@@ -73,12 +71,12 @@ function AccessoryCard({ item, avatar, wide }) {
 
 function BuddyCard({ c, avatar, wide }) {
   const t = useT();
-  const id = c.id === 'none' ? 'buddy' : c.id;
+  const id = c.id;
   const on = avatar.character === id;
   return (
     <li className="m-card">
       <div className={`tile ${wide ? 'tile--100' : 'tile--64'} m-buddy-tile`}>
-        <Buddy size={wide ? 92 : 60} character={id} />
+        <Buddy size={wide ? 92 : 60} character={id} still />
       </div>
       <div className="m-name">{t(c.nameKey)}</div>
       <Price cost={0} />
@@ -123,7 +121,7 @@ export default function MarketScreen() {
           <div className="m-sub">{t('market.buddiesSub')}</div>
         </div>
         <ul className="m-grid">
-          {COLLECTIBLES.map((c) => <BuddyCard key={c.id} c={c} avatar={avatar} wide={wide} />)}
+          {CHARACTERS.map((c) => <BuddyCard key={c.id} c={c} avatar={avatar} wide={wide} />)}
         </ul>
       </section>
       <div className="m-info">

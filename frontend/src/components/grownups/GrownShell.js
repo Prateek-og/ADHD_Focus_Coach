@@ -36,7 +36,7 @@ function Frame({ children }) {
   return (
     <div className="gshell">
       <nav className="gnav" aria-label={t('grown.area')}>
-        <div className="gnav-brand"><Buddy size={44} /><span>{t('grown.area')}</span></div>
+        <div className="gnav-brand"><Buddy size={44} still /><span>{t('grown.area')}</span></div>
         {GROWN_NAV.map((n) => (
           <Link key={n.href} href={n.href} className="gnav-item" aria-current={path === n.href ? 'page' : undefined}>
             <Icon name={n.icon} size={24} />{t(n.key)}
@@ -49,7 +49,7 @@ function Frame({ children }) {
       <div className="gmain-wrap">
         <header className="ghead">
           <div className="ghead-row">
-            <div className="ghead-brand"><Buddy size={36} /><span>{t('grown.area')}</span></div>
+            <div className="ghead-brand"><Buddy size={36} still /><span>{t('grown.area')}</span></div>
             <button type="button" className="ghead-lock" onClick={lock}><Icon name="lock" size={18} />{t('grown.lock')}</button>
           </div>
           <MyLanguageSwitch where="head" />

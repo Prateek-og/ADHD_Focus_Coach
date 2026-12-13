@@ -44,9 +44,9 @@ Frontend map (Phase 3, v2 design in `docs/design/v2/`): routes in `src/app/(app)
 (one data loader) and `AppGate` (role check). Child screens are in `src/components/{today,focus,done,me,market,lock}`,
 the caregiver's Grown-up area (Overview `/`, Tasks, Settings) in `src/components/grownups`; its sidebar (top bar on phones)
 has the caregiver's OWN English | हिन्दी switch (`MyLanguage.js`, `users.language`); the Overview card sets only the child's app language. One `Buddy` component
-(`src/components/buddy/Buddy.js`, `mood` prop). Laptop layout at 1024 px and wider, mobile layout below.
+(`src/components/buddy/Buddy.js`, Rive since Phase 5a: see Phase 5 notes). Laptop layout at 1024 px and wider, mobile layout below.
 Phase 4 additions: Buddy's lines per task (`src/lib/buddyLines.js`; the API sends Rive mood numbers,
-`svgMoodFor()` in `src/lib/buddyMoods.js` maps them to today's SVG moods), the Done note box and "What helped?"
+which `Buddy` uses as they are), the Done note box and "What helped?"
 (`src/lib/doneScreen.js`), and on the Overview the urgent-note banner, "Worth a look" and "What your buddy
 remembers" (`grownups/ChildNotes.js`) and "This week" (`grownups/WeeklyNotes.js`). The avatar store is
 `src/lib/avatar.js` (saved per child on the API).
@@ -80,15 +80,18 @@ npm install                                  # first time only
 npm run dev                                  # http://localhost:3000
 
 # Tests
-cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 641 passed
-cd frontend; npm test; npm run check:i18n                    # 156 passed; language check
-cd frontend; npm run test:e2e    # 10 browser tests (Playwright, about 7 minutes; screenshots in
+cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 661 passed
+cd frontend; npm test; npm run check:i18n                    # 165 passed; language check
+cd frontend; npm run test:e2e    # 21 browser tests (Playwright, about 12 minutes; screenshots in
                                  # e2e/screenshots/, not committed); needs both servers running. Run it from
                                  # PowerShell: from Git Bash the browser fails to start ("spawn UNKNOWN").
 # Browser tests sign in with Clerk's testing support (@clerk/testing: Testing Token + sign-in ticket,
 # development keys from .env.local only). e2e/phase4.spec.mjs makes its own tasks and afterwards removes
 # them for good and restores the accounts via backend/scripts/e2e_state.py (refuses a non-local database);
 # Hindi screens go through its check-text (Latin letters, तुम/आप). Re-run it after every phase.
+# e2e/avatars.spec.mjs tests the Rive buddies on /dev/buddy (development only) and uses a throwaway child
+# ("E2E throwaway …", its own Clerk account), removed for good afterwards with e2e_state.py remove-child, which
+# refuses any child whose name does not start with "E2E throwaway". Never run remove-child on a real child.
 # One-time: sh scripts/install-hooks.sh  -> the pre-commit hook runs scripts/verify.sh
 # (backend + frontend tests, language check, lint) and blocks the commit on failure.
 ```
@@ -167,31 +170,35 @@ moved to the API once and then removed.
 
 ## Phase 5 notes
 
-**Avatars: 4 Rive files**, `buddy.riv`, `momo.riv`, `tara.riv`, `golu.riv`. They replace the current yellow
-Buddy SVG (`BuddySvg` behind `src/components/buddy/Buddy.js`) and the Market companions Ducky, Robo, Snek and
-Sobo (`public/rive/*.riv`, `RiveCharacter.js`, `src/lib/collectibles.js`). Don't copy them in before Phase 5.
+### 5a: Rive avatars (done 2026-12-13)
 
-Every file has the same contract:
+- **Four buddies**, all free: Buddy, Momo, Tara, Golu (`character.*`; बडी, मोमो, तारा, गोलू). Files in
+  `public/avatars/`: `<id>.riv` from the kit, `<id>.png` stills (480 x 560, transparent, placed where Rive draws
+  the character) made from the idle tile of the kit's preview sheets (`<id>_preview.png`, kept but unused: they
+  carry English labels). Ducky, Robo, Snek, Sobo, `BuddySvg.js` and `RiveCharacter.js` are gone; migration
+  `a1b2c3d4e5f7` turns any other saved character into `buddy` (`collectibles.character_of` does the same on read).
+- **Contract** of every file: artboard `Buddy` (240 x 280, Fit Contain), state machine `BuddySM`, view model
+  `BuddyVM` (auto-bound): `mood` 0 to 7 (0 idle, 1 encouraging, 2 happy, 3 celebrate, 4 thinking,
+  5 supportive, 6 calm, 7 wave), `isTalking`, triggers `celebrate` and `wave`, `hasCap`, `hasGlasses`,
+  `hasScarf`, `hasBow`.
+- **`Buddy` props:** `mood` (the number; `MOOD` in `src/lib/buddyMoods.js`), `character`, `accessories`,
+  `saying` (a new line makes it talk for 1.5 s), `cue` (`celebrate` when a task is done, `wave` when Today
+  opens), `still` (only the picture: logos, pickers). The still shows while the .riv loads and stays if Rive
+  fails. Reduced motion: mood 0, no talking or cues, paused once drawn. Paused while the tab is hidden.
+  `data-state`/`data-showing`/`data-mood`/`data-talking`/`data-wearing` on `.buddy-figure` are for tests.
+- **Runtime:** `@rive-app/canvas` 2.54.0, served by the app: `scripts/copy-rive-wasm.mjs` (`predev`,
+  `prebuild`) copies the wasm into `public/rive/` (gitignored); no CDN. `src/proxy.js` skips .riv/.wasm.
+  The old "No `stateMachine` was specified" warning is gone (`stateMachine: 'BuddySM'`).
+- **Accessory rule** (web app and API): cap and glasses together, one neck item; the scarf takes the bow tie
+  off and the other way round (`toggleAccessory`, `cleanAccessories`; the API answers 422).
+- `/dev/buddy` (development only, 404 in production): one `Buddy` with `window.buddyTest.set(props)`.
+- **The kit's .riv files show Rive's black "RIVE" watermark for about 2 to 3.5 s each time they load**
+  (a free-plan export). The app does not hide it. Known issue 23.
 
-- Artboard `Buddy`, 240 x 280, transparent background. Show it with Fit `Contain`.
-- State machine `BuddySM`, view model `BuddyVM` with:
-  - `mood`, a number 0 to 7: 0 idle, 1 encouraging, 2 happy, 3 celebrate, 4 thinking, 5 supportive,
-    6 calm, 7 wave;
-  - `isTalking` (boolean);
-  - `celebrate` and `wave` (triggers);
-  - `hasCap`, `hasGlasses`, `hasScarf`, `hasBow` (booleans).
-- Today `Buddy` takes `mood` = idle, wave, focus, cheer, encourage, think or rest. These need mapping to the
-  numbers in Phase 5 (to decide then; for example think → 4 thinking, rest → 6 calm, wave → 7 wave).
+### 5b: sounds (next)
 
-**Accessory rule:** cap and glasses can be worn together, but only one neck item (scarf or bow) at a time.
-The API already saves a list of accessories per child (at most 4); the web app still wears one at a time
-(`src/lib/avatar.js`), so the app side needs this change.
-
-**Rive console warning:** the current companions log "No `stateMachine` was specified, so the artboard's first
-linear animation is playing by default". The new files avoid it by passing `stateMachine: 'BuddySM'`.
-
-**Sounds:** played by the app (not inside the Rive files), with a mute button, silent while the focus timer
-runs, and only CC0 sounds.
+Played by the app (not inside the Rive files), with a mute button, silent while the focus timer runs, and
+only CC0 sounds.
 
 ## Phase 7 launch checklist
 
@@ -206,6 +213,7 @@ runs, and only CC0 sounds.
 - Reminders need a real Redis (Upstash): known issue 18.
 - Back up the Supabase database before the first deploy of this branch; the B2 migration deletes
   duplicate feedback rows on start.
+- Re-export the four .riv files without Rive's watermark (needs a paid Rive plan): known issue 23.
 
 ## Known issues (found in Phase 0, 2026-12-08)
 
@@ -267,3 +275,9 @@ Setup / repo
 22. Deploys: the GitHub repo is public and connected to Vercel, which has built a feature branch as
     well as `main`, so a push probably starts a Vercel build. The live site calls a backend on Render.
     The backend image runs `alembic upgrade head` on start, so a backend deploy migrates Supabase.
+23. The four .riv files from the kit play Rive's black "RIVE" watermark for about 2 to 3.5 s on every load
+    before the buddy shows (and before a `wave` cue can play). Not hidden by the app. Needs a re-export without
+    the watermark before launch.
+24. Me → Rewards are earned by points only (`REWARDS` in `src/lib/closet.js`: 150 points = "3 day streak",
+    300 = "Ten tasks"), so a child can see them earned without the streak or the ten tasks. Found in Phase 5a,
+    not changed.

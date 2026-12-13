@@ -15,7 +15,7 @@ import { useRouter } from 'next/navigation';
 import { useT } from '@/i18n';
 import { useApp } from '@/components/app/AppProvider';
 import Icon from '@/components/Icon';
-import Buddy from '@/components/buddy/Buddy';
+import Buddy, { MOOD } from '@/components/buddy/Buddy';
 import { caregiverUnlock } from '@/lib/api';
 import { markPinReset, savePendingTicket } from '@/lib/accountSwitch';
 import Dialog from '@/components/ui/Dialog';
@@ -137,7 +137,7 @@ export default function LockScreen() {
         {backBtn}
         <section className="lock-card">
           <div className="lock-hero">
-            <Buddy mood="wave" size={short ? 96 : 150} character={look.character} accessory={look.accessory} />
+            <Buddy mood={MOOD.wave} size={short ? 96 : 150} character={look.character} accessories={look.accessories} />
             <h1 className="lock-title">{t('lock.title')}</h1>
             <p className="lock-body">{t('lock.body')}</p>
           </div>
@@ -157,7 +157,7 @@ export default function LockScreen() {
     <main className="lock lock--narrow">
       {backBtn}
       <div className="lock-head">
-        <Buddy mood="wave" size={short ? 56 : 72} character={look.character} accessory={look.accessory} />
+        <Buddy mood={MOOD.wave} size={short ? 56 : 72} character={look.character} accessories={look.accessories} />
         <div>
           <h1 className="lock-title">{t('lock.title')}</h1>
           <div className="lock-sub">{t('lock.bodyShort')}</div>

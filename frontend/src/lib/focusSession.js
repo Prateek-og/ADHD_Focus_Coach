@@ -4,6 +4,7 @@
  * The backend's focus state machine is the truth; this only reads it.
  */
 import { code, sortSteps, stepDone } from './tasks.js';
+import { MOOD } from './buddyMoods.js';
 
 /** "I am stuck" reasons offered to the child (a break has its own button). */
 export const STUCK_REASONS = ['TOO_LONG', 'CONFUSED', 'TOO_HARD'];
@@ -52,16 +53,16 @@ const SAY_MOMENT = { 'session.line.start': 'task_start', 'session.line.stepDone'
  * (start, step done, break); the other lines stay fixed.
  */
 export function buddyState({ mode, say = null, timeUp = false, breakOver = false, allDone = false }) {
-  if (mode === 'thinking') return { mood: 'think', line: 'session.line.thinking' };
+  if (mode === 'thinking') return { mood: MOOD.thinking, line: 'session.line.thinking' };
   if (mode === 'break') {
-    return breakOver ? { mood: 'rest', line: 'session.line.breakOver' } : { mood: 'rest', line: 'session.line.break', moment: 'break' };
+    return breakOver ? { mood: MOOD.wave, line: 'session.line.breakOver' } : { mood: MOOD.calm, line: 'session.line.break', moment: 'break' };
   }
-  if (mode === 'stuck') return { mood: 'think', line: say || 'session.line.smaller' };
+  if (mode === 'stuck') return { mood: MOOD.supportive, line: say || 'session.line.smaller' };
   if (say && SAY_MOMENT[say]) {
-    return { mood: say === 'session.line.stepDone' ? 'cheer' : 'encourage', line: say, moment: SAY_MOMENT[say] };
+    return { mood: say === 'session.line.stepDone' ? MOOD.happy : MOOD.encouraging, line: say, moment: SAY_MOMENT[say] };
   }
-  if (say) return { mood: 'encourage', line: say };
-  if (allDone) return { mood: 'cheer', line: 'session.line.allDone' };
-  if (timeUp) return { mood: 'encourage', line: 'session.line.timeUp' };
-  return { mood: 'focus', line: 'session.line.work' };
+  if (say) return { mood: MOOD.encouraging, line: say };
+  if (allDone) return { mood: MOOD.celebrate, line: 'session.line.allDone' };
+  if (timeUp) return { mood: MOOD.encouraging, line: 'session.line.timeUp' };
+  return { mood: MOOD.idle, line: 'session.line.work' };
 }

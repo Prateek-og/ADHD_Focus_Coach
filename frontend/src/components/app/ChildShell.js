@@ -24,7 +24,7 @@ export default function ChildShell({ children }) {
     <div className="cshell">
       <nav className="cnav" aria-label={t('nav.main')}>
         <Link href="/" className="cnav-brand">
-          <Buddy size={48} />
+          <Buddy size={48} still />
           <span>{t('app.name')}</span>
         </Link>
         {CHILD_NAV.map((n) => {

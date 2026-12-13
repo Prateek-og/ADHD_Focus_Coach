@@ -72,14 +72,11 @@ a { color: inherit; text-decoration: none; }
 .status-text { margin: 0; font-size: 19px; font-weight: 700; }
 
 /* ---------- The buddy ---------- */
-.buddy-figure { display: inline-block; flex-shrink: 0; line-height: 0; }
-.buddy-figure svg { display: block; overflow: visible; }
-@keyframes buddy-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3%); } }
-@keyframes buddy-hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-7%); } }
-@keyframes buddy-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.02); } }
-.buddy--idle svg, .buddy--wave svg, .buddy--encourage svg { animation: buddy-bob 3.2s ease-in-out infinite; }
-.buddy--cheer svg { animation: buddy-hop .9s ease-in-out 3; }
-.buddy--rest svg, .buddy--focus svg, .buddy--think svg { animation: buddy-breathe 4s ease-in-out infinite; transform-origin: 50% 90%; }
+/* The Rive canvas and the still picture fill the same box (the 240 x 280 artboard, Fit Contain). */
+.buddy-figure { display: inline-block; position: relative; flex-shrink: 0; line-height: 0; }
+.buddy-still, .buddy-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.buddy-still { object-fit: contain; user-select: none; }
+.buddy-canvas--wait { visibility: hidden; }
 
 /* ---------- Buttons ---------- */
 .cta {
@@ -471,6 +468,15 @@ a { color: inherit; text-decoration: none; }
 .closet--wide .closet-btn { width: auto; min-height: 100px; }
 .closet-btn[aria-pressed="true"] { border-color: var(--green-edge); background: var(--soft-green); }
 .closet-more { align-self: flex-start; }
+/* Me: choose the buddy (four pictures, the same buttons as the closet) */
+.buddy-pick { display: flex; flex-direction: column; gap: 10px; }
+.buddy-pick-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.buddy-pick-btn {
+  min-height: 96px; border-radius: 20px; border: 3px solid var(--edge); background: #fff; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: 15px; font-weight: 800; color: var(--ink); padding: 6px 2px;
+}
+.buddy-pick-btn[aria-pressed="true"] { border-color: var(--green-edge); background: var(--soft-green); }
 .rewards { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .reward { display: flex; align-items: center; gap: 12px; font-size: 18px; font-weight: 800; color: var(--muted); }
 .reward--got { color: var(--ink); }
@@ -830,6 +836,5 @@ a { color: inherit; text-decoration: none; }
     transition-duration: .01ms !important;
     scroll-behavior: auto !important;
   }
-  .buddy-figure svg { animation: none !important; }
   .timer-pie { transition: none; }
 }

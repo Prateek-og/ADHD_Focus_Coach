@@ -1,13 +1,13 @@
 """
 The buddy's characters and accessories: which character may wear what, and
 how many points unlock each accessory. The backend is the source of truth;
-frontend/src/lib/collectibles.js keeps only the art (files, anchors, icons).
+frontend/src/lib/collectibles.js keeps only the art (Rive files, still images).
 
-Accessory rule (CLAUDE.md, Phase 5): cap and glasses can be worn together, but
-only one neck item (scarf or bow) at a time.
+Characters (Phase 5): the four Rive buddies, all free. Every one has the four
+accessories drawn in its file, so each can wear all of them.
 
-Phase 5 replaces the characters with the four Rive buddies; only CHARACTERS
-changes then.
+Accessory rule: cap and glasses can be worn together, but only one neck item
+(scarf or bow) at a time.
 """
 
 ACCESSORY_UNLOCK_POINTS: dict[str, int] = {
@@ -22,13 +22,20 @@ NECK_ITEMS = frozenset({"scarf", "bow"})
 
 # Character id -> accessories it can wear.
 CHARACTERS: dict[str, tuple[str, ...]] = {
-    "buddy": ("cap", "glasses", "scarf", "bow"),
-    "ducky": ("cap", "glasses", "scarf", "bow"),
-    "robo": ("cap", "scarf", "bow"),
-    "snek": (),
-    "sobo": ("glasses", "scarf", "bow"),
+    "buddy": ACCESSORIES,
+    "momo": ACCESSORIES,
+    "tara": ACCESSORIES,
+    "golu": ACCESSORIES,
 }
 DEFAULT_CHARACTER = "buddy"
+# The Phase 3 companions, retired in Phase 5. A child who had one gets Buddy
+# (migration a1b2c3d4e5f7; character_of() covers any row written since).
+RETIRED_CHARACTERS = frozenset({"ducky", "robo", "snek", "sobo"})
+
+
+def character_of(saved: str | None) -> str:
+    """The character to show for a saved value: a retired or unknown one is Buddy."""
+    return saved if saved in CHARACTERS else DEFAULT_CHARACTER
 
 
 class AvatarError(ValueError):

@@ -1,120 +1,57 @@
 /**
- * Hybrid avatar catalogue.
+ * The buddies and their accessories (Phase 5). The backend is the source of
+ * truth for the rules (app/core/collectibles.py); this file has the art and
+ * the same rules for the screens.
  *
- * The SVG dog stays the default avatar. Rive files are optional companions
- * that are only fetched when the child actually selects one (see page.js).
- * Accessories are SVG overlays rendered on top of the active avatar.
- * Names and descriptions are text keys (src/i18n/locales): use t(item.nameKey).
- *
- * accessoryAnchors are per-buddy AND per-accessory because every artboard
- * places its character differently:
- *   x, y  -> head/wear point as a fraction of the avatar stage
- *   size  -> accessory width as a fraction of the stage
+ * Four characters, all free. Each .riv file draws all four accessories.
+ * still: the character's idle picture (cut from the kit's preview sheet and
+ * placed like the Rive frame), shown while the .riv loads or if Rive fails.
+ * Names are text keys (src/i18n/locales): use t(character.nameKey).
  */
 
-export const COLLECTIBLES = [
-  {
-    id: "none",
-    nameKey: "collectible.none.name",
-    icon: "🐶",
-    file: null,
-    descriptionKey: "collectible.none.description",
-    // The SVG dog uses its native full-stage coordinates, no override needed.
-    allowedAccessories: ["cap", "glasses", "scarf", "bow"],
-  },
-  {
-    id: "ducky",
-    nameKey: "collectible.ducky.name",
-    icon: "🦆",
-    file: "/rive/ducky.riv",
-    descriptionKey: "collectible.ducky.description",
-    allowedAccessories: ["cap", "glasses", "scarf", "bow"],
-    accessoryAnchor: { x: 0.50, y: 0.45, size: 0.22 },
-    accessoryAnchors: {
-      cap: { x: 0.50, y: 0.33, size: 0.20 },
-      glasses: { x: 0.50, y: 0.40, size: 0.18 },
-      scarf: { x: 0.50, y: 0.56, size: 0.24 }, // ice-cream: in the middle
-      bow: { x: 0.50, y: 0.55, size: 0.16 },
-    },
-  },
-  {
-    id: "robo",
-    nameKey: "collectible.robo.name",
-    icon: "🤖",
-    file: "/rive/robo.riv",
-    descriptionKey: "collectible.robo.description",
-    // No glasses on Robo — its face is a display, specs look wrong.
-    allowedAccessories: ["cap", "scarf", "bow"],
-    accessoryAnchor: { x: 0.50, y: 0.55, size: 0.28 },
-    accessoryAnchors: {
-      cap: { x: 0.50, y: 0.30, size: 0.26 },
-      scarf: { x: 0.50, y: 0.76, size: 0.30 }, // robot: low, below the eyes
-      bow: { x: 0.50, y: 0.74, size: 0.20 },
-    },
-  },
-  {
-    id: "snek",
-    nameKey: "collectible.snek.name",
-    icon: "🐍",
-    file: "/rive/snek.riv",
-    descriptionKey: "collectible.snek.description",
-    large: true,
-    // Snek already has its own look — no accessories at all.
-    allowedAccessories: [],
-    accessoryAnchor: null,
-    accessoryAnchors: {},
-  },
-  {
-    id: "sobo",
-    nameKey: "collectible.sobo.name",
-    icon: "👾",
-    file: "/rive/sobo.riv",
-    descriptionKey: "collectible.sobo.description",
-    large: true,
-    // No hat on Sobo — it already wears its own head pieces.
-    allowedAccessories: ["glasses", "scarf", "bow"],
-    accessoryAnchor: { x: 0.50, y: 0.42, size: 0.22 },
-    accessoryAnchors: {
-      glasses: { x: 0.50, y: 0.40, size: 0.19 },
-      scarf: { x: 0.50, y: 0.54, size: 0.20 },
-      bow: { x: 0.50, y: 0.54, size: 0.15 },
-    },
-  },
-];
+export const CHARACTERS = Object.freeze([
+  { id: 'buddy', nameKey: 'character.buddy', file: '/avatars/buddy.riv', still: '/avatars/buddy.png' },
+  { id: 'momo', nameKey: 'character.momo', file: '/avatars/momo.riv', still: '/avatars/momo.png' },
+  { id: 'tara', nameKey: 'character.tara', file: '/avatars/tara.riv', still: '/avatars/tara.png' },
+  { id: 'golu', nameKey: 'character.golu', file: '/avatars/golu.riv', still: '/avatars/golu.png' },
+]);
+export const DEFAULT_CHARACTER = 'buddy';
 
-export const ACCESSORIES = [
-  { id: "none", nameKey: "accessory.none.name", icon: "✖️", descriptionKey: "accessory.none.description" },
-  // Unlock levels come from the backend (GET /market, app/core/collectibles.py).
-  { id: "cap", nameKey: "accessory.cap.name", icon: "🧢", descriptionKey: "accessory.cap.description" },
-  { id: "glasses", nameKey: "accessory.glasses.name", icon: "👓", descriptionKey: "accessory.glasses.description" },
-  { id: "scarf", nameKey: "accessory.scarf.name", icon: "🧣", descriptionKey: "accessory.scarf.description" },
-  { id: "bow", nameKey: "accessory.bow.name", icon: "🎀", descriptionKey: "accessory.bow.description" },
-];
+/** A known character id; a retired Phase 3 companion or an unknown id is Buddy. */
+export const characterOf = (id) => (CHARACTERS.some((c) => c.id === id) ? id : DEFAULT_CHARACTER);
+export const getCharacter = (id) => CHARACTERS.find((c) => c.id === characterOf(id));
 
-export function getCollectible(id) {
-  return COLLECTIBLES.find((item) => item.id === id) || COLLECTIBLES[0];
+/** The accessories, in the API's order (head items first, then the neck items). */
+export const ACCESSORIES = Object.freeze(['cap', 'glasses', 'scarf', 'bow']);
+export const NECK_ITEMS = Object.freeze(['scarf', 'bow']);
+
+/**
+ * A list the API accepts: known items, each once, in order, at most one neck
+ * item (the first one listed wins).
+ */
+export function cleanAccessories(list) {
+  const picked = new Set();
+  let neck = null;
+  for (const id of Array.isArray(list) ? list : []) {
+    if (!ACCESSORIES.includes(id)) continue;
+    if (NECK_ITEMS.includes(id)) {
+      if (neck) continue;
+      neck = id;
+    }
+    picked.add(id);
+  }
+  return ACCESSORIES.filter((id) => picked.has(id));
 }
 
-export function getAccessory(id) {
-  return ACCESSORIES.find((item) => item.id === id) || ACCESSORIES[0];
-}
-
-/** Resolve the exact placement for a buddy + accessory pair. */
-export function getAccessoryAnchor(collectibleId, accessoryId) {
-  const buddy = getCollectible(collectibleId);
-  return (
-    buddy.accessoryAnchors?.[accessoryId] ||
-    buddy.accessoryAnchor ||
-    null
-  );
-}
-
-/** Whether an accessory may be worn by a given buddy. */
-export function isAccessoryAllowed(collectibleId, accessoryId) {
-  if (!accessoryId || accessoryId === "none") return true;
-  const buddy = getCollectible(collectibleId);
-  if (!buddy.allowedAccessories) return true;
-  return buddy.allowedAccessories.includes(accessoryId);
+/**
+ * Pressing an accessory: off if it is on, else on. Cap and glasses go
+ * together; putting on the scarf takes off the bow tie and the other way round.
+ */
+export function toggleAccessory(list, id) {
+  const now = cleanAccessories(list);
+  if (now.includes(id)) return now.filter((a) => a !== id);
+  const kept = NECK_ITEMS.includes(id) ? now.filter((a) => !NECK_ITEMS.includes(a)) : now;
+  return cleanAccessories([...kept, id]);
 }
 
 /**
@@ -127,12 +64,8 @@ export function unlockLevels(market) {
   return levels;
 }
 
-/**
- * Points needed before an accessory can be worn. "none" is always free; an
- * accessory whose level is unknown (the Market did not load) stays locked.
- */
+/** Points needed for an accessory; one whose level is unknown (the Market did not load) stays locked. */
 export function getAccessoryCost(accessoryId, levels) {
-  if (!accessoryId || accessoryId === "none") return 0;
   const cost = levels?.[accessoryId];
   return Number.isFinite(cost) ? cost : Infinity;
 }

@@ -8,7 +8,7 @@ import { onboardUser, getMe } from "@/lib/api";
 import { hasPinReset, takePendingTicket } from "@/lib/accountSwitch";
 import { useT, setLanguage } from "@/i18n";
 import LanguageSwitch from "@/i18n/LanguageSwitch";
-import Buddy from "@/components/buddy/Buddy";
+import Buddy, { MOOD } from "@/components/buddy/Buddy";
 import Icon from "@/components/Icon";
 // A full load, so the app starts with the account that just signed in.
 const openApp = () => window.location.replace('/');
@@ -166,7 +166,7 @@ function LoginContent({ defaultMode = "login" }) {
         {/* LEFT COLUMN: BRANDING (Sticky on desktop, never scrolls off) */}
         <div className="auth-brand">
           <div className="brand-header">
-            <Buddy mood="wave" size={120} />
+            <Buddy mood={MOOD.wave} size={120} />
 
             <h1 className="brand-title">{t("app.name")}</h1>
             <p className="brand-subtitle">

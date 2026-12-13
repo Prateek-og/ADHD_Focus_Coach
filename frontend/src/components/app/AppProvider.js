@@ -82,7 +82,7 @@ async function loadAvatar(token, childId, role) {
     } catch (err) {
       // An accessory that is no longer unlocked: keep the character at least.
       console.warn('Could not move the saved look to the server:', err.message);
-      try { avatar = fromApi(await saveAvatar(token, childId, toApi({ ...old, accessory: 'none' }))); } catch { /* keep default */ }
+      try { avatar = fromApi(await saveAvatar(token, childId, toApi({ ...old, accessories: [] }))); } catch { /* keep default */ }
     }
   }
   forgetLegacyAvatar(localStorage);

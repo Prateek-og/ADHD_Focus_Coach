@@ -47,7 +47,7 @@ class Avatar(BaseModel):
 
 def _avatar_of(child: Child) -> Avatar:
     return Avatar(
-        character=child.avatar_character or collectibles.DEFAULT_CHARACTER,
+        character=collectibles.character_of(child.avatar_character),
         accessories=list(child.avatar_accessories or []),
     )
 

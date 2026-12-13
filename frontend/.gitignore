@@ -47,3 +47,6 @@ next-env.d.ts
 /playwright/.cache/
 /e2e/screenshots/
 /e2e/.state/
+
+# Rive runtime, copied from node_modules by scripts/copy-rive-wasm.mjs
+/public/rive/

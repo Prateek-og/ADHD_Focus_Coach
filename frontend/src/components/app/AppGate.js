@@ -3,10 +3,10 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useT } from '@/i18n';
-import Buddy from '@/components/buddy/Buddy';
+import Buddy, { MOOD } from '@/components/buddy/Buddy';
 import { useApp } from './AppProvider';
 
-export function StatusPage({ mood = 'idle', children }) {
+export function StatusPage({ mood = MOOD.idle, children }) {
   return (
     <main className="status-page">
       <Buddy mood={mood} size={132} />
@@ -31,7 +31,7 @@ export default function AppGate({ role, children }) {
 
   if (app.status === 'error') {
     return (
-      <StatusPage mood="think">
+      <StatusPage mood={MOOD.thinking}>
         <p className="status-text" role="alert">{t('app.loadFailed')}</p>
         <button type="button" className="cta cta-primary" onClick={app.load}>{t('app.retry')}</button>
       </StatusPage>

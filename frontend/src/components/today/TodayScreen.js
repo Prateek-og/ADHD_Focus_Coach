@@ -6,13 +6,13 @@
 import { useEffect, useState } from 'react';
 import { useLanguage, useT, dateLocale } from '@/i18n';
 import Icon from '@/components/Icon';
-import Buddy from '@/components/buddy/Buddy';
+import Buddy, { MOOD } from '@/components/buddy/Buddy';
 import { useApp } from '@/components/app/AppProvider';
 import { PointsPill, SpeechBubble, StreakCard } from '@/components/ui/bits';
 import { useAvatar, wornLook } from '@/lib/avatar';
 import { useWide } from '@/lib/useMedia';
 import { getBuddyToday } from '@/lib/api';
-import { svgMoodFor } from '@/lib/buddyMoods';
+import { moodNumber } from '@/lib/buddyMoods';
 import { isDone, nextTask, orderTasks, partOfDay, todayBuddyLine } from '@/lib/tasks';
 import NowCard from './NowCard';
 import TodayPath from './TodayPath';
@@ -53,7 +53,7 @@ export default function TodayScreen() {
   const others = tasks.filter((x) => !isDone(x) && x !== now).length;
   const usual = todayBuddyLine(tasks, now);
   const words = hardDay ? hardDay.text : t(usual.key, usual.vars);
-  const mood = hardDay ? svgMoodFor(hardDay.mood) : tasks.length && !now ? 'cheer' : 'wave';
+  const mood = hardDay ? moodNumber(hardDay.mood) : tasks.length && !now ? MOOD.happy : MOOD.wave;
   const name = app.child?.name || '';
   const day = new Date().toLocaleDateString(dateLocale(lang), { weekday: 'long' });
 
@@ -96,7 +96,7 @@ export default function TodayScreen() {
           </div>
           <aside className="today-side">
             <section className="buddy-panel">
-              <Buddy mood={mood} size={132} {...avatar} />
+              <Buddy mood={mood} size={132} {...avatar} saying={words} cue="wave" />
               <SpeechBubble tail="top" live>{words}</SpeechBubble>
             </section>
             <StreakCard streak={app.streak} />
@@ -126,7 +126,7 @@ export default function TodayScreen() {
         )}
       </div>
       <div className="buddy-row">
-        <Buddy mood={mood} size={76} {...avatar} />
+        <Buddy mood={mood} size={76} {...avatar} saying={words} cue="wave" />
         <SpeechBubble tail="left" size="sm" live>{words}</SpeechBubble>
       </div>
       {card}

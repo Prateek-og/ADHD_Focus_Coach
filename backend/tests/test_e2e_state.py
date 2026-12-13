@@ -51,3 +51,32 @@ def test_hindi_check_follows_the_language_rule():
     # आपस (each other) is not आप; तुमसे is तुम.
     assert e2e_state.hindi_problems("आपस में मिलकर खेलो", "child") == []
     assert len(e2e_state.hindi_problems("मैं तुमसे बात करूँगा", "caregiver")) == 1
+
+
+def _sqlite_with_child(name: str):
+    """An in-memory database with one child, for the remove-child guard (never the real one)."""
+    from sqlalchemy import create_engine, text
+
+    engine = create_engine("sqlite://")
+    with engine.begin() as c:
+        c.execute(text("create table children (id integer primary key, name text, user_id integer)"))
+        c.execute(text("insert into children (id, name, user_id) values (7, :n, 70)"), {"n": name})
+    return engine
+
+
+@pytest.mark.parametrize("name", ["Asha", "आरव", "e2e throwaway lower case", " E2E throwaway", None])
+def test_remove_child_refuses_a_child_that_is_not_a_throwaway(monkeypatch, name):
+    from sqlalchemy import text
+
+    engine = _sqlite_with_child(name)
+    monkeypatch.setattr(e2e_state, "_engine", lambda: engine)
+    with pytest.raises(SystemExit, match="not a throwaway"):
+        e2e_state.remove_child(7)
+    with engine.connect() as c:
+        assert c.execute(text("select count(*) from children")).scalar() == 1
+
+
+def test_remove_child_of_an_unknown_id_does_nothing(monkeypatch):
+    monkeypatch.setattr(e2e_state, "_engine", lambda: _sqlite_with_child("E2E throwaway 1"))
+    assert e2e_state.remove_child(8) == {"removed": False}
+    assert e2e_state.is_throwaway("E2E throwaway 123")

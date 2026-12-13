@@ -8,10 +8,13 @@ Helper for the browser tests in frontend/e2e/ (local database only).
   snapshot     --children 3,4 --out FILE: saves what the tests may change and the app can't
                put back itself: the children's feedback (the app keeps only the last 10 per
                child), alerts, memories (answer memories follow the feedback), weekly notes,
-               learned context, and the "not a worry" counts.
+               learned context, the "not a worry" counts, and which notifications were read.
   cleanup      --snapshot FILE --tasks 1,2 --since ISO: removes the tests' own rows for good
-               (their tasks, steps, feedback, alerts, memories, notifications, line packs)
-               and puts every saved row back exactly as it was.
+               (their tasks, steps, feedback, alerts, memories, notifications, line packs, read
+               marks made since the snapshot) and puts every saved row back exactly as it was.
+  remove-child --child ID: removes a throwaway test child for good, with its login user and
+               every row that points at them. Only a child whose name starts with
+               "E2E throwaway" (THROWAWAY_PREFIX), so never a real child.
 
 The app deletes tasks only softly and keeps their points ("a child never loses points because
 a caregiver tidied up"), so the tests' tasks are removed here instead. Refuses to run unless
@@ -77,6 +80,8 @@ def _engine():
     return engine
 
 
+THROWAWAY_PREFIX = "E2E throwaway"
+
 # Rows of these tables are saved whole and put back by id (json_populate_record keeps every type).
 RESTORED = ("feedback", "child_text_alerts", "buddy_memories", "caregiver_insights")
 
@@ -97,8 +102,9 @@ def snapshot(children: list[int], out: str) -> None:
                 text("select child_id, preferences from child_ai_context where child_id = any(:ids)"), {"ids": children}
             )
         ]
+        reads = [r[0] for r in c.execute(text("select id from notification_reads"))]
     with open(out, "w", encoding="utf-8") as f:
-        json.dump({"children": children, "false_alarms": alarms, "ai_context": context, "rows": rows},
+        json.dump({"children": children, "false_alarms": alarms, "ai_context": context, "rows": rows, "read_ids": reads},
                   f, ensure_ascii=False, default=str)
 
 
@@ -148,6 +154,10 @@ def cleanup(snapshot_file: str, tasks: list[int], since: str) -> dict:
                           {"j": row})
                 restored += 1
         done["rows_restored"] = restored
+        # Read marks made during the tests ("Mark all read" marks everything the caregiver sees).
+        if "read_ids" in snap:
+            done["new_read_marks"] = c.execute(
+                text("delete from notification_reads where not (id = any(:keep))"), {"keep": snap["read_ids"]}).rowcount
         # Put back what the app can't: the "not a worry" counts and the children's learned context.
         c.execute(text("delete from safety_false_alarms"))
         for row in snap["false_alarms"]:
@@ -158,6 +168,48 @@ def cleanup(snapshot_file: str, tasks: list[int], since: str) -> dict:
                 "insert into child_ai_context (child_id, preferences, updated_at) values (:child_id, :preferences, now())"),
                 row)
     return done
+
+
+def is_throwaway(name: str | None) -> bool:
+    return (name or "").startswith(THROWAWAY_PREFIX)
+
+
+def remove_child(child_id: int) -> dict:
+    """Removes a throwaway test child, its login user and everything pointing at them."""
+    from sqlalchemy import text
+
+    with _engine().begin() as c:
+        row = c.execute(text("select name, user_id from children where id = :id"), {"id": child_id}).first()
+        if row is None:
+            return {"removed": False}
+        if not is_throwaway(row.name):
+            raise SystemExit(f"Refusing to remove child {child_id}: not a throwaway test child.")
+        p = {"c": child_id, "u": row.user_id}
+        clerk = c.execute(text("select clerk_user_id from users where id = :u"), p).scalar()
+        p["t"] = [r[0] for r in c.execute(text("select id from tasks where child_id = :c"), p)]
+        p["n"] = [r[0] for r in c.execute(
+            text("select id from notifications where child_id = :c or user_id = :u or task_id = any(:t)"), p)]
+        done = {}
+        for name, sql in [
+            ("notification_reads", "delete from notification_reads where notification_id = any(:n) or user_id = :u"),
+            ("notifications", "delete from notifications where id = any(:n)"),
+            ("telemetry_events", "delete from telemetry_events where child_id = :c or user_id = :u or task_id = any(:t)"),
+            ("buddy_line_packs", "delete from buddy_line_packs where task_id = any(:t)"),
+            ("child_text_alerts", "delete from child_text_alerts where child_id = :c"),
+            ("buddy_memories", "delete from buddy_memories where child_id = :c"),
+            ("feedback", "delete from feedback where child_id = :c or task_id = any(:t)"),
+            ("task_steps", "delete from task_steps where task_id = any(:t)"),
+            ("tasks", "delete from tasks where id = any(:t)"),
+            ("progress_snapshots", "delete from progress_snapshots where child_id = :c"),
+            ("ai_usage_child_daily", "delete from ai_usage_child_daily where child_id = :c"),
+            ("child_ai_context", "delete from child_ai_context where child_id = :c"),
+            ("caregiver_insights", "delete from caregiver_insights where child_id = :c"),
+            ("children", "delete from children where id = :c"),
+            ("devices", "delete from devices where user_id = :u"),
+            ("users", "delete from users where id = :u"),
+        ]:
+            done[name] = c.execute(text(sql), p).rowcount
+    return {"removed": True, "clerk_user_id": clerk, **done}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -171,6 +223,8 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--snapshot", required=True)
     c.add_argument("--tasks", default="")
     c.add_argument("--since", required=True)
+    r = sub.add_parser("remove-child")
+    r.add_argument("--child", required=True, type=int)
     args = ap.parse_args(argv)
 
     if args.cmd == "check-text":
@@ -179,6 +233,8 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.buffer.write(json.dumps(out, ensure_ascii=False).encode("utf-8"))
     elif args.cmd == "snapshot":
         snapshot(_ids(args.children), args.out)
+    elif args.cmd == "remove-child":
+        print(json.dumps(remove_child(args.child)))
     else:
         print(json.dumps(cleanup(args.snapshot, _ids(args.tasks), args.since)))
     return 0

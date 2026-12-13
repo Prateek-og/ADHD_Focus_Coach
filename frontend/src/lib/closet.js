@@ -1,43 +1,37 @@
 /**
- * Buddy's closet (Me) and the rewards list. Accessories unlock by points
- * (`levels` from GET /market, see collectibles.unlockLevels) and only those
- * the chosen character may wear are offered.
+ * Buddy's closet (Me) and the Market cards. Accessories unlock by points
+ * (`levels` from GET /market, see collectibles.unlockLevels). Every buddy can
+ * wear every accessory; cap and glasses together, one neck item at a time.
  */
-import { getAccessoryCost, isAccessoryAllowed, isAccessoryUnlocked } from './collectibles.js';
+import { getAccessoryCost, isAccessoryUnlocked, toggleAccessory } from './collectibles.js';
 
 /** Closet order: the design's cap, scarf, glasses, then our bow tie. */
 export const CLOSET_ORDER = ['cap', 'scarf', 'glasses', 'bow'];
 
-/** The collectibles.js id of the avatar's character ("buddy" is the default). */
-export const collectibleOf = (avatar) => (avatar?.character && avatar.character !== 'buddy' ? avatar.character : 'none');
+const wearing = (avatar, id) => Boolean(avatar?.accessories?.includes(id));
 
-/** What the character can wear right now: allowed for it and unlocked. */
+/** What can be worn right now (unlocked), and whether it is on. */
 export function closetItems(avatar, points, levels) {
-  const c = collectibleOf(avatar);
   return CLOSET_ORDER
-    .filter((id) => isAccessoryAllowed(c, id) && isAccessoryUnlocked(id, points, levels))
-    .map((id) => ({ id, on: avatar?.accessory === id }));
+    .filter((id) => isAccessoryUnlocked(id, points, levels))
+    .map((id) => ({ id, on: wearing(avatar, id) }));
 }
 
-/** True when the Market still has something this character could wear. */
-export function moreInMarket(avatar, points, levels) {
-  const c = collectibleOf(avatar);
-  return CLOSET_ORDER.some((id) => isAccessoryAllowed(c, id) && !isAccessoryUnlocked(id, points, levels));
-}
+/** True when the Market still has something locked. */
+export const moreInMarket = (points, levels) => CLOSET_ORDER.some((id) => !isAccessoryUnlocked(id, points, levels));
 
-/** Pressing a closet item: put it on, or take it off if it is on. */
-export const toggleWear = (avatar, id) => (avatar?.accessory === id ? 'none' : id);
+/** Pressing a closet item or a Market card: the new accessory list. */
+export const toggleWear = (avatar, id) => toggleAccessory(avatar?.accessories, id);
 
 /**
  * One Market card: its price and what its button can do.
- * state: wearing | wear | locked (with `missing` points) | notFor (this character can't wear it)
+ * state: wearing | wear | locked (with `missing` points) | unknown (the Market did not load)
  */
 export function marketItem(avatar, points, id, levels) {
   const cost = getAccessoryCost(id, levels);
-  if (!isAccessoryAllowed(collectibleOf(avatar), id)) return { id, cost, state: 'notFor' };
   if (!Number.isFinite(cost)) return { id, cost: null, state: 'unknown' };
   if (!isAccessoryUnlocked(id, points, levels)) return { id, cost, state: 'locked', missing: cost - (Number(points) || 0) };
-  return { id, cost, state: avatar?.accessory === id ? 'wearing' : 'wear' };
+  return { id, cost, state: wearing(avatar, id) ? 'wearing' : 'wear' };
 }
 
 /** The old Me screen's rewards: points milestones (kept from Phase 2). */

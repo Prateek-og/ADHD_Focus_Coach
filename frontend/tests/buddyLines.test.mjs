@@ -20,18 +20,21 @@ const PACK = {
   },
 };
 
-test('lines rotate through the pack, with the SVG mood for their Rive number', () => {
-  assert.deepEqual(pickLine(PACK, 'task_start', 0), { text: 'Start A', mood: 'encourage', source: 'ai' });
+test('lines rotate through the pack, each with its Rive mood number as the API sent it', () => {
+  assert.deepEqual(pickLine(PACK, 'task_start', 0), { text: 'Start A', mood: 1, source: 'ai' });
   assert.equal(pickLine(PACK, 'task_start', 1).text, 'Start B');
-  assert.equal(pickLine(PACK, 'task_start', 1).mood, 'wave');
+  assert.equal(pickLine(PACK, 'task_start', 1).mood, 7);
+  assert.equal(pickLine({ lines: { break: [line('Rest X', 42)] } }, 'break').mood, 0); // unknown: idle
   assert.equal(pickLine(PACK, 'task_start', 4).text, 'Start B');
   assert.equal(pickLine(PACK, 'break', 5).text, 'Rest A');
 });
 
 test('no pack yet, a failed pack or an empty moment: the fixed line', () => {
-  assert.deepEqual(pickLine(null, 'step_done', 3), { key: 'session.line.stepDone', mood: 'cheer' });
-  assert.deepEqual(pickLine({ lines: { break: [] } }, 'break'), { key: 'session.line.break', mood: 'rest' });
+  assert.deepEqual(pickLine(null, 'step_done', 3), { key: 'session.line.stepDone', mood: 2 });
+  assert.deepEqual(pickLine({ lines: { break: [] } }, 'break'), { key: 'session.line.break', mood: 6 });
   for (const m of MOMENTS) assert.ok(FIXED[m], m);
+  // The fixed moods are the backend's defaults (app/ai/buddy_lines.py MOMENTS).
+  assert.deepEqual(MOMENTS.map((m) => FIXED[m].mood), [1, 2, 6, 7, 3, 5]);
 });
 
 test('every fixed line exists in English and Hindi', () => {

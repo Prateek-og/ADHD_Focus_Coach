@@ -4,7 +4,7 @@
  * Buddy (comment), Buddy's reply, and the points this task earned.
  */
 import { POINTS } from './points.js';
-import { svgMoodFor } from './buddyMoods.js';
+import { MOOD, moodNumber } from './buddyMoods.js';
 import { code, isDone } from './tasks.js';
 
 /** Easy, Just right, Hard, Very hard, as backend task_difficulty codes. */
@@ -28,12 +28,12 @@ export const NOTE_MAX = 200;
  * says it will remember, without promising more.
  */
 export function replyFor(answer, { noted = false, worry = null } = {}) {
-  if (worry?.text) return { text: worry.text, mood: svgMoodFor(worry.mood) };
+  if (worry?.text) return { text: worry.text, mood: moodNumber(worry.mood) };
   if (!FEELINGS.some((f) => f.code === answer)) {
-    return noted ? { key: 'done.reply.noted', mood: 'cheer' } : { key: 'done.reply.none', mood: 'wave' };
+    return noted ? { key: 'done.reply.noted', mood: MOOD.happy } : { key: 'done.reply.none', mood: MOOD.wave };
   }
   const hard = answer === 'A_LITTLE_DIFFICULT' || answer === 'VERY_DIFFICULT';
-  return { key: `done.reply.${answer}`, mood: hard ? 'encourage' : 'cheer' };
+  return { key: `done.reply.${answer}`, mood: hard ? MOOD.supportive : MOOD.happy };
 }
 
 /**
