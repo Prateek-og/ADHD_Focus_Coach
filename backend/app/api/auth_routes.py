@@ -124,7 +124,7 @@ def get_me(
         "language": current_user.language or "en",
     }
     if str(current_user.role).endswith("CAREGIVER"):
-        me["tap_sound"] = bool(current_user.tap_sound)
+        me["sound_on"] = current_user.sound_on is not False
         me["consent"] = {
             "version": current_user.consent_version,
             "at": current_user.consent_at.isoformat() if current_user.consent_at else None,
@@ -147,13 +147,13 @@ def update_me(
     caregiver: User = Depends(require_caregiver),
 ):
     """The caregiver saves their own settings: app language (used for insights and alerts too)
-    and the tap sound on buttons in the grown-up area. Only the fields given change."""
+    and sounds in the grown-up area (on by default). Only the fields given change."""
     if data.language is not None:
         caregiver.language = data.language
-    if data.tap_sound is not None:
-        caregiver.tap_sound = data.tap_sound
+    if data.sound_on is not None:
+        caregiver.sound_on = data.sound_on
     db.commit()
-    return {"language": caregiver.language, "tap_sound": bool(caregiver.tap_sound)}
+    return {"language": caregiver.language, "sound_on": caregiver.sound_on is not False}
 
 
 # ---------------------------------------------------------------------------

@@ -16,6 +16,7 @@ import { showDateTime } from '@/lib/dates';
 import { dayHeading, feelingChip, latestFeeling, taskProgress } from '@/lib/grownups';
 import { useGrown } from './GrownData';
 import { PinDialog } from './GrownDialogs';
+import { useGrownSound } from '@/components/sound/SoundProvider';
 import { Card, SafetyNote, LanguageButtons, AddChildFlow, useSay, Announcer } from './GrownParts';
 import TaskFormDialog, { StepsProblemDialog } from './TaskForm';
 import ChildPicker from './ChildPicker';
@@ -58,6 +59,7 @@ function TodayCard({ onAdd }) {
 export function ChildLanguage({ say }) {
   const t = useT();
   const app = useApp();
+  const sound = useGrownSound();
   const [busy, setBusy] = useState(false);
   const child = app.child;
   const pick = async (lang) => {
@@ -67,12 +69,13 @@ export function ChildLanguage({ say }) {
       await updateChild(app.getToken, child.id, { language: lang });
       await app.load({ quiet: true });
       say(t('grown.langSaved', { name: child.name, lang: LANGUAGE_NAMES[lang] }));
+      sound('settingSaved');
     } catch (err) {
       console.error('Could not save the language:', err.message);
       say(t('grown.langFailed'));
     } finally { setBusy(false); }
   };
-  // Only the child's screens change; this page stays in the caregiver's own language (the sidebar switch).
+  // Only the child's screens change; this page stays in the caregiver's own language (set in Settings).
   const label = t('grown.childLang', { name: child.name });
   return (
     <>

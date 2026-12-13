@@ -1,11 +1,13 @@
 /**
- * The app's sounds (Phase 5b): seven short, soft CC0 sounds by Kenney
+ * The app's sounds (Phase 5b): eight short, soft CC0 sounds by Kenney
  * (public/sounds/CREDITS.md). Played by the app, never inside the Rive files.
  *
  * Rules, all here so they can be tested without a browser:
  * - Off when the child has muted them (saved per child on the API, on by default).
- * - Caregivers hear only the soft tap on buttons in the grown-up area, and only after
- *   turning it on in Settings (users.tap_sound, saved per caregiver, off by default).
+ * - Caregivers, in the grown-up area: the soft tap on buttons and tabs, a ding when a task is
+ *   saved, a pop when a setting is saved, a ping when a new note or alert arrives while the
+ *   page is open. Off with the "Sounds" switch in Settings (users.sound_on, saved per
+ *   caregiver, on by default).
  * - Nothing before the first tap or key press (browser autoplay rules), so never on page load.
  * - While the focus timer runs, nothing plays on its own: only direct feedback to
  *   the child's own taps, and the "Still there?" ping. A sparkle for new points
@@ -21,6 +23,7 @@ export const SOUNDS = {
   pop: '/sounds/pop.mp3',
   chime: '/sounds/chime.mp3',
   ping: '/sounds/ping.mp3',
+  ding: '/sounds/ding.mp3',
 };
 
 /** Which sound each moment plays. */
@@ -33,6 +36,10 @@ export const SOUND_FOR = {
   breakStart: 'chime',
   breakEnd: 'chime',
   stillThere: 'ping',
+  // The grown-up area
+  taskSaved: 'ding',
+  settingSaved: 'pop',
+  newNote: 'ping',
 };
 
 /** The files are already quiet (about -27 dB); this keeps them soft. */
@@ -156,6 +163,16 @@ export function focusSounds(prev, next) {
   if (rose('idleOpen')) out.push(SOUND_FOR.stillThere);
   if (rose('breakOver')) out.push(SOUND_FOR.breakEnd);
   return out;
+}
+
+/**
+ * Did something new arrive? `prevIds` is null on the first load (nothing is new then: no sound on
+ * page load); after that, any id not seen before is new.
+ */
+export function arrived(prevIds, nextIds) {
+  if (prevIds == null || !nextIds) return false;
+  const seen = new Set([...prevIds].map(String));
+  return [...nextIds].some((id) => !seen.has(String(id)));
 }
 
 /** A sparkle when the points went up (not on the first load). */

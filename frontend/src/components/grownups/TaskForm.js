@@ -12,6 +12,7 @@ import { createTask, updateTask, breakdownTask, getTask } from '@/lib/api';
 import { isDev, backendErrorMessage } from '@/lib/devErrors';
 import { PRIORITIES, REPEATS, taskBody, taskForm } from '@/lib/grownups';
 import { Field, ErrorLine } from './GrownDialogs';
+import { useGrownSound } from '@/components/sound/SoundProvider';
 
 /** Ask the AI for steps. Returns {ok, safety, reason}. */
 export async function makeSteps(getToken, taskId) {
@@ -42,6 +43,7 @@ export function StepsProblemDialog({ problem, onClose }) {
 export default function TaskFormDialog({ open, task = null, onClose, onSaved }) {
   const t = useT();
   const app = useApp();
+  const sound = useGrownSound();
   const [f, setF] = useState(() => taskForm(task));
   const [phase, setPhase] = useState('idle'); // idle | saving | steps
   const [error, setError] = useState('');
@@ -59,11 +61,13 @@ export default function TaskFormDialog({ open, task = null, onClose, onSaved }) 
     try {
       if (task) {
         await updateTask(app.getToken, task.id, body);
+        sound('taskSaved');
         await app.refresh();
         onSaved({ kind: 'edited' });
         return;
       }
       const created = await createTask(app.getToken, { child_id: app.child.id, ...body });
+      sound('taskSaved'); // the task is saved; its steps come next
       setPhase('steps');
       const made = await makeSteps(app.getToken, created.id);
       await app.refresh();

@@ -5,7 +5,9 @@
  * notes from the child that need a look (alerts) and what Buddy remembers.
  * Alerts and memories come in the caregiver's language, so they load again
  * when it changes. Also re-checks open safety checks, which the backend
- * finishes by itself.
+ * finishes by itself, and looks for new notes every 30 s while the page is
+ * visible: a note or alert that was not there before plays the ping (never
+ * on the first load of the page, so no sound on page load).
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/components/app/AppProvider';
@@ -15,12 +17,26 @@ import {
 import { useLanguage } from '@/i18n';
 import { pinStatus } from '@/lib/grownups';
 import { safetyOpen } from '@/lib/steps';
+import { arrived } from '@/lib/sounds';
+import { useGrownSound } from '@/components/sound/SoundProvider';
 
 const GrownContext = createContext(null);
 export const useGrown = () => useContext(GrownContext);
 
 const asList = (d) => (Array.isArray(d) ? d : d?.items || []);
 const SAFETY_POLL_MS = 30000;
+export const NOTES_POLL_MS = 30000;
+const PING_GAP_MS = 3000; // a new urgent note comes as a notification and an alert: one ping
+
+// The ids seen in this tab, kept while moving between grown-up pages (a page load starts again).
+const seen = { notes: null, alerts: new Map(), pingAt: 0 };
+
+/** Remembers `ids` as seen under `key`; true when one of them is new (not on the first look). */
+function noteArrivals(get, set, ids) {
+  const before = get();
+  set(new Set([...(before || []), ...ids.map(String)]));
+  return arrived(before, ids);
+}
 
 export default function GrownData({ children }) {
   const app = useApp();
@@ -31,6 +47,12 @@ export default function GrownData({ children }) {
   const [alerts, setAlerts] = useState({ status: 'loading', list: [], helplines: '' });
   const [memories, setMemories] = useState({ status: 'loading', items: [], stepSize: 'normal' });
   const lang = useLanguage();
+  const sound = useGrownSound();
+  const ping = useCallback(() => {
+    if (Date.now() - seen.pingAt < PING_GAP_MS) return;
+    seen.pingAt = Date.now();
+    sound('newNote');
+  }, [sound]);
 
   const loadFeedback = useCallback(async () => {
     if (!childId) { setFeedback({ status: 'ready', list: [] }); return; }
@@ -44,12 +66,14 @@ export default function GrownData({ children }) {
 
   const loadNotes = useCallback(async () => {
     try {
-      setNotes({ status: 'ready', list: asList(await getNotifications(app.getToken)) });
+      const list = asList(await getNotifications(app.getToken));
+      setNotes({ status: 'ready', list });
+      if (noteArrivals(() => seen.notes, (v) => { seen.notes = v; }, list.map((n) => n.id))) ping();
     } catch (err) {
       console.warn('Could not load the notifications:', err.message);
       setNotes((n) => ({ ...n, status: 'error' }));
     }
-  }, [app.getToken]);
+  }, [app.getToken, ping]);
 
   const loadPin = useCallback(async () => {
     try { setPin(pinStatus(await getCaregiverPinStatus(app.getToken))); } catch (err) {
@@ -63,11 +87,13 @@ export default function GrownData({ children }) {
     try {
       const r = await getChildAlerts(app.getToken, childId);
       setAlerts({ status: 'ready', list: r?.alerts || [], helplines: r?.helplines || '' });
+      const ids = (r?.alerts || []).map((a) => a.id);
+      if (noteArrivals(() => seen.alerts.get(childId), (v) => seen.alerts.set(childId, v), ids)) ping();
     } catch (err) {
       console.warn('Could not load the notes that need a look:', err.message);
       setAlerts((a) => ({ ...a, status: 'error' }));
     }
-  }, [app.getToken, childId]);
+  }, [app.getToken, childId, ping]);
 
   const loadMemories = useCallback(async () => {
     if (!childId) { setMemories({ status: 'ready', items: [], stepSize: 'normal' }); return; }
@@ -93,6 +119,12 @@ export default function GrownData({ children }) {
     const id = setInterval(() => { refresh(); loadNotes(); }, SAFETY_POLL_MS);
     return () => clearInterval(id);
   }, [waiting, refresh, loadNotes]);
+
+  // New notes while the page is open (only while it is visible).
+  useEffect(() => {
+    const id = setInterval(() => { if (document.visibilityState === 'visible') loadNotes(); }, NOTES_POLL_MS);
+    return () => clearInterval(id);
+  }, [loadNotes]);
 
   // A new urgent note arrives as a notification: load the alerts with it.
   const worryCount = notes.list.filter((n) => n.message_key === 'notify.msg.CHILD_WORRY').length;

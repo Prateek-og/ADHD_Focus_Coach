@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import {
-  SOUNDS, SOUND_FOR, VOLUME, createPlayer, createSoundEngine, decide, focusSounds, pointsSound, soundForTap,
+  arrived, SOUNDS, SOUND_FOR, VOLUME, createPlayer, createSoundEngine, decide, focusSounds, pointsSound, soundForTap,
 } from '../src/lib/sounds.js';
 import en from '../src/i18n/locales/en.mjs';
 import hi from '../src/i18n/locales/hi.mjs';
@@ -11,8 +11,8 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const publicFile = (src) => new URL(`../public${src}`, import.meta.url);
 
 // ── The files ──
-test('seven small mp3 sounds with their CC0 licences', () => {
-  assert.deepEqual(Object.keys(SOUNDS), ['tap', 'step', 'taskDone', 'sparkle', 'pop', 'chime', 'ping']);
+test('eight small mp3 sounds with their CC0 licences', () => {
+  assert.deepEqual(Object.keys(SOUNDS), ['tap', 'step', 'taskDone', 'sparkle', 'pop', 'chime', 'ping', 'ding']);
   for (const src of Object.values(SOUNDS)) {
     const bytes = readFileSync(publicFile(src));
     const mp3 = bytes.subarray(0, 3).toString('latin1') === 'ID3' || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
@@ -32,6 +32,7 @@ test('each moment has its sound', () => {
   assert.deepEqual(SOUND_FOR, {
     buttonTap: 'tap', stepDone: 'step', taskDone: 'taskDone', points: 'sparkle', wear: 'pop',
     breakStart: 'chime', breakEnd: 'chime', stillThere: 'ping',
+    taskSaved: 'ding', settingSaved: 'pop', newNote: 'ping',
   });
 });
 
@@ -99,33 +100,65 @@ test('in the grown-up area every tap is the soft tap; silent buttons and plain t
   assert.equal(soundForTap(el({}, { tag: 'p' }), grownUp), null);
 });
 
-test('the caregiver\'s tap sound: off by default, saved per caregiver, nothing before the first tap', () => {
-  // Off until turned on: the engine stays silent even after a tap.
-  const off = createSoundEngine({ play: () => true });
-  off.setOn(false);
-  off.unlock();
-  assert.equal(off.play('tap', { fromTap: true }), 'silent');
-  // On but not yet tapped (page load): silent.
+test('new notes: nothing on the first load, a ping only for an id not seen before', () => {
+  assert.equal(arrived(null, [1, 2]), false); // the page's first load: no sound
+  assert.equal(arrived(new Set(['1', '2']), [1, 2]), false);
+  assert.equal(arrived(new Set(['1', '2']), [2]), false); // one went away: nothing new
+  assert.equal(arrived(new Set(['1', '2']), [3, 1, 2]), true);
+  assert.equal(arrived([1], ['1']), false); // ids compare as text
+  assert.equal(arrived(new Set(), []), false);
+});
+
+test('the caregiver\'s sounds: on by default, saved per caregiver, nothing before the first tap', () => {
+  // On but not yet tapped (page load): silent, the grown-up moments included.
   const played = [];
-  const on = createSoundEngine({ play: (n) => { played.push(n); return true; } });
-  on.setOn(true);
-  assert.equal(on.play('tap', { fromTap: true }), 'silent');
-  on.unlock();
-  assert.equal(on.play('tap', { fromTap: true }), 'played');
-  assert.deepEqual(played, ['tap']);
+  const engine = createSoundEngine({ play: (n) => { played.push(n); return true; } });
+  engine.setOn(true);
+  for (const m of ['taskSaved', 'settingSaved', 'newNote']) assert.equal(engine.play(SOUND_FOR[m]), 'silent', m);
+  engine.unlock();
+  assert.equal(engine.play('tap', { fromTap: true }), 'played');
+  for (const m of ['taskSaved', 'settingSaved', 'newNote']) assert.equal(engine.play(SOUND_FOR[m]), 'played', m);
+  assert.deepEqual(played, ['tap', 'ding', 'pop', 'ping']);
+  engine.setOn(false); // switched off: silent
+  assert.equal(engine.play('ding'), 'silent');
 
   const provider = read('../src/components/sound/SoundProvider.js');
-  assert.match(provider, /app\.role === 'caregiver' && app\.tapSound === true/);
-  assert.match(provider, /engine\.current\.setOn\(active \? on : grownTaps\)/);
+  assert.match(provider, /app\.role === 'caregiver' && app\.soundOn !== false/); // on by default
+  assert.match(provider, /engine\.current\.setOn\(active \? on : grownOn\)/);
   assert.match(provider, /soundForTap\(e\.target, \{ grownUp: !active \}\)/);
-  assert.match(read('../src/components/app/AppProvider.js'), /tapSound: me\?\.tap_sound === true/);
-  const card = read('../src/components/grownups/TapSoundCard.js');
-  assert.match(card, /await updateMe\(app\.getToken, \{ tap_sound: next \}\)/);
-  assert.match(card, /app\.setTapSound\(!next\)/); // a failed save puts it back
-  assert.match(card, /data-sound="none" onClick=\{\(\) => change\(false\)\}/); // turning off is silent
-  assert.match(read('../src/components/grownups/SettingsScreen.js'), /<TapSoundCard \/>/);
-  assert.equal(en['tapSound.title'], 'Button sounds');
-  assert.equal(hi['tapSound.turnOn'], 'आवाज़ चालू करें'); // आप for the caregiver
+  assert.match(provider, /play\(SOUND_FOR\[moment\]\)/);
+  assert.match(read('../src/components/app/AppProvider.js'), /soundOn: me\?\.sound_on !== false/);
+  const card = read('../src/components/grownups/SoundsCard.js');
+  assert.match(card, /role="switch" aria-checked=\{on\}/);
+  assert.match(card, /await updateMe\(app\.getToken, \{ sound_on: next \}\)/);
+  assert.match(card, /app\.setSoundOn\(!next\)/); // a failed save puts it back
+  assert.match(card, /if \(next\) confirmOn\(\)/); // switching on pops; the switch itself is data-sound="none"
+  assert.match(card, /data-sound="none"/);
+  assert.match(read('../src/components/grownups/SettingsScreen.js'), /<SoundsCard \/>/);
+});
+
+test('grown-up moments: ding when a task is saved, pop when a setting is saved, ping for new notes', () => {
+  const form = read('../src/components/grownups/TaskForm.js');
+  assert.equal((form.match(/sound\('taskSaved'\)/g) || []).length, 2); // edited and added
+  const settings = read('../src/components/grownups/SettingsScreen.js');
+  assert.ok((settings.match(/sound\('settingSaved'\)/g) || []).length >= 3, 'profile, PIN removed, my language');
+  assert.match(read('../src/components/grownups/GrownDialogs.js'), /sound\('settingSaved'\);\s+await onSaved/); // a PIN saved
+  assert.match(read('../src/components/grownups/OverviewScreen.js'), /sound\('settingSaved'\)/); // the child's language
+  assert.equal((read('../src/components/grownups/AlertsCard.js').match(/sound\('settingSaved'\)/g) || []).length, 2);
+  const data = read('../src/components/grownups/GrownData.js');
+  assert.match(data, /document\.visibilityState === 'visible'\) loadNotes\(\)/); // polls only a visible page
+  assert.match(data, /sound\('newNote'\)/);
+  assert.match(data, /return arrived\(before, ids\)/);
+});
+
+test('the Sounds switch in both languages (आप for the caregiver), no Latin letters in Hindi', () => {
+  assert.equal(en['grownSound.title'], 'Sounds');
+  assert.equal(hi['grownSound.title'], 'आवाज़ें');
+  for (const k of ['grownSound.title', 'grownSound.body', 'grownSound.switch', 'grownSound.on', 'grownSound.off', 'grownSound.failed']) {
+    assert.ok(en[k] && hi[k], k);
+    assert.doesNotMatch(hi[k], /[A-Za-z]/, k);
+  }
+  assert.match(hi['grownSound.body'], /आपके खाते/);
 });
 
 // ── The player: a file that fails is skipped silently ──

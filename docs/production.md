@@ -80,7 +80,7 @@ Clerk **production** keys (`pk_live_` / `sk_live_`) and the backend's matching `
 
 The image's start command is `alembic upgrade head && uvicorn app.main:app …`: Render runs every pending
 migration **before** the API starts, and if one fails the API does not start. `main` ends at
-`c4f5a6b7d8e9`; assuming Supabase is there (not checked: no access from local work), these 18 run in order:
+`c4f5a6b7d8e9`; assuming Supabase is there (not checked: no access from local work), these 19 run in order:
 
 | # | Revision | What | Changes existing data |
 |---|---|---|---|
@@ -102,6 +102,7 @@ migration **before** the API starts, and if one fails the API does not start. `m
 | 16 | `c3d4e5f6a7b9` | consent time and notice version | |
 | 17 | `d4e5f6a7b8c0` | `push_subscriptions` | |
 | 18 | `e5f6a7b8c9d1` | `users.tap_sound` (caregiver's button sound, off) | |
+| 19 | `f6a7b8c9d0e2` | renames it to `users.sound_on`, on by default | sets `sound_on` on for every user |
 
 Back up Supabase first (Phase 7 checklist). After the deploy every existing caregiver must agree to the
 privacy notice once before adding a child.

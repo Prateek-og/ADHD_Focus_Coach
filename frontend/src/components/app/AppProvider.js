@@ -104,7 +104,7 @@ export default function AppProvider({ children }) {
     role: null, // 'child' | 'caregiver'
     child: null, // {id, name, language, ...}
     consent: null, // the caregiver's: {version, at, current, needed}
-    tapSound: false, // the caregiver's soft tap on buttons (users.tap_sound, off by default)
+    soundOn: true, // the caregiver's sounds in the grown-up area (users.sound_on, on by default)
     children: [], // caregiver only
     tasks: [],
     todayIds: [], // ids of today's tasks (the same as `tasks` for a child)
@@ -173,7 +173,7 @@ export default function AppProvider({ children }) {
       initAvatar(avatar, avatar && child ? (a) => saveAvatar(token, child.id, toApi(a)) : null);
       setState({
         status: 'ready', role, child, children: kids, tasks, todayIds, steps, summary, consent: me?.consent || null,
-        tapSound: me?.tap_sound === true,
+        soundOn: me?.sound_on !== false,
         unlockLevels: market ? unlockLevels(market) : null,
       });
     } catch (err) {
@@ -219,8 +219,8 @@ export default function AppProvider({ children }) {
   }, []);
 
   /** Caregiver: show another child's data. */
-  /** The caregiver's tap sound changed (saved by the Settings card). */
-  const setTapSound = useCallback((on) => setState((s) => ({ ...s, tapSound: Boolean(on) })), []);
+  /** The caregiver's sounds switched on or off (saved by the Settings switch). */
+  const setSoundOn = useCallback((on) => setState((s) => ({ ...s, soundOn: Boolean(on) })), []);
 
   const selectChild = useCallback((id) => {
     try { localStorage.setItem(CHILD_KEY, String(id)); } catch { /* private mode */ }
@@ -242,10 +242,10 @@ export default function AppProvider({ children }) {
   }, [state.tasks, state.todayIds]);
 
   const value = useMemo(() => ({
-    ...state, todayTasks, getToken: token, load, refresh, pickedId, setPickedId, selectChild, signOutTo, setTapSound,
+    ...state, todayTasks, getToken: token, load, refresh, pickedId, setPickedId, selectChild, signOutTo, setSoundOn,
     points: state.summary?.points ?? 0,
     streak: state.summary?.current_streak ?? 0,
-  }), [state, todayTasks, token, load, refresh, pickedId, setPickedId, selectChild, signOutTo, setTapSound]);
+  }), [state, todayTasks, token, load, refresh, pickedId, setPickedId, selectChild, signOutTo, setSoundOn]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

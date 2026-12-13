@@ -28,16 +28,16 @@ class UserResponse(BaseModel):
 
 
 class MeUpdate(BaseModel):
-    """The caregiver's own settings: app language and the tap sound in the grown-up area.
+    """The caregiver's own settings: app language and sounds in the grown-up area.
     A child's language and sounds are set on the child."""
 
     language: Literal["en", "hi"] | None = None
-    tap_sound: bool | None = None
+    sound_on: bool | None = None
 
     @model_validator(mode="after")
     def _something(self):
-        if self.language is None and self.tap_sound is None:
-            raise ValueError("Give language or tap_sound.")
+        if self.language is None and self.sound_on is None:
+            raise ValueError("Give language or sound_on.")
         return self
 
 

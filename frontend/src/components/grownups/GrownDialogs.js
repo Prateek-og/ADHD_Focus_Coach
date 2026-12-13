@@ -9,6 +9,7 @@ import { useT, LANGUAGES, LANGUAGE_NAMES, getLanguage } from '@/i18n';
 import Dialog from '@/components/ui/Dialog';
 import { useApp } from '@/components/app/AppProvider';
 import { useGrown } from './GrownData';
+import { useGrownSound } from '@/components/sound/SoundProvider';
 import { setCaregiverPin, getChildSignInTicket, createChild, resetChildPassword } from '@/lib/api';
 import { savePendingTicket } from '@/lib/accountSwitch';
 import { generateChildPassword, makeChildUsername } from '@/lib/childLogin';
@@ -39,6 +40,7 @@ export function ErrorLine({ text }) {
 function PinForm({ mode = 'set', onSaved, onCancel, cancelKey = 'common.cancel' }) {
   const t = useT();
   const app = useApp();
+  const sound = useGrownSound();
   const m = pinMode(mode);
   const [a, setA] = useState('');
   const [b, setB] = useState('');
@@ -53,6 +55,7 @@ function PinForm({ mode = 'set', onSaved, onCancel, cancelKey = 'common.cancel' 
     try {
       await setCaregiverPin(app.getToken, a);
       setA(''); setB(''); setError('');
+      sound('settingSaved');
       await onSaved?.();
     } catch (err) {
       console.error('PIN save failed:', err.message);

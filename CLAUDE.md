@@ -86,7 +86,7 @@ npm run dev                                  # http://localhost:3000
 
 # Tests
 cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 706 passed
-cd frontend; npm test; npm run check:i18n                    # 219 passed; language check
+cd frontend; npm test; npm run check:i18n                    # 222 passed; language check
 cd frontend; npm run test:e2e    # 40 browser tests (Playwright, about 20 minutes; screenshots in
                                  # e2e/screenshots/, not committed); needs both servers running. Run it from
                                  # PowerShell: from Git Bash the browser fails to start ("spawn UNKNOWN").
@@ -210,10 +210,11 @@ moved to the API once and then removed.
 
 ### 5b: sounds (done 2026-12-13)
 
-- **Seven sounds** in `public/sounds/` (Kenney "Interface Sounds" and "Music Jingles", CC0; licences and
+- **Eight sounds** in `public/sounds/` (Kenney "Interface Sounds" and "Music Jingles", CC0; licences and
   `CREDITS.md` with the original file names there): `tap` (button tap), `step` (step done), `task-done`
   (a rising pizzicato jingle), `sparkle` (new points), `pop` (an accessory goes on), `chime` (break start and
-  end), `ping` ("Still there?"). Mono 64 kbit/s mp3, about -27 dB, under 1 s each, about 27 KB in all; played
+  end), `ping` ("Still there?"), `ding` (grown-ups: a task saved). Mono 64 kbit/s mp3, about -27 dB, under 1 s
+  each, about 29 KB in all; played
   at volume 0.7 by the app (never inside the Rive files).
 - **Rules** in `src/lib/sounds.js` (`decide`, `createSoundEngine`): child accounts only; nothing before the
   child's first tap or key press (autoplay rules); while the focus timer runs (`running` from
@@ -225,10 +226,15 @@ moved to the API once and then removed.
 - **Mute:** `SoundToggle` on Today, Focus and Done. Saved per child: `children.sound_on` (migration
   `b2c3d4e5f6a8`, on by default), `GET/PUT /children/{id}/sound` (the child or their caregiver), also in
   `/auth/me` and `GET /children`. A failed save puts the button back and says so.
-- **Caregivers:** only the soft tap on buttons and links in the grown-up area, and only once turned on in
-  Settings → "Button sounds" (`TapSoundCard`): `users.tap_sound` (migration `e5f6a7b8c9d1`, **off by default**,
-  saved per caregiver), in `/auth/me`, saved with `PATCH /auth/me {tap_sound}`. Turning it on plays one tap; turning
-  it off is silent. Same autoplay rule: nothing before the first tap, so never on page load (`e2e/grown-sounds.spec.mjs`).
+- **Caregivers (grown-up area):** the soft tap on every button and tab (sidebar, phone bottom tabs), `ding` when a
+  task is saved or added (`TaskForm`), `pop` when a setting is saved (profile, PIN, own language, a child's language,
+  alerts, the Sounds switch), `ping` when a new note or alert appears while the page is open (`GrownData` looks every
+  30 s while the page is visible; ids seen in the tab, so never on the first load). `useGrownSound()` plays them.
+  Settings → "Sounds" switch (`SoundsCard`): `users.sound_on`, **on by default**, saved per caregiver (migrations
+  `e5f6a7b8c9d1` added it as an off-by-default `tap_sound`, `f6a7b8c9d0e2` renamed it and turned it on; neither was
+  deployed), in `/auth/me`, saved with `PATCH /auth/me {sound_on}`. Switching on pops; off is silent. Same rules as the
+  child: nothing before the first tap, so never on page load; a file that fails is skipped. The Lock screen keypad is in
+  the child's session, so its taps follow that child's sound setting. `e2e/grown-sounds.spec.mjs`.
 
 ## Phase 6: launch must-haves (2026-12-13)
 
@@ -275,7 +281,7 @@ moved to the API once and then removed.
 
 ### 6.4 Production readiness
 
-Details, the secret-scan result, the env variables for Render and Vercel and the 18 migrations of the first
+Details, the secret-scan result, the env variables for Render and Vercel and the 19 migrations of the first
 deploy: `docs/production.md`. In short: no secrets in the git history (gitleaks + a `git grep` pass; only the
 public Clerk `pk_test_` key and placeholders). Dev-only pages are `page.dev.js` (only `next dev` knows the
 extension), so `/dev/buddy` is not in production builds. The API has `create_app(settings)`: no docs routes outside

@@ -873,8 +873,25 @@ a { color: inherit; text-decoration: none; }
 
 /* Settings: urgent alerts on this device (Phase 6). */
 .alerts-state { margin: 4px 0 10px; font-weight: 800; }
-.tap-state { margin: 0; font-weight: 800; }
-.tap-state[data-tap-sound="on"] { color: var(--deep-green); }
+/* Settings: the caregiver's "Sounds" switch. */
+.g-switch {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; box-sizing: border-box; padding: 6px 14px;
+  border-radius: 12px; border: 2px solid var(--g-off); background: #fff; color: var(--ink); cursor: pointer; text-align: start;
+  font-size: 16px; font-weight: 800;
+}
+.g-switch:disabled { cursor: default; opacity: .7; }
+.g-switch-label { flex: 1; min-width: 0; }
+.g-switch-state { color: var(--muted); font-size: 15px; }
+.g-switch[aria-checked="true"] .g-switch-state { color: var(--deep-green); }
+.g-switch-track {
+  position: relative; flex-shrink: 0; width: 48px; height: 28px; border-radius: 99px; background: var(--g-off); transition: background .15s ease;
+}
+.g-switch-thumb {
+  position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 99px; background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: transform .15s ease;
+}
+.g-switch[aria-checked="true"] .g-switch-track { background: var(--deep-green); }
+.g-switch[aria-checked="true"] .g-switch-thumb { transform: translateX(20px); }
 .alerts-state[data-alerts="on"] { color: var(--deep-green); }
 .alerts-line { font-weight: 700; color: var(--ink); }
 .alerts-devices { margin-top: 10px; }

@@ -12,7 +12,8 @@ import { useGrown } from './GrownData';
 import { Field, ErrorLine, PinDialog, ResetPasswordDialog, CredentialsDialog, ConfirmDialog } from './GrownDialogs';
 import { Card, LanguageButtons, Announcer, useSay, AddChildFlow } from './GrownParts';
 import { savedText, useMyLanguage } from './MyLanguage';
-import TapSoundCard from './TapSoundCard';
+import SoundsCard from './SoundsCard';
+import { useGrownSound } from '@/components/sound/SoundProvider';
 import DataCard from './DataCard';
 import AlertsCard from './AlertsCard';
 
@@ -45,6 +46,7 @@ function ChildrenCard({ onAdd }) {
 }
 
 function ProfileCard({ say }) {
+  const sound = useGrownSound();
   const t = useT();
   const app = useApp();
   const child = app.child;
@@ -65,6 +67,7 @@ function ProfileCard({ say }) {
       });
       await app.load({ quiet: true });
       say(t('grown.child.saved'));
+      sound('settingSaved');
     } catch (err) {
       console.error('Child profile save failed:', err.message);
       setError(t('dash.child.saveFailed'));
@@ -134,6 +137,7 @@ function SignInCard() {
 }
 
 function PinCard({ say }) {
+  const sound = useGrownSound();
   const t = useT();
   const app = useApp();
   const grown = useGrown();
@@ -145,6 +149,7 @@ function PinCard({ say }) {
       setDialog(null);
       grown.loadPin();
       say(t('dash.pin.removed'));
+      sound('settingSaved');
     } catch (err) {
       console.error('Could not remove the PIN:', err.message);
       setError(t('dash.pin.removeFailed'));
@@ -168,9 +173,14 @@ function PinCard({ say }) {
 
 function MyLanguageCard({ say }) {
   const t = useT();
+  const sound = useGrownSound();
   const { lang, pick: save } = useMyLanguage();
   // The caregiver's own language (users.language): changed only here.
-  const pick = async (l) => say(savedText(t, await save(l), l));
+  const pick = async (l) => {
+    const ok = await save(l);
+    say(savedText(t, ok, l));
+    if (ok && l !== lang) sound('settingSaved');
+  };
   return (
     <Card title={t('dash.myLang.title')}>
       <p className="g-note">{t('dash.myLang.body')}</p>
@@ -207,7 +217,7 @@ export default function SettingsScreen() {
           {app.child && <SignInCard />}
           <PinCard say={say} />
           <MyLanguageCard say={say} />
-          <TapSoundCard />
+          <SoundsCard />
           <AlertsCard />
           <DataCard />
           <AccountCard />

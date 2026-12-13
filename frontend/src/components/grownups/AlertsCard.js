@@ -12,8 +12,10 @@ import { getPushKey, getPushDevices, savePushSubscription, removePushSubscriptio
 import { currentSubscription, pushSupport, subscriptionBody, turnOff, turnOn } from '@/lib/push';
 import { Card } from './GrownParts';
 import { ErrorLine } from './GrownDialogs';
+import { useGrownSound } from '@/components/sound/SoundProvider';
 
 export default function AlertsCard() {
+  const sound = useGrownSound();
   const t = useT();
   const app = useApp();
   const [support, setSupport] = useState(null); // null until checked in the browser
@@ -57,7 +59,7 @@ export default function AlertsCard() {
         getKey: () => getPushKey(app.getToken),
         save: async (body) => { count = (await savePushSubscription(app.getToken, body)).devices; },
       });
-      if (result === 'on') { setOn(true); setDevices(count); }
+      if (result === 'on') { setOn(true); setDevices(count); sound('settingSaved'); }
       else if (result === 'denied') setSupport(pushSupport());
       else setServer({ enabled: false });
       if (result === 'denied' && pushSupport() !== 'denied') setError(t('alerts.notAllowed'));
@@ -73,6 +75,7 @@ export default function AlertsCard() {
     try {
       await turnOff({ remove: async (endpoint) => { setDevices((await removePushSubscription(app.getToken, endpoint)).devices); } });
       setOn(false);
+      sound('settingSaved');
     } catch (err) {
       console.warn('Could not turn alerts off:', err.message);
       setError(t('alerts.offFailed'));

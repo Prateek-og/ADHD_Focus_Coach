@@ -49,8 +49,8 @@ class User(Base):
     # The caregiver's agreement to the privacy notice (app/core/privacy.py): when, and which version.
     consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     consent_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
-    # The caregiver's own soft tap sound on buttons in the grown-up area (off by default).
+    # The caregiver's sounds in the grown-up area (taps, ding, pop, ping): on by default.
     # A child's sounds are children.sound_on.
-    tap_sound: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, server_default=text("false")
+    sound_on: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
     )
