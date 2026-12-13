@@ -20,6 +20,7 @@ import { isNotFound } from '@/lib/devErrors';
 import { isDone } from '@/lib/tasks';
 import { useWide } from '@/lib/useMedia';
 import { useAvatar, wornLook } from '@/lib/avatar';
+import SoundToggle from '@/components/sound/SoundToggle';
 import { FEELINGS, HELPED, NOTE_MAX, feedbackBody, replyFor, taskPoints } from '@/lib/doneScreen';
 
 function DoneQuestions({ wide, onSent, taskId }) {
@@ -142,6 +143,7 @@ export default function DoneScreen({ taskId }) {
 
   return (
     <main className={`done ${wide ? 'done--wide' : 'done--narrow'}`}>
+      <SoundToggle className="done-sound" />
       <div className="done-hero">
         <Buddy mood={cheer.mood} size={wide ? 240 : 150} character={look.character} accessories={look.accessories}
           saying={r ? null : lineText(t, cheer)} cue="celebrate" />

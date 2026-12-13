@@ -341,6 +341,11 @@ export async function saveAvatar(getToken, childId, avatar) {
   return apiRequest(`/children/${childId}/avatar`, { getToken, method: "PUT", body: avatar });
 }
 
+/** PUT /children/:id/sound — the child's sounds on or off: {on} */
+export async function setSound(getToken, childId, on) {
+  return apiRequest(`/children/${childId}/sound`, { getToken, method: "PUT", body: { on } });
+}
+
 // ─── The caregiver: notes from the child, memories, weekly notes ──
 
 /** GET /children/:id/alerts — {helplines, alerts: [{id, level, category, source, text, status, created_at}]} */

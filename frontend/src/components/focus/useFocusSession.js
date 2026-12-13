@@ -221,7 +221,7 @@ export default function useFocusSession(taskId, getToken) {
   const breakFromIdle = () => { setIdle(false); toggleBreak(); };
 
   return {
-    phase, task, steps, fs, cur, mode, say, sayCount, pack, busy, idle, allDone,
+    phase, task, steps, fs, cur, mode, say, sayCount, pack, busy, idle, allDone, running,
     left, total, breakLeft, breaksLeft,
     completeCurrent, finishAll, askStuck, stuckHelped, toggleBreak, wake, breakFromIdle,
     openCount: steps.filter((s) => !stepDone(s)).length,

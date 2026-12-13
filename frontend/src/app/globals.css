@@ -838,3 +838,20 @@ a { color: inherit; text-decoration: none; }
   }
   .timer-pie { transition: none; }
 }
+
+/* The child's mute button (Today, Focus, Done). */
+.head-end { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.sound-toggle { position: relative; display: inline-flex; flex-shrink: 0; }
+.sound-btn {
+  width: 48px; height: 48px; border-radius: 14px; border: 2px solid var(--line, #E6E1D6); background: #fff;
+  color: var(--ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.sound-btn[data-sound-on="false"] { color: var(--muted); background: transparent; }
+.sound-btn:disabled { cursor: default; opacity: .7; }
+.sound-failed {
+  position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 5; width: max-content; max-width: 240px;
+  padding: 8px 12px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 800;
+}
+.done { position: relative; }
+.done-sound { position: absolute; top: 16px; inset-inline-end: 16px; z-index: 2; }
+

@@ -298,6 +298,9 @@ const hi = {
   'me.reward.todo.firstStep': 'एक कदम पूरा करो',
   'me.reward.todo.days': '{goal} में से {have} दिन',
   'me.reward.todo.tasks': '{goal} में से {have} काम',
+  'sound.turnOff': 'आवाज़ बंद करो',
+  'sound.turnOn': 'आवाज़ चालू करो',
+  'sound.failed': 'आवाज़ की सेटिंग सहेजी नहीं गई। फिर से कोशिश करो।',
 
   // Phase 3: Market
   'market.sub': 'अंक बढ़ने के साथ तुम्हारे साथी के लिए नई चीज़ें खुलती हैं',

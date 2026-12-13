@@ -4,6 +4,7 @@ import { useT } from '@/i18n';
 import Dialog from '@/components/ui/Dialog';
 import Buddy, { MOOD } from '@/components/buddy/Buddy';
 import { STUCK_REASONS } from '@/lib/focusSession';
+import { SOUND_FOR } from '@/lib/sounds';
 
 export function StuckDialog({ open, onClose, onPick }) {
   const t = useT();
@@ -31,7 +32,7 @@ export function IdleDialog({ open, onResume, onBreak, breaksLeft, line, mood = M
       <p className="dlg-text">{t('session.idleBody')}</p>
       <button type="button" className="cta cta-primary cta--60 w100" onClick={onResume}>{t('session.idleResume')}</button>
       {breaksLeft !== 0 && (
-        <button type="button" className="cta cta-secondary cta--56 w100" onClick={onBreak}>{t('session.break')}</button>
+        <button type="button" className="cta cta-secondary cta--56 w100" onClick={onBreak} data-sound={SOUND_FOR.breakStart}>{t('session.break')}</button>
       )}
     </Dialog>
   );

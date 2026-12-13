@@ -62,6 +62,14 @@ class Child(Base):
     avatar_character: Mapped[str | None] = mapped_column(String(20), nullable=True)
     avatar_accessories: Mapped[list | None] = mapped_column(JSON, nullable=True)
 
+    # The app's sounds (Phase 5b): on unless the child switched them off.
+    sound_on: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default=text("true"),
+    )
+
     is_deleted: Mapped[bool] = mapped_column(
         Boolean,
         default=False,

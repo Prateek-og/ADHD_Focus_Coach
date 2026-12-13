@@ -49,7 +49,7 @@ def test_me_gives_a_child_account_its_language(client: TestClient, child_user: U
                                               child: Child, db: Session):
     child.language = "hi"; db.commit()
     me = client.get("/auth/me", headers=make_auth_header(child_user.clerk_user_id)).json()
-    assert me["child"] == {"id": child.id, "name": child.name, "language": "hi"}
+    assert me["child"] == {"id": child.id, "name": child.name, "language": "hi", "sound_on": True}
 
 
 def test_me_for_caregiver_has_no_child_block(client: TestClient, caregiver: User):

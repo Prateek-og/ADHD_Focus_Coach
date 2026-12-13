@@ -16,6 +16,7 @@ import { moodNumber } from '@/lib/buddyMoods';
 import { isDone, nextTask, orderTasks, partOfDay, todayBuddyLine } from '@/lib/tasks';
 import NowCard from './NowCard';
 import TodayPath from './TodayPath';
+import SoundToggle from '@/components/sound/SoundToggle';
 import PickTaskDialog from './PickTaskDialog';
 
 /** Shown in place of the task card when there is nothing left to start. */
@@ -84,7 +85,7 @@ export default function TodayScreen() {
             <h1 className="h-page">{t(`today.greeting.${partOfDay()}`, { name })}</h1>
             <div className="page-sub">{t('today.dayLine', { day, done, total: tasks.length })}</div>
           </div>
-          <PointsPill points={app.points} />
+          <div className="head-end"><SoundToggle /><PointsPill points={app.points} /></div>
         </header>
         <div className="today-cols">
           <div className="today-main">
@@ -112,7 +113,7 @@ export default function TodayScreen() {
       <div>
         <header className="page-head">
           <h1 className="h-page">{t('today.greeting.short', { name })}</h1>
-          <PointsPill points={app.points} />
+          <div className="head-end"><SoundToggle /><PointsPill points={app.points} /></div>
         </header>
         {tasks.length > 0 && (
           <>

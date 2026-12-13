@@ -5,6 +5,7 @@
  */
 import { useT } from '@/i18n';
 import Icon from '@/components/Icon';
+import { SOUND_FOR } from '@/lib/sounds';
 import { stepDone } from '@/lib/tasks';
 
 export default function FocusSteps({ steps, current, busy, onDone }) {
@@ -17,7 +18,7 @@ export default function FocusSteps({ steps, current, busy, onDone }) {
         return (
           <button
             key={s.id} type="button" className={`fstep${done ? ' fstep--done' : ''}${now ? ' fstep--now' : ''}`}
-            aria-pressed={done} disabled={!now || busy} onClick={onDone}
+            aria-pressed={done} disabled={!now || busy} onClick={onDone} data-sound={SOUND_FOR.stepDone}
           >
             <span className="fstep-box"><Icon name="check" size={22} color="#fff" strokeWidth={3} /></span>
             <span className="grow">{s.description}</span>

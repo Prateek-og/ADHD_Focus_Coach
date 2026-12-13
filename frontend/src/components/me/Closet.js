@@ -5,6 +5,7 @@ import Icon from '@/components/Icon';
 import Link from 'next/link';
 import { closetItems, moreInMarket, toggleWear } from '@/lib/closet';
 import { setAvatar } from '@/lib/avatar';
+import { SOUND_FOR } from '@/lib/sounds';
 import { getCharacter } from '@/lib/collectibles';
 
 export default function Closet({ avatar, points, levels, wide }) {
@@ -19,7 +20,7 @@ export default function Closet({ avatar, points, levels, wide }) {
           <div className="closet-row" role="group" aria-labelledby="closet-title">
             {items.map((it) => (
               <button
-                key={it.id} type="button" className="closet-btn" aria-pressed={it.on}
+                key={it.id} type="button" className="closet-btn" aria-pressed={it.on} data-sound={it.on ? SOUND_FOR.buttonTap : SOUND_FOR.wear}
                 onClick={() => setAvatar({ accessories: toggleWear(avatar, it.id) })}
               >
                 <Icon name={it.id} size={36} />

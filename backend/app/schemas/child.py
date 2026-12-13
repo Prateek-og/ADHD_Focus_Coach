@@ -37,6 +37,7 @@ class ChildResponse(BaseModel):
     description: str | None = None
     language: Language = "en"
     max_breaks: int = 3
+    sound_on: bool = True
 
 
 class ChildLoginResponse(BaseModel):

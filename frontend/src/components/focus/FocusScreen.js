@@ -4,7 +4,7 @@
  * Buddy, the steps, "I am stuck", "Break" and "I am done". No navigation
  * here: the close button goes back to Today.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useT } from '@/i18n';
 import { useApp } from '@/components/app/AppProvider';
@@ -24,6 +24,9 @@ import TimerDisc from './TimerDisc';
 import FocusSteps from './FocusSteps';
 import CurrentStepCard from './CurrentStepCard';
 import { StuckDialog, IdleDialog, FinishDialog } from './FocusDialogs';
+import { useSound } from '@/components/sound/SoundProvider';
+import SoundToggle from '@/components/sound/SoundToggle';
+import { SOUND_FOR, focusSounds } from '@/lib/sounds';
 
 export default function FocusScreen({ taskId }) {
   const t = useT();
@@ -34,6 +37,24 @@ export default function FocusScreen({ taskId }) {
   const f = useFocusSession(taskId, app.getToken);
   const [stuckOpen, setStuckOpen] = useState(false);
   const [finishOpen, setFinishOpen] = useState(false);
+
+  const { play, setFocusRunning } = useSound();
+  const idleOpen = f.idle && !stuckOpen && !finishOpen;
+  const breakOver = f.mode === 'break' && f.breakLeft <= 0;
+
+  // The focus rule: while the timer runs, only the child's own taps and the "Still there?" ping.
+  useEffect(() => {
+    setFocusRunning(f.running);
+    return () => setFocusRunning(false);
+  }, [setFocusRunning, f.running]);
+  // The moments Focus sounds by itself: task done, "Still there?", a break that ran out.
+  const moment = useRef(null);
+  useEffect(() => {
+    const next = { allDone: f.phase === 'ready' && f.allDone, idleOpen, breakOver };
+    if (f.phase !== 'ready') return;
+    focusSounds(moment.current, next).forEach((name) => play(name));
+    moment.current = next;
+  }, [play, f.phase, f.allDone, idleOpen, breakOver]);
 
   const toDone = () => { app.refresh(); router.push(`/done/${taskId}`); };
   // Opened a task that is already finished: show its Done page.
@@ -78,7 +99,7 @@ export default function FocusScreen({ taskId }) {
     );
   const breakBtn = (
     <button type="button" className="cta cta-secondary fbtn" onClick={f.toggleBreak}
-      disabled={f.busy || f.allDone || f.mode === 'thinking'}>
+      disabled={f.busy || f.allDone || f.mode === 'thinking'} data-sound={onBreak ? SOUND_FOR.breakEnd : SOUND_FOR.breakStart}>
       <Icon name={onBreak ? 'play' : 'break'} size={22} />{onBreak ? t('session.continue') : t('session.break')}
     </button>
   );
@@ -99,14 +120,15 @@ export default function FocusScreen({ taskId }) {
         <div className="focus-label">{t('session.label')}</div>
         <h1 className="focus-title">{f.task?.title}</h1>
       </div>
-      {wide && <><div className="grow" /><div className="focus-stepline">{stepLine}</div></>}
+      {wide ? <><div className="grow" /><div className="focus-stepline">{stepLine}</div></> : <div className="grow" />}
+      <SoundToggle />
     </header>
   );
 
   const dialogs = (
     <>
       <StuckDialog open={stuckOpen} onClose={() => setStuckOpen(false)} onPick={(r) => { setStuckOpen(false); f.askStuck(r); }} />
-      <IdleDialog open={f.idle && !stuckOpen && !finishOpen} onResume={f.wake} onBreak={f.breakFromIdle} breaksLeft={f.breaksLeft}
+      <IdleDialog open={idleOpen} onResume={f.wake} onBreak={f.breakFromIdle} breaksLeft={f.breaksLeft}
         line={lineText(t, stillThere)} mood={stillThere.mood} look={look} />
       <FinishDialog
         open={finishOpen} openCount={f.openCount} onClose={() => setFinishOpen(false)}

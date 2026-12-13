@@ -80,9 +80,9 @@ npm install                                  # first time only
 npm run dev                                  # http://localhost:3000
 
 # Tests
-cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 661 passed
-cd frontend; npm test; npm run check:i18n                    # 165 passed; language check
-cd frontend; npm run test:e2e    # 21 browser tests (Playwright, about 12 minutes; screenshots in
+cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 666 passed
+cd frontend; npm test; npm run check:i18n                    # 187 passed; language check
+cd frontend; npm run test:e2e    # 23 browser tests (Playwright, about 13 minutes; screenshots in
                                  # e2e/screenshots/, not committed); needs both servers running. Run it from
                                  # PowerShell: from Git Bash the browser fails to start ("spawn UNKNOWN").
 # Browser tests sign in with Clerk's testing support (@clerk/testing: Testing Token + sign-in ticket,
@@ -195,10 +195,23 @@ moved to the API once and then removed.
 - **The kit's .riv files show Rive's black "RIVE" watermark for about 2 to 3.5 s each time they load**
   (a free-plan export). The app does not hide it. Known issue 23.
 
-### 5b: sounds (next)
+### 5b: sounds (done 2026-12-13)
 
-Played by the app (not inside the Rive files), with a mute button, silent while the focus timer runs, and
-only CC0 sounds.
+- **Seven sounds** in `public/sounds/` (Kenney "Interface Sounds" and "Music Jingles", CC0; licences and
+  `CREDITS.md` with the original file names there): `tap` (button tap), `step` (step done), `task-done`
+  (a rising pizzicato jingle), `sparkle` (new points), `pop` (an accessory goes on), `chime` (break start and
+  end), `ping` ("Still there?"). Mono 64 kbit/s mp3, about -27 dB, under 1 s each, about 27 KB in all; played
+  at volume 0.7 by the app (never inside the Rive files).
+- **Rules** in `src/lib/sounds.js` (`decide`, `createSoundEngine`): child accounts only; nothing before the
+  child's first tap or key press (autoplay rules); while the focus timer runs (`running` from
+  `useFocusSession`) only the child's own taps and the ping play, and a sparkle waits until it stops; a file that
+  fails to load or play is skipped silently.
+- **Wiring:** `SoundProvider` (in `(app)/layout.js`) plays a tap's `data-sound` (`"none"` for silence) or the soft
+  tap for any other button or link; Focus plays task done, the ping and a break running out by itself
+  (`focusSounds`); new points sparkle (`pointsSound`).
+- **Mute:** `SoundToggle` on Today, Focus and Done. Saved per child: `children.sound_on` (migration
+  `b2c3d4e5f6a8`, on by default), `GET/PUT /children/{id}/sound` (the child or their caregiver), also in
+  `/auth/me` and `GET /children`. A failed save puts the button back and says so.
 
 ## Phase 7 launch checklist
 

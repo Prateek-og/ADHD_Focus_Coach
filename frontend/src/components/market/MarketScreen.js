@@ -6,6 +6,7 @@
  * together; the scarf and the bow tie take each other off.
  */
 import { useT } from '@/i18n';
+import { SOUND_FOR } from '@/lib/sounds';
 import { useApp } from '@/components/app/AppProvider';
 import Icon from '@/components/Icon';
 import Buddy from '@/components/buddy/Buddy';
@@ -51,7 +52,7 @@ function AccessoryCard({ item, avatar, wide }) {
     action = (
       <button
         type="button" className={`m-act ${on ? 'm-act--on' : 'm-act--go'}`} aria-pressed={on}
-        onClick={() => setAvatar({ accessories: toggleWear(avatar, item.id) })}
+        onClick={() => setAvatar({ accessories: toggleWear(avatar, item.id) })} data-sound={on ? SOUND_FOR.buttonTap : SOUND_FOR.wear}
       >
         {on ? t('market.wearing') : t('market.wear')}
       </button>

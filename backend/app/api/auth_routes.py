@@ -120,7 +120,7 @@ def get_me(
         select(Child).where(Child.user_id == current_user.id, Child.is_deleted.is_(False))
     ).scalar_one_or_none()
     if child is not None:
-        me["child"] = {"id": child.id, "name": child.name, "language": child.language}
+        me["child"] = {"id": child.id, "name": child.name, "language": child.language, "sound_on": child.sound_on}
     return me
 
 @router.patch("/me")

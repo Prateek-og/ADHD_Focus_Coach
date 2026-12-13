@@ -4,8 +4,10 @@ The Market and the buddy's look, per child (Phase 4 backlog).
 GET /market?child_id=           -> points, accessories with unlock points, characters
 GET /children/{child_id}/avatar -> the buddy's look
 PUT /children/{child_id}/avatar -> save it (rules: app/core/collectibles.py)
+GET /children/{child_id}/sound  -> whether the app plays its sounds for this child
+PUT /children/{child_id}/sound  -> switch them on or off (the child's own mute button)
 
-The child (own profile) and the owning caregiver may use all three.
+The child (own profile) and the owning caregiver may use all of them.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -110,3 +112,29 @@ def put_avatar(
     child.avatar_accessories = accessories
     db.commit()
     return _avatar_of(child)
+
+
+class Sound(BaseModel):
+    on: bool
+
+
+@router.get("/children/{child_id}/sound", response_model=Sound)
+def get_sound(
+    child_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Sound:
+    return Sound(on=get_child_for_user(child_id, user, db).sound_on)
+
+
+@router.put("/children/{child_id}/sound", response_model=Sound)
+def put_sound(
+    child_id: int,
+    data: Sound,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Sound:
+    child = get_child_for_user(child_id, user, db)
+    child.sound_on = data.on
+    db.commit()
+    return Sound(on=child.sound_on)
