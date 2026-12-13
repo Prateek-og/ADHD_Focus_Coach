@@ -13,6 +13,7 @@ import {
   getChildFeedback, getNotifications, getCaregiverPinStatus, markAllNotificationsRead, getChildAlerts, getMemories,
 } from '@/lib/api';
 import { useLanguage } from '@/i18n';
+import { pinStatus } from '@/lib/grownups';
 import { safetyOpen } from '@/lib/steps';
 
 const GrownContext = createContext(null);
@@ -26,7 +27,7 @@ export default function GrownData({ children }) {
   const childId = app.child?.id ?? null;
   const [feedback, setFeedback] = useState({ status: 'loading', list: [] });
   const [notes, setNotes] = useState({ status: 'loading', list: [] });
-  const [pin, setPin] = useState(null); // true | false | null (unknown)
+  const [pin, setPin] = useState(null); // true | 'old' (before the 4-digit rule) | false | null (unknown)
   const [alerts, setAlerts] = useState({ status: 'loading', list: [], helplines: '' });
   const [memories, setMemories] = useState({ status: 'loading', items: [], stepSize: 'normal' });
   const lang = useLanguage();
@@ -51,7 +52,7 @@ export default function GrownData({ children }) {
   }, [app.getToken]);
 
   const loadPin = useCallback(async () => {
-    try { setPin(Boolean((await getCaregiverPinStatus(app.getToken))?.is_set)); } catch (err) {
+    try { setPin(pinStatus(await getCaregiverPinStatus(app.getToken))); } catch (err) {
       console.warn('Could not load the PIN status:', err.message);
       setPin(null);
     }

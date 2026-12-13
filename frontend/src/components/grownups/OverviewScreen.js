@@ -90,8 +90,8 @@ function SettingsCard({ say }) {
       <div className="g-kv">
         <span>{t('grown.pin')}</span>
         <span className="g-kv-end">
-          <span className="g-muted">{grown.pin === true ? t('grown.pinOn') : grown.pin === false ? t('grown.pinOff') : ''}</span>
-          <button type="button" className="g-link" onClick={() => setPinOpen(true)}>{t(grown.pin === false ? 'grown.setPin' : 'grown.changePin')}</button>
+          <span className="g-muted">{grown.pin === true ? t('grown.pinOn') : grown.pin === 'old' ? t('grown.pinOld') : grown.pin === false ? t('grown.pinOff') : ''}</span>
+          <button type="button" className="g-link" onClick={() => setPinOpen(true)}>{t(grown.pin === true ? 'grown.changePin' : 'grown.setPin')}</button>
         </span>
       </div>
       <ChildLanguage say={say} />

@@ -1,11 +1,14 @@
 'use client';
 /**
  * Lock (docs/design/v2 Laptop-Lock / Mobile-Lock): the way from the child's
- * account to the caregiver's. The caregiver types their PIN; the backend
+ * account to the caregiver's. The caregiver types their 4-digit PIN, which is
+ * checked by itself after the 4th digit; the backend
  * answers with a one-time sign-in ticket, this device signs the child out,
  * and /login signs the caregiver in with it. "Forgot PIN?" asks first, then
  * signs out to the normal password sign-in; after it the Grown-up area asks
  * for a new PIN (src/lib/accountSwitch.js markPinReset).
+ * Everything fits in the window without scrolling (laptop and phone sizes,
+ * e2e/lock-and-pin.spec.mjs): Buddy shrinks on short windows.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -16,17 +19,18 @@ import Buddy from '@/components/buddy/Buddy';
 import { caregiverUnlock } from '@/lib/api';
 import { markPinReset, savePendingTicket } from '@/lib/accountSwitch';
 import Dialog from '@/components/ui/Dialog';
-import { useWide } from '@/lib/useMedia';
+import { useShort, useWide } from '@/lib/useMedia';
 import { useAvatar, wornLook } from '@/lib/avatar';
-import { PIN_MAX, canSend, dotCount, pressKey, unlockErrorKey } from '@/lib/pinPad';
+import { PIN_LENGTH, isComplete, pressKey, unlockErrorKey } from '@/lib/pinPad';
 
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'ok', '0', 'del'];
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
 
 export default function LockScreen() {
   const t = useT();
   const app = useApp();
   const router = useRouter();
   const wide = useWide();
+  const short = useShort();
   const look = wornLook(useAvatar(), app.points, app.unlockLevels);
   const [pin, setPin] = useState('');
   const [msg, setMsg] = useState({ key: 'lock.enter', error: false });
@@ -37,7 +41,7 @@ export default function LockScreen() {
 
   const send = useCallback(async (value) => {
     if (busyRef.current) return;
-    if (!canSend(value)) { setMsg({ key: 'lock.short', error: true }); return; }
+    if (!isComplete(value)) return;
     busyRef.current = true;
     setBusy(true);
     setMsg({ key: 'lock.checking', error: false });
@@ -59,25 +63,24 @@ export default function LockScreen() {
 
   const press = useCallback((key) => {
     if (busyRef.current) return;
-    if (key === 'ok') { send(pin); return; }
     const next = pressKey(pin, key);
     setPin(next);
-    if (key !== 'del' && next.length === PIN_MAX && next !== pin) send(next);
+    // The 4th digit: check it at once.
+    if (key !== 'del' && next !== pin && isComplete(next)) send(next);
   }, [pin, send]);
 
-  // A real keyboard works too: digits, Backspace and Enter.
+  // A real keyboard works too: digits and Backspace.
   useEffect(() => {
     const onKey = (e) => {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || forgotOpen) return;
       if (/^[0-9]$/.test(e.key)) press(e.key);
       else if (e.key === 'Backspace') press('del');
-      else if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') press('ok');
       else return;
       e.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [press]);
+  }, [press, forgotOpen]);
 
   const back = () => { if (window.history.length > 1) router.back(); else router.push('/'); };
   const forgot = () => {
@@ -96,7 +99,7 @@ export default function LockScreen() {
 
   const dots = (
     <div className="pin-dots" role="img" aria-label={t('lock.typed', { n: pin.length })}>
-      {Array.from({ length: dotCount(pin) }, (_, i) => <span key={i} className={`pin-dot${i < pin.length ? ' pin-dot--on' : ''}`} />)}
+      {Array.from({ length: PIN_LENGTH }, (_, i) => <span key={i} className={`pin-dot${i < pin.length ? ' pin-dot--on' : ''}`} />)}
     </div>
   );
   const pad = open ? (
@@ -111,13 +114,7 @@ export default function LockScreen() {
             </button>
           );
         }
-        if (k === 'ok') {
-          return (
-            <button key={k} type="button" className="pin-key pin-key--ok" onClick={() => press('ok')} disabled={busy || !canSend(pin)} aria-label={t('lock.okLabel')}>
-              {t('lock.ok')}
-            </button>
-          );
-        }
+        if (!k) return <span key="gap" aria-hidden="true" />;
         return <button key={k} type="button" className="pin-key" onClick={() => press(k)} disabled={busy}>{k}</button>;
       })}
     </div>
@@ -140,13 +137,12 @@ export default function LockScreen() {
         {backBtn}
         <section className="lock-card">
           <div className="lock-hero">
-            <Buddy mood="wave" size={170} character={look.character} accessory={look.accessory} />
+            <Buddy mood="wave" size={short ? 96 : 150} character={look.character} accessory={look.accessory} />
             <h1 className="lock-title">{t('lock.title')}</h1>
             <p className="lock-body">{t('lock.body')}</p>
-            <p className="muted-16 lock-waits">{t('lock.waits')}</p>
           </div>
           <div className="lock-side">
-            <div className="lock-icon"><Icon name="lock" size={38} /></div>
+            {!short && <div className="lock-icon"><Icon name="lock" size={34} /></div>}
             {status}
             {dots}
             {pad}
@@ -161,7 +157,7 @@ export default function LockScreen() {
     <main className="lock lock--narrow">
       {backBtn}
       <div className="lock-head">
-        <Buddy mood="wave" size={72} character={look.character} accessory={look.accessory} />
+        <Buddy mood="wave" size={short ? 56 : 72} character={look.character} accessory={look.accessory} />
         <div>
           <h1 className="lock-title">{t('lock.title')}</h1>
           <div className="lock-sub">{t('lock.bodyShort')}</div>

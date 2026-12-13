@@ -22,6 +22,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core import clerk_tickets
+from app.core import pin as pin_policy
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import (
@@ -363,12 +364,13 @@ def child_sign_in_ticket(
     """
     Owning caregiver hands the device to the child: returns a 60-second,
     single-use Clerk ticket that signs the browser in as the child's account.
-    The caregiver must have a PIN first (409 otherwise), so they can always
-    come back from the child's account on this device.
+    The caregiver must have a 4-digit PIN first (409 otherwise, also for a PIN
+    from before the 4-digit rule), so they can always come back from the
+    child's account on this device.
     """
     child = verify_child_ownership(child_id, caregiver, db)
     clerk_user_id = _child_clerk_user_id(child, db)
-    if caregiver.caregiver_pin_hash is None:
+    if caregiver.caregiver_pin_hash is None or pin_policy.is_old(caregiver.caregiver_pin_hash):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Set a caregiver PIN before switching to the child.",

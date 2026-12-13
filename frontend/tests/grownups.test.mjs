@@ -60,9 +60,9 @@ test('the task form sends what the backend accepts', () => {
   assert.equal(priorityName(2), 'NORMAL');
 });
 
-test('PIN rule', () => {
-  assert.ok(validPin('1234') && validPin('123456'));
-  assert.ok(!validPin('123') && !validPin('1234567') && !validPin('12a4'));
+test('PIN rule: exactly 4 digits, 0 to 9 only', () => {
+  assert.ok(validPin('1234') && validPin('0000'));
+  for (const bad of ['123', '12345', '123456', '1234567', '12a4', '१२३४', '', null, undefined]) assert.ok(!validPin(bad), String(bad));
 });
 
 test('every caregiver feature from the old dashboard is still there', () => {

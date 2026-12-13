@@ -34,13 +34,15 @@ class MeUpdate(BaseModel):
 
 
 class CaregiverPinSet(BaseModel):
-    """4-6 digit PIN used only to switch back from a child's session."""
+    """Exactly 4 digits, used only to switch back from a child's session."""
 
     pin: str
 
 
 class CaregiverPinStatus(BaseModel):
     is_set: bool
+    # Set before the 4-digit rule (length unknown): a new PIN is needed before the next switch.
+    needs_new: bool = False
 
 
 class CaregiverUnlockRequest(BaseModel):

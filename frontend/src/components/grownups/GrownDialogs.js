@@ -13,7 +13,8 @@ import { setCaregiverPin, getChildSignInTicket, createChild, resetChildPassword 
 import { savePendingTicket } from '@/lib/accountSwitch';
 import { generateChildPassword, makeChildUsername } from '@/lib/childLogin';
 import { isDev, backendErrorMessage } from '@/lib/devErrors';
-import { handOverStep, pinFits, pinMode } from '@/lib/grownups';
+import { handOverStep, pinMode, validPin } from '@/lib/grownups';
+import { PIN_LENGTH } from '@/lib/pinPad';
 import { httpStatus } from '@/lib/devErrors';
 
 export function Field({ id, label, note, children }) {
@@ -31,23 +32,22 @@ export function ErrorLine({ text }) {
 }
 
 /**
- * The PIN typed twice and saved. `mode` (src/lib/grownups.js PIN_MODES):
- * "set" in Settings (4 to 6 digits), "create" before the first switch to a
- * child and "reset" after "Forgot PIN?" (4 digits).
+ * The 4-digit PIN typed twice and saved. `mode` (src/lib/grownups.js
+ * PIN_MODES): "set" in Settings, "create" before switching to a child and
+ * "reset" after "Forgot PIN?".
  */
 function PinForm({ mode = 'set', onSaved, onCancel, cancelKey = 'common.cancel' }) {
   const t = useT();
   const app = useApp();
   const m = pinMode(mode);
-  const max = m.digits[1];
   const [a, setA] = useState('');
   const [b, setB] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const digits = (v) => v.replace(/[^0-9]/g, '').slice(0, max);
+  const digits = (v) => v.replace(/[^0-9]/g, '').slice(0, PIN_LENGTH);
   const save = async (e) => {
     e.preventDefault();
-    if (!pinFits(a, mode)) { setError(t(m.errorKey)); return; }
+    if (!validPin(a)) { setError(t('dash.pin.digits')); return; }
     if (a !== b) { setError(t('dash.pin.mismatch')); return; }
     setBusy(true);
     try {
@@ -63,13 +63,13 @@ function PinForm({ mode = 'set', onSaved, onCancel, cancelKey = 'common.cancel' 
   return (
     <form className="g-form" onSubmit={save}>
       <p className="g-note">{t(m.bodyKey)}</p>
-      <Field id="pin-new" label={t(max === 4 ? 'pin.new4' : 'dash.pin.new')}>
+      <Field id="pin-new" label={t('dash.pin.new')}>
         <input id="pin-new" className="g-input" type="password" inputMode="numeric" autoComplete="new-password"
-          maxLength={max} value={a} onChange={(e) => setA(digits(e.target.value))} autoFocus />
+          maxLength={PIN_LENGTH} value={a} onChange={(e) => setA(digits(e.target.value))} autoFocus />
       </Field>
       <Field id="pin-again" label={t('dash.pin.again')}>
         <input id="pin-again" className="g-input" type="password" inputMode="numeric" autoComplete="new-password"
-          maxLength={max} value={b} onChange={(e) => setB(digits(e.target.value))} />
+          maxLength={PIN_LENGTH} value={b} onChange={(e) => setB(digits(e.target.value))} />
       </Field>
       <ErrorLine text={error} />
       <div className="g-actions">
@@ -131,6 +131,7 @@ export function HandOverDialog({ open, onClose }) {
   if (needPin) {
     return (
       <Dialog open={open} onClose={close} title={t('pin.create.title')} tone="grown">
+        {grown?.pin === 'old' && <p className="g-note">{t('pin.create.old')}</p>}
         <PinForm mode="create" onCancel={() => setNeedPin(null)} cancelKey="pin.create.back" onSaved={pinSaved} />
       </Dialog>
     );
@@ -138,7 +139,7 @@ export function HandOverDialog({ open, onClose }) {
   return (
     <Dialog open={open} onClose={close} title={t('grown.handover.title')} tone="grown">
       <p className="g-note">{t('dash.switch.toChildBody')}</p>
-      {grown?.pin === false && <p className="g-note">{t('pin.create.first')}</p>}
+      {handOverStep(grown?.pin) === 'pin' && <p className="g-note">{t(grown?.pin === 'old' ? 'pin.create.old' : 'pin.create.first')}</p>}
       {!kids.length && <p className="g-note">{t('grown.handover.noChild')}</p>}
       <div className="g-stack">
         {kids.map((c) => (

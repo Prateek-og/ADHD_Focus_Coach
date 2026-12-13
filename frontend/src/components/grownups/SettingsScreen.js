@@ -150,9 +150,9 @@ function PinCard({ say }) {
     <Card title={t('grown.pin.title')}>
       <p className="g-note">{t('dash.pin.body')}</p>
       <div className="g-kv"><span>{t('dash.pin.status')}</span>
-        <strong id="pin-status">{grown.pin === null ? t('common.unavailable') : t(grown.pin ? 'grown.pinOn' : 'grown.pinOff')}</strong></div>
+        <strong id="pin-status">{grown.pin === null ? t('common.unavailable') : t(grown.pin === 'old' ? 'grown.pinOld' : grown.pin ? 'grown.pinOn' : 'grown.pinOff')}</strong></div>
       <div className="g-actions g-actions--start">
-        <button type="button" className="g-btn g-btn--dark" onClick={() => setDialog('set')}>{t(grown.pin ? 'grown.changePin' : 'grown.setPin')}</button>
+        <button type="button" className="g-btn g-btn--dark" onClick={() => setDialog('set')}>{t(grown.pin === true ? 'grown.changePin' : 'grown.setPin')}</button>
         {grown.pin && <button type="button" className="g-btn" onClick={() => { setError(''); setDialog('remove'); }}>{t('grown.removePin')}</button>}
       </div>
       <PinDialog open={dialog === 'set'} onClose={() => setDialog(null)} onSaved={() => { grown.loadPin(); say(t('dash.pin.saved')); }} />

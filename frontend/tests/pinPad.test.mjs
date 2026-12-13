@@ -1,32 +1,43 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { pressKey, canSend, dotCount, unlockErrorKey, PIN_MIN, PIN_MAX } from '../src/lib/pinPad.js';
+import { pressKey, isComplete, unlockErrorKey, PIN_LENGTH } from '../src/lib/pinPad.js';
+import en from '../src/i18n/locales/en.mjs';
+import hi from '../src/i18n/locales/hi.mjs';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-test('the pad takes 4 to 6 digits, like the backend', () => {
-  assert.equal(PIN_MIN, 4);
-  assert.equal(PIN_MAX, 6);
-  assert.match(read('../../backend/app/core/pin.py'), /PIN_PATTERN = re\.compile\(r"\\d\{4,6\}"\)/);
+test('the pad takes exactly 4 digits, like the backend', () => {
+  assert.equal(PIN_LENGTH, 4);
+  assert.match(read('../../backend/app/core/pin.py'), /PIN_PATTERN = re\.compile\(r"\[0-9\]\{4\}"\)/);
   let pin = '';
-  for (const k of '1234567') pin = pressKey(pin, k);
-  assert.equal(pin, '123456'); // a 7th digit is ignored
+  for (const k of '123456') pin = pressKey(pin, k);
+  assert.equal(pin, '1234'); // a 5th digit is ignored
   assert.equal(pressKey('12', 'del'), '1');
   assert.equal(pressKey('', 'del'), '');
   assert.equal(pressKey('12', 'x'), '12');
+  assert.equal(pressKey('12', ''), '12'); // the empty cell
 });
 
-test('OK sends only 4 to 6 digits', () => {
-  assert.equal(canSend('123'), false);
-  assert.equal(canSend('1234'), true);
-  assert.equal(canSend('123456'), true);
+test('the PIN is checked by itself after the 4th digit; there is no OK key', () => {
+  assert.equal(isComplete('123'), false);
+  assert.equal(isComplete('1234'), true);
+  assert.equal(isComplete('12a4'), false);
+  const screen = read('../src/components/lock/LockScreen.js');
+  const press = screen.slice(screen.indexOf('const press = useCallback'), screen.indexOf('// A real keyboard'));
+  assert.match(press, /isComplete\(next\)\) send\(next\)/);
+  assert.doesNotMatch(screen, /'ok'|pin-key--ok|lock\.ok/);
+  assert.match(screen, /length: PIN_LENGTH/); // always 4 dots
 });
 
-test('four dots, then one more per digit', () => {
-  assert.equal(dotCount(''), 4);
-  assert.equal(dotCount('12345'), 5);
-  assert.equal(dotCount('123456'), 6);
+test('the lock screen is titled "Caregiver PIN" and speaks to the grown-up as आप in Hindi', () => {
+  assert.equal(en['lock.title'], 'Caregiver PIN');
+  assert.equal(hi['lock.title'], 'अभिभावक पिन');
+  for (const k of ['lock.title', 'lock.body', 'lock.bodyShort', 'lock.enter', 'lock.wrong', 'lock.locked', 'lock.noPin', 'lock.forgot', 'lock.forgotBody']) {
+    assert.doesNotMatch(hi[k], /तुम|कहो|करो|लिखो/, k);
+  }
+  assert.match(hi['lock.enter'], /अपना 4 अंकों का पिन लिखें/);
+  for (const k of ['lock.ok', 'lock.okLabel', 'lock.short', 'lock.waits']) assert.equal(en[k], undefined, k);
 });
 
 test('each backend answer has its own message', () => {

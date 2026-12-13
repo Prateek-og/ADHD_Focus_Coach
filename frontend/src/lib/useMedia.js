@@ -20,3 +20,7 @@ function useMedia(query, serverValue) {
 /** True for the laptop layout (1024 px wide and up). */
 export const useWide = () => useMedia(WIDE_QUERY, true);
 export const useReducedMotion = () => useMedia(REDUCED_MOTION_QUERY, false);
+
+/** A short window (a laptop's browser window is often about 650 px high): smaller pictures, so nothing scrolls. */
+export const SHORT_QUERY = '(max-height: 820px)';
+export const useShort = () => useMedia(SHORT_QUERY, false);

@@ -147,7 +147,8 @@ def update_me(
 
 @router.get("/caregiver-pin", response_model=CaregiverPinStatus)
 def get_caregiver_pin_status(caregiver: User = Depends(require_caregiver)) -> CaregiverPinStatus:
-    return CaregiverPinStatus(is_set=caregiver.caregiver_pin_hash is not None)
+    return CaregiverPinStatus(is_set=caregiver.caregiver_pin_hash is not None,
+                              needs_new=pin_policy.is_old(caregiver.caregiver_pin_hash))
 
 
 @router.put("/caregiver-pin", response_model=CaregiverPinStatus)
@@ -159,7 +160,7 @@ def set_caregiver_pin(
     if not pin_policy.is_valid_pin(data.pin):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="PIN must be 4 to 6 digits.",
+            detail="PIN must be exactly 4 digits.",
         )
     caregiver.caregiver_pin_hash = pin_policy.hash_pin(data.pin)
     caregiver.pin_failed_attempts = 0
@@ -217,5 +218,8 @@ def caregiver_unlock(
 
     caregiver.pin_failed_attempts = 0
     caregiver.pin_locked_until = None
+    if pin_policy.is_old(caregiver.caregiver_pin_hash):
+        # An old PIN that is 4 digits: now known to fit the rule, so keep it in the new form.
+        caregiver.caregiver_pin_hash = pin_policy.hash_pin(data.pin)
     db.commit()
     return CaregiverUnlockResponse(ticket=clerk_tickets.create_sign_in_ticket(caregiver.clerk_user_id))
