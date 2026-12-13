@@ -81,8 +81,8 @@ npm run dev                                  # http://localhost:3000
 
 # Tests
 cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 676 passed
-cd frontend; npm test; npm run check:i18n                    # 197 passed; language check
-cd frontend; npm run test:e2e    # 26 browser tests (Playwright, about 13 minutes; screenshots in
+cd frontend; npm test; npm run check:i18n                    # 201 passed; language check
+cd frontend; npm run test:e2e    # 31 browser tests (Playwright, about 13 minutes; screenshots in
                                  # e2e/screenshots/, not committed); needs both servers running. Run it from
                                  # PowerShell: from Git Bash the browser fails to start ("spawn UNKNOWN").
 # Browser tests sign in with Clerk's testing support (@clerk/testing: Testing Token + sign-in ticket,
@@ -228,6 +228,18 @@ moved to the API once and then removed.
   `DELETE /auth/me {confirm: true}` after a confirm step: every row of the caregiver and their children
   (`app/services/account_service.py`; a test fails if a new table refers to a family and is not covered) and
   their Clerk users. The e2e tests use throwaway caregivers made on the Clerk development instance.
+
+### 6.2 Installable app (PWA)
+
+- `src/app/manifest.js` (`/manifest.webmanifest`: "Focus Buddy", standalone, cream theme `#FFF8EC`), icons in
+  `public/icons/` (192, 512, maskable 512, apple-touch 180) made from the Buddy still. `layout.js` adds the iPhone
+  Home Screen tags (`appleWebApp`, apple-touch-icon) and `themeColor`.
+- `public/sw.js` (registered by `components/app/ServiceWorker.js`, served with no-cache): pages always from the
+  network; when that fails, `/offline.html` ("You're offline", the saved language). It caches only that page and its
+  icon: **never API responses or pages**. `public/offline.html` is generated from `offline.*` by
+  `scripts/make-offline-page.mjs` (predev/prebuild; gitignored).
+- `e2e/pwa.spec.mjs` runs Chrome's own install check (`Page.getInstallabilityErrors`, a non-incognito profile).
+  Real phones need the https site: Android Chrome "Install app"; iPhone Safari Share → "Add to Home Screen".
 
 ## Phase 7 launch checklist
 

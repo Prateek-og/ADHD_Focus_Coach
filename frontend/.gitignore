@@ -50,3 +50,5 @@ next-env.d.ts
 
 # Rive runtime, copied from node_modules by scripts/copy-rive-wasm.mjs
 /public/rive/
+# The offline page, made from the locale files by scripts/make-offline-page.mjs
+/public/offline.html

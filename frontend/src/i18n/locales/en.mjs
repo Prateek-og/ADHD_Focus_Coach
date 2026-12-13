@@ -526,5 +526,9 @@ const en = {
   'data.deleting': 'Deleting…',
   'data.deleteFailed': 'The account could not be deleted. Please try again.',
   'login.deleted': 'Your account has been deleted.',
+  // ── Offline page (public/offline.html, made by scripts/make-offline-page.mjs) ──
+  'offline.title': 'You’re offline',
+  'offline.body': 'Focus Buddy needs the internet. Check the Wi-Fi or mobile data, then try again.',
+  'offline.retry': 'Try again',
 };
 export default en;

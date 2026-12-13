@@ -91,8 +91,8 @@ test('the old drawn Buddy and the old companions are gone', () => {
 
 test('the Rive runtime is served by the app, copied from node_modules before dev and build', () => {
   const pkg = JSON.parse(read('../package.json'));
-  assert.equal(pkg.scripts.predev, 'node scripts/copy-rive-wasm.mjs');
-  assert.equal(pkg.scripts.prebuild, 'node scripts/copy-rive-wasm.mjs');
+  assert.match(pkg.scripts.predev, /^node scripts\/copy-rive-wasm\.mjs( &&|$)/);
+  assert.match(pkg.scripts.prebuild, /^node scripts\/copy-rive-wasm\.mjs( &&|$)/);
   assert.match(read('../.gitignore'), /^\/public\/rive\/$/m);
   assert.match(read('../scripts/copy-rive-wasm.mjs'), /@rive-app\/canvas/);
 });

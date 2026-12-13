@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "predev": "node scripts/copy-rive-wasm.mjs",
+    "predev": "node scripts/copy-rive-wasm.mjs && node scripts/make-offline-page.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/copy-rive-wasm.mjs",
+    "prebuild": "node scripts/copy-rive-wasm.mjs && node scripts/make-offline-page.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

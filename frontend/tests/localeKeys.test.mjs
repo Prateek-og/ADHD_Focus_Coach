@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 import en from '../src/i18n/locales/en.mjs';
 
 const SRC = fileURLToPath(new URL('../src', import.meta.url));
+// Pages made at build time from the locale files (public/offline.html).
+const BUILT = ['../scripts/make-offline-page.mjs'].map((p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8'));
 
 function sources(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((f) => {
@@ -20,7 +22,7 @@ function sources(dir) {
 }
 
 test('every locale key is used by the app', () => {
-  const code = sources(SRC).join('\n');
+  const code = [...sources(SRC), ...BUILT].join('\n');
   const prefixes = [
     ...[...code.matchAll(/[`'"]([a-zA-Z0-9_.]+\.)\$\{/g)].map((m) => m[1]),
     ...[...code.matchAll(/[`'"]([a-zA-Z0-9_.]+\.)[`'"]\s*\+/g)].map((m) => m[1]),

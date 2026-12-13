@@ -12,6 +12,16 @@ const nextConfig = {
   experimental: { agentUpgrade: false },
   // The dashboard's Child screen replaced the old /child page. Other query
   // values are kept, so /child?add=1 still opens the add-child form.
+  // The service worker is fetched fresh every time, so a new one is picked up at once.
+  async headers() {
+    return [{
+      source: '/sw.js',
+      headers: [
+        { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+        { key: 'Content-Type', value: 'application/javascript; charset=utf-8' },
+      ],
+    }];
+  },
   async redirects() {
     return [{ source: '/child', destination: '/?screen=child', permanent: false }];
   },
