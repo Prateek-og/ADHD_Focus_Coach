@@ -6,7 +6,7 @@ import { useEffect, useState, useRef, Suspense } from "react";
 import { loginAction, AFTER_SIGN_UP_URL, AFTER_SIGN_IN_URL, SIGN_UP_URL, SIGN_IN_URL } from "@/lib/authFlow";
 import { onboardUser, getMe, giveConsent } from "@/lib/api";
 import { rememberSignupConsent, takeSignupConsent } from "@/lib/privacy";
-import { hasPinReset, takePendingTicket } from "@/lib/accountSwitch";
+import { hasPendingTicket, hasPinReset, takePendingTicket } from "@/lib/accountSwitch";
 import { useT, setLanguage } from "@/i18n";
 import LanguageSwitch from "@/i18n/LanguageSwitch";
 import Buddy, { MOOD } from "@/components/buddy/Buddy";
@@ -42,6 +42,13 @@ function LoginContent({ defaultMode = "login" }) {
     setAuthMode(urlMode === "signup" ? "signup" : "login");
   }, [urlMode]);
   const ticketTriedRef = useRef(false);
+  // An account switch (the child's Lock screen → the caregiver's PIN): from the moment the page knows
+  // about the ticket until the app opens, only a short "Switching account…" screen shows, never the
+  // sign-in page or Clerk's form. Read once Clerk has loaded (client only, so no hydration mismatch);
+  // the effect below takes the ticket and sets `switching` in one step.
+  const [switching, setSwitching] = useState(false);
+  const pendingSwitch = switching || (isLoaded && !isSignedIn && typeof window !== "undefined"
+    && hasPendingTicket(window.sessionStorage));
 
   // Account switch on a shared device: the previous account stored a
   // single-use ticket from the backend and signed out. Sign in with it.
@@ -50,27 +57,22 @@ function LoginContent({ defaultMode = "login" }) {
     ticketTriedRef.current = true;
     const pending = takePendingTicket(window.sessionStorage);
     if (!pending) return;
+    setSwitching(true);
+    const failed = (...why) => {
+      console.error("Account switch failed:", ...why);
+      setSwitching(false); // the normal sign-in page, with the reason
+      setStatus("");
+      setError(t("login.switchFailed"));
+    };
     (async () => {
       setStatus(t("login.switching"));
       const { error: ticketError } = await signIn.ticket({ ticket: pending.ticket });
-      if (ticketError) {
-        console.error("Account switch failed:", ticketError.message || ticketError.code);
-        setStatus("");
-        setError(t("login.switchFailed"));
-        return;
-      }
-      if (signIn.status === "complete") {
-        const { error: finalizeError } = await signIn.finalize();
-        if (finalizeError) {
-          console.error("Account switch failed:", finalizeError.message);
-          setStatus("");
-          setError(t("login.switchFailed"));
-        }
-      } else {
-        console.error("Account switch failed, sign-in status:", signIn.status);
-        setStatus("");
-        setError(t("login.switchFailed"));
-      }
+      if (ticketError) return failed(ticketError.message || ticketError.code);
+      if (signIn.status !== "complete") return failed("sign-in status", signIn.status);
+      const { error: finalizeError } = await signIn.finalize();
+      if (finalizeError) return failed(finalizeError.message);
+      // Signed in: the sync below opens the app; this screen stays until then.
+      return undefined;
     })();
   }, [isLoaded, isSignedIn, signIn, t]);
 
@@ -163,6 +165,14 @@ function LoginContent({ defaultMode = "login" }) {
     return (
       <main className="status-page">
         <p className="status-text" role="status">{t("login.loading")}</p>
+      </main>
+    );
+  }
+  if (pendingSwitch && !error) { // any failure shows the normal page with the reason
+    return (
+      <main className="status-page" data-switching="true">
+        <Buddy mood={MOOD.wave} size={110} still />
+        <p className="status-text" role="status">{status || t("login.switching")}</p>
       </main>
     );
   }

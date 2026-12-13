@@ -13,11 +13,7 @@ export function savePendingTicket(storage, ticket, target, now = Date.now()) {
   storage.setItem(KEY, JSON.stringify({ ticket, target, at: now }));
 }
 
-/** Returns {ticket, target} once, or null if missing/expired/corrupt. Always clears it. */
-export function takePendingTicket(storage, now = Date.now()) {
-  let raw = null;
-  try { raw = storage.getItem(KEY); } catch { return null; }
-  try { storage.removeItem(KEY); } catch { /* ignore */ }
+function readTicket(raw, now) {
   if (!raw) return null;
   try {
     const v = JSON.parse(raw);
@@ -27,6 +23,23 @@ export function takePendingTicket(storage, now = Date.now()) {
   } catch {
     return null;
   }
+}
+
+/**
+ * True while a fresh ticket waits (leaves it in place). The sign-in page then shows only a short
+ * "Switching account…" screen, never its form: Clerk's form would share the sign-in attempt with the
+ * ticket and could leave the caregiver on the password form.
+ */
+export function hasPendingTicket(storage, now = Date.now()) {
+  try { return readTicket(storage.getItem(KEY), now) != null; } catch { return false; }
+}
+
+/** Returns {ticket, target} once, or null if missing/expired/corrupt. Always clears it. */
+export function takePendingTicket(storage, now = Date.now()) {
+  let raw = null;
+  try { raw = storage.getItem(KEY); } catch { return null; }
+  try { storage.removeItem(KEY); } catch { /* ignore */ }
+  return readTicket(raw, now);
 }
 
 /** The UI mode always follows the signed-in account's backend role. */

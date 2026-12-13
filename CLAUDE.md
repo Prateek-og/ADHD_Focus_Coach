@@ -86,8 +86,8 @@ npm run dev                                  # http://localhost:3000
 
 # Tests
 cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 706 passed
-cd frontend; npm test; npm run check:i18n                    # 217 passed; language check
-cd frontend; npm run test:e2e    # 38 browser tests (Playwright, about 20 minutes; screenshots in
+cd frontend; npm test; npm run check:i18n                    # 219 passed; language check
+cd frontend; npm run test:e2e    # 40 browser tests (Playwright, about 20 minutes; screenshots in
                                  # e2e/screenshots/, not committed); needs both servers running. Run it from
                                  # PowerShell: from Git Bash the browser fails to start ("spawn UNKNOWN").
 # Browser tests sign in with Clerk's testing support (@clerk/testing: Testing Token + sign-in ticket,
@@ -153,7 +153,11 @@ down: reset a child's in the Grown-up area (Settings), the caregiver's in the Cl
   (decided 2026-12-13): "Lock and exit" first asks for a 4-digit PIN, and `POST /children/{id}/sign-in-ticket`
   answers 409 without one. "Forgot PIN?" on the Lock screen signs the child out; after the password
   sign-in the Grown-up area asks for a new PIN (`markPinReset` in `src/lib/accountSwitch.js`, this tab only,
-  15 minutes). **The PIN is exactly 4 digits (0-9) everywhere** (decided 2026-12-13); the Lock screen
+  15 minutes). **Switching back never shows the sign-in form** (fixed 2026-12-13): while a switch ticket waits or is
+  used, `/login` shows only "Switching account…" (`hasPendingTicket`), never its page or Clerk's `<SignIn>` (which shared
+  the sign-in attempt with the ticket), and sign-out goes straight to `/login` (`signOut({ redirectUrl })`; Clerk opened
+  `/` first otherwise). `e2e/switch-back.spec.mjs` checks child → PIN → grown-ups, also after a reload in child mode.
+  **The PIN is exactly 4 digits (0-9) everywhere** (decided 2026-12-13); the Lock screen
   ("Caregiver PIN") checks it by itself after the 4th digit and fits the window without scrolling. Hashes since
   then start with `scrypt4$`; an older `scrypt$` PIN may be longer and counts as "old" (`needs_new` in
   `GET /auth/caregiver-pin`): the next switch asks for a new one, and an old PIN that is 4 digits still unlocks

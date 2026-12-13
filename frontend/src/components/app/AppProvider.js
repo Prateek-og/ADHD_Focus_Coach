@@ -231,7 +231,8 @@ export default function AppProvider({ children }) {
   /** Sign this device out and go to `url` (/login signs in with a waiting ticket). */
   const signOutTo = useCallback(async (url) => {
     try { localStorage.removeItem(SESSION_KEY); } catch { /* private mode */ }
-    try { await signOut(); } catch (err) { console.warn('Sign-out failed:', err?.message || err); }
+    // Straight to `url`: without a redirect Clerk first opens "/" (its default after sign-out).
+    try { await signOut({ redirectUrl: url }); } catch (err) { console.warn('Sign-out failed:', err?.message || err); }
     router.replace(url);
   }, [signOut, router]);
 
