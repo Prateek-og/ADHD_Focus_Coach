@@ -1,22 +1,24 @@
 'use client';
 /**
- * Sounds for the child's screens (rules in src/lib/sounds.js). Caregivers hear
- * nothing. A tap on a button plays its data-sound (or the soft tap); screens
- * call play() for the moments that are not taps (task done, "Still there?",
- * a break running out, new points). Mute is saved per child on the API.
+ * Sounds for the child's screens (rules in src/lib/sounds.js). A tap on a button
+ * plays its data-sound (or the soft tap); screens call play() for the moments that
+ * are not taps (task done, "Still there?", a break running out, new points). Mute
+ * is saved per child on the API. Caregivers hear only the soft tap on buttons, once
+ * they turn it on in Settings (users.tap_sound, off by default); never on page load.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '@/components/app/AppProvider';
 import { setSound } from '@/lib/api';
 import { SPARKLE_DELAY_MS, createPlayer, createSoundEngine, pointsSound, soundForTap } from '@/lib/sounds';
 
-const SoundContext = createContext({ on: false, active: false, saving: false, failed: false, toggle: () => {}, play: () => 'silent', setFocusRunning: () => {} });
+const SoundContext = createContext({ on: false, active: false, saving: false, failed: false, toggle: () => {}, play: () => 'silent', setFocusRunning: () => {}, tapNow: () => {} });
 
 export const useSound = () => useContext(SoundContext);
 
 export default function SoundProvider({ children }) {
   const app = useApp();
-  const active = app.role === 'child' && Boolean(app.child?.id);
+  const active = app.role === 'child' && Boolean(app.child?.id); // the child's sounds
+  const grownTaps = app.role === 'caregiver' && app.tapSound === true; // the caregiver's taps
   const childId = app.child?.id ?? null;
   const savedOn = app.child?.sound_on !== false; // on by default
   const engine = useRef(null);
@@ -29,14 +31,15 @@ export default function SoundProvider({ children }) {
 
   // The saved choice, whenever another child signs in or it is loaded again.
   useEffect(() => { setOn(savedOn); }, [childId, savedOn]);
-  useEffect(() => { engine.current.setOn(active && on); }, [active, on]);
+  useEffect(() => { engine.current.setOn(active ? on : grownTaps); }, [active, on, grownTaps]);
 
   // Browser autoplay rules: nothing before the first tap or key press.
+  const listening = active || grownTaps;
   useEffect(() => {
-    if (!active) return undefined;
+    if (!listening) return undefined;
     const unlock = () => engine.current.unlock();
     const tap = (e) => {
-      const name = soundForTap(e.target);
+      const name = soundForTap(e.target, { grownUp: !active });
       if (name) engine.current.play(name, { fromTap: true });
     };
     document.addEventListener('pointerdown', unlock, true);
@@ -47,7 +50,7 @@ export default function SoundProvider({ children }) {
       document.removeEventListener('keydown', unlock, true);
       document.removeEventListener('click', tap, true);
     };
-  }, [active]);
+  }, [listening, active]);
 
   // New points: a sparkle after the jingle (it waits if the focus timer runs).
   const lastPoints = useRef(null);
@@ -62,6 +65,15 @@ export default function SoundProvider({ children }) {
 
   const play = useCallback((name, opts) => engine.current.play(name, opts), []);
   const setFocusRunning = useCallback((running) => engine.current.setFocusRunning(running), []);
+  /**
+   * The caregiver just turned the tap sound on: a soft tap says so. Called from that button's
+   * click (a tap, so the browser allows sound), which no listener saw while the sound was off.
+   */
+  const tapNow = useCallback(() => {
+    engine.current.unlock();
+    engine.current.setOn(true);
+    engine.current.play('tap', { fromTap: true });
+  }, []);
 
   const toggle = useCallback(async () => {
     if (!childId || saving) return;
@@ -82,7 +94,7 @@ export default function SoundProvider({ children }) {
     }
   }, [app.getToken, childId, on, saving]);
 
-  const value = useMemo(() => ({ on: active && on, active, saving, failed, toggle, play, setFocusRunning }),
-    [active, on, saving, failed, toggle, play, setFocusRunning]);
+  const value = useMemo(() => ({ on: active && on, active, saving, failed, toggle, play, setFocusRunning, tapNow }),
+    [active, on, saving, failed, toggle, play, setFocusRunning, tapNow]);
   return <SoundContext.Provider value={value}>{children}</SoundContext.Provider>;
 }

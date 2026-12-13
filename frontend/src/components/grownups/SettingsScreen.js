@@ -12,6 +12,7 @@ import { useGrown } from './GrownData';
 import { Field, ErrorLine, PinDialog, ResetPasswordDialog, CredentialsDialog, ConfirmDialog } from './GrownDialogs';
 import { Card, LanguageButtons, Announcer, useSay, AddChildFlow } from './GrownParts';
 import { savedText, useMyLanguage } from './MyLanguage';
+import TapSoundCard from './TapSoundCard';
 import DataCard from './DataCard';
 import AlertsCard from './AlertsCard';
 
@@ -206,6 +207,7 @@ export default function SettingsScreen() {
           {app.child && <SignInCard />}
           <PinCard say={say} />
           <MyLanguageCard say={say} />
+          <TapSoundCard />
           <AlertsCard />
           <DataCard />
           <AccountCard />

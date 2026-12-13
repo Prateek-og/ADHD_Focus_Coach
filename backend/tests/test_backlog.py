@@ -111,12 +111,32 @@ def test_read_all_and_other_users_notifications(client: TestClient, caregiver: U
 def test_caregiver_saves_own_language(client: TestClient, caregiver: User, child_user: User, child: Child):
     h = make_auth_header(caregiver.clerk_user_id)
     assert client.get("/auth/me", headers=h).json()["language"] == "en"
-    assert client.patch("/auth/me", json={"language": "hi"}, headers=h).json() == {"language": "hi"}
+    assert client.patch("/auth/me", json={"language": "hi"}, headers=h).json() == {"language": "hi", "tap_sound": False}
     assert client.get("/auth/me", headers=h).json()["language"] == "hi"
     assert client.patch("/auth/me", json={"language": "fr"}, headers=h).status_code == 422
     ch = make_auth_header(child_user.clerk_user_id)
     assert client.patch("/auth/me", json={"language": "hi"}, headers=ch).status_code == 403
 
+
+
+def test_caregiver_tap_sound_is_off_by_default_and_saved(client: TestClient, caregiver: User, child_user: User, child: Child):
+    h = make_auth_header(caregiver.clerk_user_id)
+    assert client.get("/auth/me", headers=h).json()["tap_sound"] is False  # off by default
+    # Only the field given changes: the language stays.
+    assert client.patch("/auth/me", json={"tap_sound": True}, headers=h).json() == {"language": "en", "tap_sound": True}
+    me = client.get("/auth/me", headers=h).json()
+    assert me["tap_sound"] is True and me["language"] == "en"
+    assert client.patch("/auth/me", json={"language": "hi"}, headers=h).json() == {"language": "hi", "tap_sound": True}
+    assert client.patch("/auth/me", json={"tap_sound": False}, headers=h).json()["tap_sound"] is False
+    # Nothing to change, or not a yes/no: refused.
+    assert client.patch("/auth/me", json={}, headers=h).status_code == 422
+    assert client.patch("/auth/me", json={"tap_sound": "loud"}, headers=h).status_code == 422
+    # A child has its own sound setting (children.sound_on), not this one.
+    ch = make_auth_header(child_user.clerk_user_id)
+    assert "tap_sound" not in client.get("/auth/me", headers=ch).json()
+    assert client.patch("/auth/me", json={"tap_sound": True}, headers=ch).status_code == 403
+    # It is part of the data export.
+    assert client.get("/auth/me/export", headers=h).json()["account"]["tap_sound"] is False
 
 # ---------------------------------------------------------------- one feedback per task
 

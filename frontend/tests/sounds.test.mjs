@@ -89,6 +89,45 @@ test('a tap plays its button\'s data-sound, else the soft tap; disabled or plain
   assert.equal(soundForTap(null), null);
 });
 
+test('in the grown-up area every tap is the soft tap; silent buttons and plain text stay silent', () => {
+  const grownUp = { grownUp: true };
+  assert.equal(soundForTap(el({}, { tag: 'button' }), grownUp), 'tap');
+  assert.equal(soundForTap(el({}, { tag: 'a' }), grownUp), 'tap');
+  assert.equal(soundForTap(el({ 'data-sound': 'step' }, { tag: 'button' }), grownUp), 'tap'); // never the child's sounds
+  assert.equal(soundForTap(el({ 'data-sound': 'none' }, { tag: 'button' }), grownUp), null);
+  assert.equal(soundForTap(el({}, { tag: 'button', disabled: true }), grownUp), null);
+  assert.equal(soundForTap(el({}, { tag: 'p' }), grownUp), null);
+});
+
+test('the caregiver\'s tap sound: off by default, saved per caregiver, nothing before the first tap', () => {
+  // Off until turned on: the engine stays silent even after a tap.
+  const off = createSoundEngine({ play: () => true });
+  off.setOn(false);
+  off.unlock();
+  assert.equal(off.play('tap', { fromTap: true }), 'silent');
+  // On but not yet tapped (page load): silent.
+  const played = [];
+  const on = createSoundEngine({ play: (n) => { played.push(n); return true; } });
+  on.setOn(true);
+  assert.equal(on.play('tap', { fromTap: true }), 'silent');
+  on.unlock();
+  assert.equal(on.play('tap', { fromTap: true }), 'played');
+  assert.deepEqual(played, ['tap']);
+
+  const provider = read('../src/components/sound/SoundProvider.js');
+  assert.match(provider, /app\.role === 'caregiver' && app\.tapSound === true/);
+  assert.match(provider, /engine\.current\.setOn\(active \? on : grownTaps\)/);
+  assert.match(provider, /soundForTap\(e\.target, \{ grownUp: !active \}\)/);
+  assert.match(read('../src/components/app/AppProvider.js'), /tapSound: me\?\.tap_sound === true/);
+  const card = read('../src/components/grownups/TapSoundCard.js');
+  assert.match(card, /await updateMe\(app\.getToken, \{ tap_sound: next \}\)/);
+  assert.match(card, /app\.setTapSound\(!next\)/); // a failed save puts it back
+  assert.match(card, /data-sound="none" onClick=\{\(\) => change\(false\)\}/); // turning off is silent
+  assert.match(read('../src/components/grownups/SettingsScreen.js'), /<TapSoundCard \/>/);
+  assert.equal(en['tapSound.title'], 'Button sounds');
+  assert.equal(hi['tapSound.turnOn'], 'आवाज़ चालू करें'); // आप for the caregiver
+});
+
 // ── The player: a file that fails is skipped silently ──
 function fakeAudio({ fail = false, reject = false, throws = false } = {}) {
   const made = [];

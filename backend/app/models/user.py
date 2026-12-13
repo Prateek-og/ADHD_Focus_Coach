@@ -1,7 +1,7 @@
 from datetime import datetime
 import enum
 
-from sqlalchemy import DateTime, Enum, Integer, String, text
+from sqlalchemy import Boolean, DateTime, Enum, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -49,3 +49,8 @@ class User(Base):
     # The caregiver's agreement to the privacy notice (app/core/privacy.py): when, and which version.
     consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     consent_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    # The caregiver's own soft tap sound on buttons in the grown-up area (off by default).
+    # A child's sounds are children.sound_on.
+    tap_sound: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )

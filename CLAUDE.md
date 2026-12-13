@@ -85,9 +85,9 @@ npm install                                  # first time only
 npm run dev                                  # http://localhost:3000
 
 # Tests
-cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 705 passed
-cd frontend; npm test; npm run check:i18n                    # 215 passed; language check
-cd frontend; npm run test:e2e    # 37 browser tests (Playwright, about 20 minutes; screenshots in
+cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 706 passed
+cd frontend; npm test; npm run check:i18n                    # 217 passed; language check
+cd frontend; npm run test:e2e    # 38 browser tests (Playwright, about 20 minutes; screenshots in
                                  # e2e/screenshots/, not committed); needs both servers running. Run it from
                                  # PowerShell: from Git Bash the browser fails to start ("spawn UNKNOWN").
 # Browser tests sign in with Clerk's testing support (@clerk/testing: Testing Token + sign-in ticket,
@@ -221,6 +221,10 @@ moved to the API once and then removed.
 - **Mute:** `SoundToggle` on Today, Focus and Done. Saved per child: `children.sound_on` (migration
   `b2c3d4e5f6a8`, on by default), `GET/PUT /children/{id}/sound` (the child or their caregiver), also in
   `/auth/me` and `GET /children`. A failed save puts the button back and says so.
+- **Caregivers:** only the soft tap on buttons and links in the grown-up area, and only once turned on in
+  Settings → "Button sounds" (`TapSoundCard`): `users.tap_sound` (migration `e5f6a7b8c9d1`, **off by default**,
+  saved per caregiver), in `/auth/me`, saved with `PATCH /auth/me {tap_sound}`. Turning it on plays one tap; turning
+  it off is silent. Same autoplay rule: nothing before the first tap, so never on page load (`e2e/grown-sounds.spec.mjs`).
 
 ## Phase 6: launch must-haves (2026-12-13)
 
@@ -267,7 +271,7 @@ moved to the API once and then removed.
 
 ### 6.4 Production readiness
 
-Details, the secret-scan result, the env variables for Render and Vercel and the 17 migrations of the first
+Details, the secret-scan result, the env variables for Render and Vercel and the 18 migrations of the first
 deploy: `docs/production.md`. In short: no secrets in the git history (gitleaks + a `git grep` pass; only the
 public Clerk `pk_test_` key and placeholders). Dev-only pages are `page.dev.js` (only `next dev` knows the
 extension), so `/dev/buddy` is not in production builds. The API has `create_app(settings)`: no docs routes outside

@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from app.models.user import UserRole
 
@@ -28,9 +28,17 @@ class UserResponse(BaseModel):
 
 
 class MeUpdate(BaseModel):
-    """The caregiver's own app language. A child's language is set by the caregiver."""
+    """The caregiver's own settings: app language and the tap sound in the grown-up area.
+    A child's language and sounds are set on the child."""
 
-    language: Literal["en", "hi"]
+    language: Literal["en", "hi"] | None = None
+    tap_sound: bool | None = None
+
+    @model_validator(mode="after")
+    def _something(self):
+        if self.language is None and self.tap_sound is None:
+            raise ValueError("Give language or tap_sound.")
+        return self
 
 
 class CaregiverPinSet(BaseModel):

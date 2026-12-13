@@ -4,7 +4,9 @@
  *
  * Rules, all here so they can be tested without a browser:
  * - Off when the child has muted them (saved per child on the API, on by default).
- * - Nothing before the child's first tap or key press (browser autoplay rules).
+ * - Caregivers hear only the soft tap on buttons in the grown-up area, and only after
+ *   turning it on in Settings (users.tap_sound, saved per caregiver, off by default).
+ * - Nothing before the first tap or key press (browser autoplay rules), so never on page load.
  * - While the focus timer runs, nothing plays on its own: only direct feedback to
  *   the child's own taps, and the "Still there?" ping. A sparkle for new points
  *   waits until the timer stops.
@@ -50,9 +52,15 @@ export function decide(name, { on, unlocked, focusRunning, fromTap = false, late
 
 /**
  * The sound a tap on `target` plays: the closest `data-sound` ("none" for
- * silence), else the soft tap for a button or link, else nothing.
+ * silence), else the soft tap for a button or link, else nothing. In the
+ * grown-up area (`grownUp`) any sound is the soft tap.
  */
-export function soundForTap(target) {
+export function soundForTap(target, { grownUp = false } = {}) {
+  const name = childSoundForTap(target);
+  return grownUp && name ? SOUND_FOR.buttonTap : name;
+}
+
+function childSoundForTap(target) {
   const marked = target?.closest?.('[data-sound]');
   const control = target?.closest?.('button, a[href], [role="button"], [role="switch"]');
   if (control && (control.disabled || control.getAttribute?.('aria-disabled') === 'true')) return null;
