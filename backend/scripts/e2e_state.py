@@ -12,6 +12,7 @@ Helper for the browser tests in frontend/e2e/ (local database only).
   cleanup      --snapshot FILE --tasks 1,2 --since ISO: removes the tests' own rows for good
                (their tasks, steps, feedback, alerts, memories, notifications, line packs, read
                marks made since the snapshot) and puts every saved row back exactly as it was.
+  ai-left --child ID --kind K: read only, today's AI use of that kind and whether any is left
   account-rows --clerk-ids A,B --child ID: read only, how many rows of a deleted account are left
   remove-child --child ID: removes a throwaway test child for good, with its login user and
                every row that points at them. Only a child whose name starts with
@@ -228,6 +229,17 @@ def account_rows(clerk_ids: list[str], child_id: int) -> dict:
         }
 
 
+def ai_left(child_id: int, kind: str) -> dict:
+    """Read only: whether the child has AI calls of this kind left today (app/services/ai_budget.py)."""
+    from sqlalchemy.orm import Session
+
+    from app.services import ai_budget
+
+    with Session(_engine()) as db:
+        return {"used": ai_budget.used_today(db, child_id, kind), "limit": ai_budget.daily_limit(kind),
+                "left": ai_budget.has_left(db, child_id, kind)}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -241,6 +253,9 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--since", required=True)
     r = sub.add_parser("remove-child")
     r.add_argument("--child", required=True, type=int)
+    b = sub.add_parser("ai-left")
+    b.add_argument("--child", required=True, type=int)
+    b.add_argument("--kind", required=True)
     a = sub.add_parser("account-rows")
     a.add_argument("--clerk-ids", required=True)
     a.add_argument("--child", required=True, type=int)
@@ -252,6 +267,8 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.buffer.write(json.dumps(out, ensure_ascii=False).encode("utf-8"))
     elif args.cmd == "snapshot":
         snapshot(_ids(args.children), args.out)
+    elif args.cmd == "ai-left":
+        print(json.dumps(ai_left(args.child, args.kind)))
     elif args.cmd == "account-rows":
         print(json.dumps(account_rows([v for v in args.clerk_ids.split(",") if v], args.child)))
     elif args.cmd == "remove-child":

@@ -191,9 +191,11 @@ for (const lang of ['en', 'hi']) {
     await page.goto(`/focus/${t1.id}`);
     const pack = await (await packAnswer).json();
     expect(pack.language).toBe(lang);
-    // Once the task's safety check has passed, the lines come from Gemini (else the fixed ones).
-    if (S.checked) expect(pack.source, 'Buddy\'s lines from Gemini').toBe('ai');
-    note(`line pack (${lang})`, `source ${pack.source}`);
+    // Once the task's safety check has passed, the lines come from Gemini (else the fixed ones),
+    // unless the child's daily AI budget for line packs is used up (repeated runs on one day).
+    const budget = JSON.parse(e2eState(['ai-left', '--child', String(kid.id), '--kind', 'buddy_lines']));
+    if (S.checked && (budget.left || pack.source === 'ai')) expect(pack.source, 'Buddy\'s lines from Gemini').toBe('ai');
+    note(`line pack (${lang})`, `source ${pack.source}${budget.left ? '' : ` (daily budget used: ${budget.used}/${budget.limit})`}`);
     const lines = (moment) => pack.lines[moment].map((l) => l.text);
     const bubble = page.locator('.focus-buddy .bubble');
     const showsOneOf = async (moment) => expect.poll(async () => lines(moment).includes((await bubble.innerText()).trim()),

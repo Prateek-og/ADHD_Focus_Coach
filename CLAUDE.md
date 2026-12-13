@@ -82,7 +82,7 @@ npm run dev                                  # http://localhost:3000
 # Tests
 cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 705 passed
 cd frontend; npm test; npm run check:i18n                    # 214 passed; language check
-cd frontend; npm run test:e2e    # 33 browser tests (Playwright, about 13 minutes; screenshots in
+cd frontend; npm run test:e2e    # 36 browser tests (Playwright, about 14 minutes; screenshots in
                                  # e2e/screenshots/, not committed); needs both servers running. Run it from
                                  # PowerShell: from Git Bash the browser fails to start ("spawn UNKNOWN").
 # Browser tests sign in with Clerk's testing support (@clerk/testing: Testing Token + sign-in ticket,
@@ -269,6 +269,13 @@ extension), so `/dev/buddy` is not in production builds. The API has `create_app
 development, optional `ALLOWED_HOSTS`, CORS from `FRONTEND_URL` only, start-up warnings for risky production
 settings (`settings.production_warnings()`). The Docker image defaults to `APP_ENV=production` and runs
 `alembic upgrade head &&` before uvicorn.
+
+### 6.5 Phone-size pass
+
+`e2e/phone.spec.mjs`: at 390 x 844 the child screens (Today, Focus, Done, Me, Market; English and Hindi child)
+and the caregiver's (Overview, Tasks, Settings, the notice; both languages, put back afterwards) must not scroll
+sideways; a failure names the element that sticks out. On phones the notice link is in Settings → Your data
+(the phone top bar has no room for it).
 
 ## Phase 7 launch checklist
 
