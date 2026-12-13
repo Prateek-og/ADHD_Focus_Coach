@@ -278,6 +278,3 @@ Setup / repo
 23. The four .riv files from the kit play Rive's black "RIVE" watermark for about 2 to 3.5 s on every load
     before the buddy shows (and before a `wave` cue can play). Not hidden by the app. Needs a re-export without
     the watermark before launch.
-24. Me → Rewards are earned by points only (`REWARDS` in `src/lib/closet.js`: 150 points = "3 day streak",
-    300 = "Ten tasks"), so a child can see them earned without the streak or the ten tasks. Found in Phase 5a,
-    not changed.

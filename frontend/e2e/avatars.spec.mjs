@@ -314,6 +314,8 @@ test.describe('throwaway child', () => {
     await shot(page, 'market-0-points');
     await page.goto('/me');
     await expect(page.locator('.closet-btn')).toHaveCount(2); // cap and bow tie
+    await expect(page.locator('.reward[data-reward="firstStep"]')).toHaveAttribute('data-earned', 'false');
+    await expect(page.locator('.reward[data-reward="firstStep"] .pill')).toHaveText(L('me.reward.todo.firstStep'));
     await expect(page.locator('.closet-more')).toBeVisible();
 
     await finishTask(page, T.tasks[0]); // 150 points
@@ -346,6 +348,15 @@ test.describe('throwaway child', () => {
 
     // Me: the same look on the closet buttons and on Buddy; the bow tie takes the scarf off there too.
     await page.goto('/me');
+    // Rewards count what they say: 300 points, but a 1-day streak and 3 finished tasks.
+    const summary = (await api(page, 'GET', '/progress/summary')).json;
+    expect([summary.points, summary.tasks_completed, summary.current_streak]).toEqual([300, 3, 1]);
+    const rewardPill = (id) => page.locator(`.reward[data-reward="${id}"] .pill`);
+    await expect(page.locator('.reward[data-earned="true"]')).toHaveCount(1);
+    await expect(page.locator('.reward[data-reward="firstStep"]')).toHaveAttribute('data-earned', 'true');
+    await expect(rewardPill('streak3')).toHaveText(L('me.reward.todo.days', { have: summary.longest_streak, goal: 3 }));
+    await expect(rewardPill('tenTasks')).toHaveText(L('me.reward.todo.tasks', { have: 3, goal: 10 }));
+    await expect(rewardPill('helper')).toHaveText(L('me.points', { n: 500 }));
     const pressed = page.locator('.closet-btn[aria-pressed="true"]');
     await expect(pressed).toHaveCount(3);
     await expect(page.locator('.me-buddy .buddy-figure')).toHaveAttribute('data-wearing', 'cap,glasses,scarf');

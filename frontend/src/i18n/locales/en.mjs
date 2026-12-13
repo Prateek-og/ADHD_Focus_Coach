@@ -295,6 +295,9 @@ const en = {
   'me.badge.streak3': '3 day streak',
   'me.badge.tenTasks': 'Ten tasks',
   'me.badge.helper': 'Helper',
+  'me.reward.todo.firstStep': 'Finish a step',
+  'me.reward.todo.days': '{have} of {goal} days',
+  'me.reward.todo.tasks': '{have} of {goal} tasks',
 
   // Phase 3: Market
   'market.sub': 'Things for your buddy unlock as your points grow',

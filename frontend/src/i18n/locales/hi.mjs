@@ -295,6 +295,9 @@ const hi = {
   'me.badge.streak3': 'लगातार 3 दिन',
   'me.badge.tenTasks': 'दस काम',
   'me.badge.helper': 'मददगार',
+  'me.reward.todo.firstStep': 'एक कदम पूरा करो',
+  'me.reward.todo.days': '{goal} में से {have} दिन',
+  'me.reward.todo.tasks': '{goal} में से {have} काम',
 
   // Phase 3: Market
   'market.sub': 'अंक बढ़ने के साथ तुम्हारे साथी के लिए नई चीज़ें खुलती हैं',

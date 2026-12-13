@@ -12,7 +12,7 @@ import Buddy, { MOOD } from '@/components/buddy/Buddy';
 import { PointsPill, StreakCard } from '@/components/ui/bits';
 import { useWide } from '@/lib/useMedia';
 import { useAvatar, wornLook } from '@/lib/avatar';
-import { REWARDS } from '@/lib/closet';
+import { REWARDS, rewardState } from '@/lib/closet';
 import Closet from './Closet';
 import BuddyPicker from './BuddyPicker';
 
@@ -35,20 +35,28 @@ function PointsCard({ points }) {
   );
 }
 
-function Rewards({ points }) {
+/** What is still to do for a reward, in the reward's own unit. */
+function rewardTodo(t, r, s) {
+  if (r.counts === 'points') return pointsText(t, r.goal);
+  if (r.counts === 'steps') return t('me.reward.todo.firstStep');
+  return t(`me.reward.todo.${r.counts}`, { have: s.have, goal: s.goal });
+}
+
+function Rewards({ summary }) {
   const t = useT();
   return (
     <section className="me-card" aria-labelledby="rewards-title">
       <h2 className="h-section" id="rewards-title">{t('me.rewards')}</h2>
       <ul className="rewards">
         {REWARDS.map((r) => {
-          const got = points >= r.points;
+          const s = rewardState(r, summary);
+          const got = s.got;
           return (
-            <li key={r.key} className={`reward${got ? ' reward--got' : ''}`}>
+            <li key={r.key} className={`reward${got ? ' reward--got' : ''}`} data-reward={r.id} data-earned={got}>
               <span className="tile tile--44 reward-tile"><Icon name={r.icon} size={22} /></span>
               <span className="grow">{t(r.key)}</span>
               <span className={`pill pill--sm ${got ? 'pill--done' : 'pill--later'}`}>
-                {got ? <><Icon name="check" size={16} />{t('me.rewardEarned')}</> : pointsText(t, r.points)}
+                {got ? <><Icon name="check" size={16} />{t('me.rewardEarned')}</> : rewardTodo(t, r, s)}
               </span>
             </li>
           );
@@ -90,7 +98,7 @@ export default function MeScreen() {
               <PointsCard points={app.points} />
               <StreakCard streak={app.streak} />
             </div>
-            <Rewards points={app.points} />
+            <Rewards summary={app.summary} />
           </div>
         </div>
       </div>
@@ -111,7 +119,7 @@ export default function MeScreen() {
       </section>
       <BuddyPicker avatar={avatar} />
       <Closet avatar={avatar} points={app.points} levels={app.unlockLevels} />
-      <Rewards points={app.points} />
+      <Rewards summary={app.summary} />
       <Link href="/lock" className="cta cta-secondary cta--56">
         <Icon name="lock" size={22} />{t('nav.grownups')}
       </Link>

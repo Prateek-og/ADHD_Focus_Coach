@@ -34,10 +34,33 @@ export function marketItem(avatar, points, id, levels) {
   return { id, cost, state: wearing(avatar, id) ? 'wearing' : 'wear' };
 }
 
-/** The old Me screen's rewards: points milestones (kept from Phase 2). */
+/**
+ * The Me screen's rewards. Each is earned by what it says, counted by the API
+ * (GET /progress/summary): finished steps, streak days (the longest streak, so a
+ * streak reward stays earned), finished tasks, or points.
+ */
 export const REWARDS = [
-  { key: 'me.badge.firstStep', points: 50, icon: 'check' },
-  { key: 'me.badge.streak3', points: 150, icon: 'flame' },
-  { key: 'me.badge.tenTasks', points: 300, icon: 'star' },
-  { key: 'me.badge.helper', points: 500, icon: 'shield' },
+  { id: 'firstStep', key: 'me.badge.firstStep', counts: 'steps', goal: 1, icon: 'check' },
+  { id: 'streak3', key: 'me.badge.streak3', counts: 'days', goal: 3, icon: 'flame' },
+  { id: 'tenTasks', key: 'me.badge.tenTasks', counts: 'tasks', goal: 10, icon: 'star' },
+  { id: 'helper', key: 'me.badge.helper', counts: 'points', goal: 500, icon: 'shield' },
 ];
+
+const count = (n) => Math.max(0, Math.floor(Number(n) || 0));
+
+/** What the rewards count, from the progress summary. */
+export function rewardCounts(summary) {
+  const s = summary || {};
+  return {
+    steps: count(s.steps_completed),
+    days: Math.max(count(s.longest_streak), count(s.current_streak)),
+    tasks: count(s.tasks_completed),
+    points: count(s.points),
+  };
+}
+
+/** { got, have, goal } for one reward; `have` never shows more than the goal. */
+export function rewardState(reward, summary) {
+  const have = rewardCounts(summary)[reward.counts];
+  return { got: have >= reward.goal, have: Math.min(have, reward.goal), goal: reward.goal };
+}
