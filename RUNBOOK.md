@@ -1,4 +1,4 @@
-# Focus Buddy / ADHD Focus Coach — Runbook
+# Buddus / ADHD Focus Coach — Runbook
 
 Local development, verification, and hand-off notes for the completed
 end-to-end prototype (Phases 0–5).

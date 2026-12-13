@@ -7,7 +7,7 @@ locally and in production.** That covers task breakdown, "I'm stuck" help
 (simplify / split) and the safety check (NeMo Guardrails self-check rails).
 
 **The owner is aware of the under-18 clause in Gemini's terms** (quoted below)
-and made this decision knowing that Focus Buddy is a children's app.
+and made this decision knowing that Buddus is a children's app.
 
 **Model: `gemini-3.5-flash-lite`** (owner's decision, 2026-12-10, after the
 comparison below; `gemini-3.1-flash-lite` before that). It is set by

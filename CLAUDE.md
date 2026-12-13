@@ -1,4 +1,4 @@
-# Focus Buddy / ADHD Focus Coach
+# Buddus / ADHD Focus Coach
 
 A focus coach for children with ADHD. A caregiver creates a child profile and
 tasks. The child works through each task as small steps with a buddy avatar,
@@ -86,7 +86,7 @@ npm run dev                                  # http://localhost:3000
 
 # Tests
 cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 706 passed
-cd frontend; npm test; npm run check:i18n                    # 222 passed; language check
+cd frontend; npm test; npm run check:i18n                    # 223 passed; language check
 cd frontend; npm run test:e2e    # 40 browser tests (Playwright, about 20 minutes; screenshots in
                                  # e2e/screenshots/, not committed); needs both servers running. Run it from
                                  # PowerShell: from Git Bash the browser fails to start ("spawn UNKNOWN").
@@ -254,7 +254,7 @@ moved to the API once and then removed.
 
 ### 6.2 Installable app (PWA)
 
-- `src/app/manifest.js` (`/manifest.webmanifest`: "Focus Buddy", standalone, cream theme `#FFF8EC`), icons in
+- `src/app/manifest.js` (`/manifest.webmanifest`: "Buddus", standalone, cream theme `#FFF8EC`), icons in
   `public/icons/` (192, 512, maskable 512, apple-touch 180) made from the Buddy still. `layout.js` adds the iPhone
   Home Screen tags (`appleWebApp`, apple-touch-icon) and `themeColor`.
 - `public/sw.js` (registered by `components/app/ServiceWorker.js`, served with no-cache): pages always from the
@@ -271,7 +271,7 @@ moved to the API once and then removed.
   (FCM, Mozilla, Windows, Apple; `push_service.endpoint_allowed`); development also allows http://127.0.0.1 or
   localhost for the e2e fake.
 - `child_alerts.add_alert` (URGENT only) → `push_service.send_urgent_after_commit`: after the commit, a thread sends
-  the fixed text `notification_text.URGENT_PUSH` in the caregiver's language ("Focus Buddy: please open the app.
+  the fixed text `notification_text.URGENT_PUSH` in the caregiver's language ("Buddus: please open the app.
   There is an important note." / आप in Hindi), never the child's words or name. 404/410 removes the device at once,
   5 other failures in a row too. The in-app banner is unchanged.
 - Settings → "Urgent alerts on this device" (`AlertsCard`, `src/lib/push.js`): turn on/off per device. iPhone/iPad

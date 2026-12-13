@@ -82,7 +82,7 @@ def test_the_local_fake_push_service_is_allowed_in_development_only():
 def test_the_push_text_is_fixed_and_says_nothing_about_the_child():
     en = notification_text.urgent_push("en")
     assert f"{en['title']}: {en['body'][0].lower()}{en['body'][1:]}" == \
-        "Focus Buddy: please open the app. There is an important note."
+        "Buddus: please open the app. There is an important note."
     hi = notification_text.urgent_push("hi")
     assert hi["lang"] == "hi"
     text = hi["title"] + " " + hi["body"]

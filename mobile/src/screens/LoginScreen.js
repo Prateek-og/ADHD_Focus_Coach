@@ -17,7 +17,7 @@ export const LoginScreen = () => {
       <View style={styles.container}>
         <View style={styles.hero}>
           <View style={styles.avatarPlaceholder} />
-          <Text style={styles.title}>Focus Buddy</Text>
+          <Text style={styles.title}>Buddus</Text>
           <Text style={styles.subtitle}>Your personal coaching dog for getting things done.</Text>
         </View>
         

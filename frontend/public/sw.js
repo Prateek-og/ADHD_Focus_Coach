@@ -1,5 +1,5 @@
 /*
- * Focus Buddy service worker (Phase 6).
+ * Buddus service worker (Phase 6).
  * - Pages: always from the network; only when that fails (offline) the cached "You're offline"
  *   page (/offline.html, English and Hindi). Nothing else is cached: never API responses, never
  *   pages, never the child's data.
@@ -37,7 +37,7 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = {}; }
-  const title = data.title || 'Focus Buddy';
+  const title = data.title || 'Buddus';
   event.waitUntil(self.registration.showNotification(title, {
     body: data.body || '',
     icon: '/icons/icon-192.png',

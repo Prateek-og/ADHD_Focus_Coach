@@ -14,8 +14,8 @@ const pngSize = (path) => {
 
 test('the manifest makes the app installable: name, standalone, start page, theme and icons', () => {
   const m = manifest();
-  assert.equal(m.name, 'Focus Buddy');
-  assert.equal(m.short_name, 'Focus Buddy');
+  assert.equal(m.name, 'Buddus');
+  assert.equal(m.short_name, 'Buddus');
   assert.equal(m.display, 'standalone');
   assert.equal(m.start_url, '/');
   assert.equal(m.scope, '/');
@@ -61,4 +61,17 @@ test('the service worker is registered for the whole app, and iPhone gets its Ho
   assert.match(layout, /themeColor/);
   const reg = readFileSync(new URL('../src/components/app/ServiceWorker.js', import.meta.url), 'utf8');
   assert.match(reg, /register\('\/sw\.js', \{ scope: '\/', updateViaCache: 'none' \}\)/);
+});
+
+test('the app is called Buddus (बडस); the puppy stays Buddy (बडी)', () => {
+  assert.equal(en['app.name'], 'Buddus');
+  assert.equal(hi['app.name'], 'बडस');
+  assert.equal(en['app.metaTitle'], 'Buddus');
+  assert.equal(hi['app.metaTitle'], 'बडस');
+  assert.equal(en['character.buddy'], 'Buddy');
+  assert.equal(hi['character.buddy'], 'बडी');
+  const all = [...Object.values(en), ...Object.values(hi)].join('\n');
+  assert.doesNotMatch(all, /Focus Buddy|फ़ोकस बडी|फोकस बडी/);
+  assert.match(offlinePage(), /Buddus/); // the offline page has both languages
+  assert.match(offlinePage(), /बडस/);
 });

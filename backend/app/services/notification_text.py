@@ -17,8 +17,8 @@ CHILD_WORRY = "notify.msg.CHILD_WORRY"
 
 # Web push for an urgent note (Phase 6). Never the child's words or name: lock screens show it.
 URGENT_PUSH = {
-    "en": ("Focus Buddy", "Please open the app. There is an important note."),
-    "hi": ("फ़ोकस बडी", "कृपया ऐप खोलें। एक ज़रूरी नोट है।"),
+    "en": ("Buddus", "Please open the app. There is an important note."),
+    "hi": ("बडस", "कृपया ऐप खोलें। एक ज़रूरी नोट है।"),
 }
 
 _MESSAGES = {

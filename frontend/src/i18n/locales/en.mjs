@@ -1,10 +1,10 @@
 // English UI text. Keys must match hi.mjs (npm run check:i18n).
 const en = {
-  'app.metaTitle': 'Focus Buddy',
+  'app.metaTitle': 'Buddus',
   'app.metaDescription': 'Your personal coaching dog for getting things done.',
 
   // Shared: steps, buddies, accessories, common words
-  'app.name': 'Focus Buddy',
+  'app.name': 'Buddus',
   'common.cancel': 'Cancel',
   'common.ok': 'OK',
   'common.delete': 'Delete',
@@ -48,7 +48,7 @@ const en = {
   'recurrence.THRICE_WEEKLY': '3x a week',
 
   // Sign-in page (/login)
-  'login.loading': 'Loading Focus Buddy…',
+  'login.loading': 'Loading Buddus…',
   'login.switching': 'Switching account…',
   'login.switchFailed': 'Could not switch account. Please sign in again.',
   'login.syncing': 'Getting your account ready…',
@@ -63,7 +63,7 @@ const en = {
   'login.feature3.desc': 'Celebrates every small win to keep focus and confidence high.',
   'login.tab.login': 'Log in',
   'login.tab.signup': 'Create account',
-  'login.signupNote': 'New accounts are for parents and caregivers. Children get their own login from their caregiver inside Focus Buddy.',
+  'login.signupNote': 'New accounts are for parents and caregivers. Children get their own login from their caregiver inside Buddus.',
   'login.signedInAs': 'You are signed in as {name}. Sign out first to create a new account.',
   'login.anotherAccount': 'another account',
   'login.signingOut': 'Signing out…',
@@ -489,7 +489,7 @@ const en = {
   // ── Privacy notice (Phase 6; draft, to be reviewed: see src/app/privacy/page.js) ──
   'privacy.title': 'Privacy notice',
   'privacy.version': 'Version {version}',
-  'privacy.intro': 'Focus Buddy helps children with ADHD do tasks in small steps. This notice says, in plain words, what we store, who else sees some of it, and how you can download or delete it.',
+  'privacy.intro': 'Buddus helps children with ADHD do tasks in small steps. This notice says, in plain words, what we store, who else sees some of it, and how you can download or delete it.',
   'privacy.store.title': 'What we store',
   'privacy.store.1': 'Your account: your sign-in (handled by Clerk, our sign-in service), your language, your PIN (only as a scrambled code) and when you agreed to this notice.',
   'privacy.store.2': 'Each child’s profile: name, age, class, language, the username of their login (only Clerk keeps the password), how their buddy looks and whether sounds are on.',
@@ -534,7 +534,7 @@ const en = {
   'login.deleted': 'Your account has been deleted.',
   // ── Offline page (public/offline.html, made by scripts/make-offline-page.mjs) ──
   'offline.title': 'You’re offline',
-  'offline.body': 'Focus Buddy needs the internet. Check the Wi-Fi or mobile data, then try again.',
+  'offline.body': 'Buddus needs the internet. Check the Wi-Fi or mobile data, then try again.',
   'offline.retry': 'Try again',
   // ── Settings: urgent alerts on this device (web push, Phase 6) ──
   'alerts.title': 'Urgent alerts on this device',
@@ -545,9 +545,9 @@ const en = {
   'alerts.turningOn': 'Turning on…',
   'alerts.turnOff': 'Turn off alerts',
   'alerts.devices': 'Devices with alerts: {count}',
-  'alerts.iosInstall': 'On iPhone and iPad, add Focus Buddy to the Home Screen first: tap Share, then “Add to Home Screen”. Open it from there to turn alerts on.',
+  'alerts.iosInstall': 'On iPhone and iPad, add Buddus to the Home Screen first: tap Share, then “Add to Home Screen”. Open it from there to turn alerts on.',
   'alerts.unsupported': 'This browser can’t show alerts. Urgent notes still show at the top of the Overview.',
-  'alerts.blocked': 'Notifications for Focus Buddy are blocked in this browser. Allow them in the browser’s settings, then come back here.',
+  'alerts.blocked': 'Notifications for Buddus are blocked in this browser. Allow them in the browser’s settings, then come back here.',
   'alerts.serverOff': 'Alerts are not available right now. Urgent notes still show at the top of the Overview.',
   'alerts.notAllowed': 'Alerts were not allowed. Tap “Turn on alerts” again to allow them.',
   'alerts.onFailed': 'Alerts could not be turned on. Please try again.',

@@ -33,7 +33,7 @@ test('no Latin letters in the sign-in and sign-up forms', () => {
 });
 
 test('the app is called by its Hindi name', () => {
-  assert.equal(clerkHindi.signIn.start.title, 'फ़ोकस बडी में साइन इन करें');
+  assert.equal(clerkHindi.signIn.start.title, 'बडस में साइन इन करें');
   assert.ok(!Object.values(hindi).some((v) => String(v).includes('applicationName}}')));
 });
 

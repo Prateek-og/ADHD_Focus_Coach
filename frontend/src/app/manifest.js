@@ -1,5 +1,5 @@
 /**
- * The web app manifest (/manifest.webmanifest): installs Focus Buddy on Android Chrome
+ * The web app manifest (/manifest.webmanifest): installs Buddus on Android Chrome
  * ("Install app") and gives the Home Screen app its name, icons and colours. iPhone uses the
  * apple-touch-icon and appleWebApp tags in layout.js. Icons: public/icons/, made from the
  * Buddy still (public/avatars/buddy.png, the idle tile of the Buddy preview).

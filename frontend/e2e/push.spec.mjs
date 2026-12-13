@@ -178,7 +178,7 @@ test.describe('urgent-note push', () => {
       const raw = sent.body.toString('latin1');
       expect(raw).not.toContain('die');
       const shown = JSON.parse(decryptPush(sent.body, receiver, authSecret));
-      expect(shown).toEqual({ title: 'Focus Buddy', body: 'Please open the app. There is an important note.', lang: 'en',
+      expect(shown).toEqual({ title: 'Buddus', body: 'Please open the app. There is an important note.', lang: 'en',
         url: '/', tag: 'focus-buddy-urgent' });
       expect(JSON.stringify(shown)).not.toMatch(new RegExp(`${words}|Mira|${T.childUsername}`, 'i'));
 

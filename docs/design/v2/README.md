@@ -1,4 +1,4 @@
-# Focus Buddy: UI and UX v2 (matched to the backend)
+# Buddus: UI and UX v2 (matched to the backend)
 
 The design for the new frontend (Phase 3). Every screen here uses only features the backend has today.
 

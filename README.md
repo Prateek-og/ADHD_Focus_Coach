@@ -1,4 +1,4 @@
-# ADHD Focus Coach / Focus Buddy
+# ADHD Focus Coach / Buddus
 
 End-to-end prototype: Next.js web app + FastAPI backend, with real task,
 focus, feedback, and progress APIs, a hybrid SVG/Rive avatar, and a point-gated
@@ -144,7 +144,7 @@ $env:PYTHONIOENCODING='utf-8'
 
 # Frontend
 cd ..\frontend
-npm test          # expected: 222 passed
+npm test          # expected: 223 passed
 npm run test:e2e  # browser tests (PIN, lock screen, Phase 4); need the backend and npm run dev running
 npm run check:i18n  # expected: language check passed (English and formal Hindi only)
 npm run lint      # expected: no errors

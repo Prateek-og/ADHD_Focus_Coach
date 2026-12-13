@@ -136,7 +136,7 @@ function WebLoginFrame({ html, onNavigate }) {
       ref={ref}
       srcDoc={patchedHtml}
       style={iframeStyle}
-      title="Focus Buddy Login"
+      title="Buddus Login"
       frameBorder="0"
     />
   );
@@ -165,7 +165,7 @@ function WebAppFrame({ html, onNavigate }) {
     <iframe
       srcDoc={patchedHtml}
       style={iframeStyle}
-      title="Focus Buddy App"
+      title="Buddus App"
       frameBorder="0"
     />
   );

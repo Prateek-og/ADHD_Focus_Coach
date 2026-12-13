@@ -51,7 +51,7 @@ test('Chrome finds the app installable: manifest, icons, service worker', async 
 test('iPhone: Home Screen tags and icon', async ({ page, request }) => {
   await page.goto('/privacy');
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/icons/apple-touch-icon.png');
-  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'Focus Buddy');
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'Buddus');
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#FFF8EC');
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest');
   const icon = await request.get('/icons/apple-touch-icon.png');
