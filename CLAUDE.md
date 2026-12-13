@@ -194,8 +194,11 @@ runs, and only CC0 sounds.
 
 ## Phase 7 launch checklist
 
-- Before any real child uses the app, the Gemini key must be on a billing-enabled project
-  (on the free tier Google may use prompts and replies to improve its products; decided 2026-12-13).
+- Decision: Gemini stays on the free tier. Before launch, the privacy notice must tell caregivers that
+  scrubbed AI text (no names, contact details or exact age) is sent to Google's Gemini free tier, which
+  Google may use to improve its products and people may review, and caregivers must agree to it. Expect
+  more fallback lines under load because of free-tier rate limits. (Decided 2026-12-13, replacing the
+  billing item; see `docs/ai-provider-decision.md`.)
 - Urgent child-text alerts must also reach the caregiver by email or push before launch
   (Phase 4 alerts are in-app only).
 - The Render backend sets the same `GEMINI_MODEL` as local (see Environment variables).

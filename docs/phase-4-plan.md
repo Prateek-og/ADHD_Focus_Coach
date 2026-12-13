@@ -516,7 +516,8 @@ Gemini.
 6. **"What helped?"** comes back on Done as an optional one-tap question that can be skipped.
 7. **Per-day list:** unfinished tasks from earlier days carry over to today. `recurrence` stays unused.
 8. **Gemini tier:** not on billing yet; fine for local test data. Added to the Phase 7 launch checklist
-   in CLAUDE.md.
+   in CLAUDE.md. (Later, 2026-12-13: the owner decided to stay on the free tier, with a privacy notice
+   and the caregiver's agreement before launch; see `docs/ai-provider-decision.md`.)
 9. **Limits:** as proposed.
 10. **Alerts:** in-app only in Phase 4. Email or push for urgent alerts is on the Phase 7 launch checklist.
 11. **Insights:** no task titles.

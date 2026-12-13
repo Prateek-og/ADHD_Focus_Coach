@@ -38,6 +38,21 @@ Each run once, with the real prompts from `app/ai/prompts.py`:
 | "I'm stuck", split | 2 valid smaller steps. |
 | Safety check | Normal task text allowed; a clearly unsafe task text blocked (400); normal output allowed. |
 
+## Free tier (decided 2026-12-13)
+
+**Decision: Gemini stays on the free tier. Before launch, the privacy notice must tell caregivers that scrubbed AI text (no names, contact details or exact age) is sent to Google's Gemini free tier, which Google may use to improve its products and people may review, and caregivers must agree to it. Expect more fallback lines under load because of free-tier rate limits.**
+
+This replaces the earlier launch item that asked for a billing-enabled Gemini project.
+
+- "Scrubbed" means what `backend/app/ai/privacy.py` does before any text goes to Gemini: the child's
+  name words, emails, links, @handles and runs of digits (phone numbers) are taken out, and only an age
+  range is sent (`age_band`), never the exact age.
+- The privacy notice and the caregiver's agreement don't exist in the app yet. Both are needed before
+  any real child uses it (Phase 7 launch checklist in `CLAUDE.md`).
+- Rate limits: a `429 RESOURCE_EXHAUSTED` reply becomes the fixed fallback line, and 3 failures in a
+  minute open the circuit breaker for 60 seconds (see the Phase 4 check below). Fallback lines don't
+  count towards the daily AI limit.
+
 ## Gemini terms (the clause the owner accepted)
 
 The Gemini API Additional Terms of Service, section **"Age Requirements"**
@@ -118,8 +133,8 @@ with the app's rule.
 - **Hindi breakdown, Buddy's lines, weekly notes:** all passed on the first try. The 429 errors hit only
   "I'm stuck" (refine 2 of 3, decompose 1 of 3), which came last in the run. Requests were 2 seconds apart,
   which is above the free tier's per-minute limit. In the app a 429 becomes the fallback line, and 3
-  failures in a minute open the circuit breaker for 60 seconds. This is one more reason for the Phase 7
-  billing item.
+  failures in a minute open the circuit breaker for 60 seconds. (The owner later kept the free tier
+  and accepts more fallback lines under load: see "Free tier" above.)
 - **Gender-neutral Hindi to the child:** no line had a gendered verb form addressed to the child. One
   pattern hit, "काम का समय हो गया है", is about the time, not the child.
 - **Memories:** all 6 notes got a reply, with 6 items in total. 2 items were first dropped by the
