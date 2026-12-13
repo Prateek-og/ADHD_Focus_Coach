@@ -36,6 +36,13 @@ class Settings(BaseSettings):
     # Next.js dev server runs on port 3000 and is opened at either host name.
     FRONTEND_URL: str = "http://localhost:3000,http://127.0.0.1:3000"
 
+    # Web push for urgent-note alerts (Phase 6). Both keys from
+    # `python scripts/make_vapid_keys.py`; without them push is off. VAPID_SUBJECT is
+    # how push services can reach the sender: "mailto:..." or an https URL (required in production).
+    VAPID_PUBLIC_KEY: str = ""
+    VAPID_PRIVATE_KEY: str = ""
+    VAPID_SUBJECT: str = ""
+
     @property
     def ai_provider(self) -> str:
         """Normalised provider name, validated against app/ai/registry.py."""
@@ -54,6 +61,19 @@ class Settings(BaseSettings):
     @property
     def is_dev(self) -> bool:
         return self.APP_ENV.strip().lower() in ("development", "dev", "local")
+
+    @property
+    def push_enabled(self) -> bool:
+        return bool(self.VAPID_PUBLIC_KEY.strip() and self.VAPID_PRIVATE_KEY.strip() and self.vapid_subject)
+
+    @property
+    def vapid_subject(self) -> str:
+        subject = self.VAPID_SUBJECT.strip()
+        if subject:
+            return subject
+        # Development only (push services want mailto: or an https address without a port).
+        # Production must set VAPID_SUBJECT, or push stays off.
+        return "https://localhost" if self.is_dev else ""
 
     @property
     def cors_origins(self) -> list[str]:

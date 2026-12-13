@@ -15,6 +15,12 @@ TASK_REMINDER = "notify.msg.TASK_REMINDER"
 TASK_BLOCKED = "notify.msg.TASK_BLOCKED"
 CHILD_WORRY = "notify.msg.CHILD_WORRY"
 
+# Web push for an urgent note (Phase 6). Never the child's words or name: lock screens show it.
+URGENT_PUSH = {
+    "en": ("Focus Buddy", "Please open the app. There is an important note."),
+    "hi": ("फ़ोकस बडी", "कृपया ऐप खोलें। एक ज़रूरी नोट है।"),
+}
+
 _MESSAGES = {
     # Sent at the scheduled time, so no clock time is needed in the text.
     TASK_REMINDER: {
@@ -43,6 +49,13 @@ _MESSAGES = {
 def render(key: str, params: dict | None, language: str | None) -> str:
     template = _MESSAGES[key][normalize(language)]
     return template.format(**(params or {}))
+
+
+def urgent_push(language: str | None) -> dict:
+    """Title and body of the urgent-note push, in the caregiver's language."""
+    lang = normalize(language)
+    title, body = URGENT_PUSH[lang]
+    return {"title": title, "body": body, "lang": lang}
 
 
 def task_reminder(title: str, language: str | None) -> tuple[str, dict, str]:

@@ -13,6 +13,7 @@ import { Field, ErrorLine, PinDialog, ResetPasswordDialog, CredentialsDialog, Co
 import { Card, LanguageButtons, Announcer, useSay, AddChildFlow } from './GrownParts';
 import { savedText, useMyLanguage } from './MyLanguage';
 import DataCard from './DataCard';
+import AlertsCard from './AlertsCard';
 
 const profileOf = (c) => ({
   name: c?.name || '', age: String(c?.age ?? ''), klass: c?.class_name || '',
@@ -205,6 +206,7 @@ export default function SettingsScreen() {
           {app.child && <SignInCard />}
           <PinCard say={say} />
           <MyLanguageCard say={say} />
+          <AlertsCard />
           <DataCard />
           <AccountCard />
         </div>

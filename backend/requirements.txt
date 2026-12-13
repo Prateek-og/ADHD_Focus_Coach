@@ -28,5 +28,8 @@ openai
 nemoguardrails
 google-genai
 
+# Web push (urgent-note alerts)
+pywebpush
+
 # HTTP client
 httpx

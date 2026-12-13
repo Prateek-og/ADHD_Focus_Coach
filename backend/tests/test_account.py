@@ -1,5 +1,5 @@
 """Phase 6: the privacy notice consent, exporting the data, and deleting the account for good."""
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -45,6 +45,8 @@ def _fill(db: Session, tag: str) -> dict:
         ids["tasks"].append(task)
     ins("devices", user_id=cg, expo_push_token=f"tok{tag}", platform="web")
     ins("ai_usage_daily", caregiver_id=cg, usage_date=date(2026, 1, 1))
+    ins("push_subscriptions", user_id=cg, endpoint=f"https://fcm.googleapis.com/fcm/send/{tag}",
+        p256dh="p" * 87, auth="a" * 22, failures=0, created_at=datetime(2026, 1, 1))
     db.commit()
     return ids
 

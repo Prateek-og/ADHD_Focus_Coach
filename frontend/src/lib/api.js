@@ -356,6 +356,26 @@ export async function deleteMyAccount(getToken) {
   return apiRequest("/auth/me", { getToken, method: "DELETE", body: { confirm: true } });
 }
 
+/** GET /push/key — the server's public VAPID key (enabled: false when push is off) */
+export async function getPushKey(getToken) {
+  return apiRequest("/push/key", { getToken });
+}
+
+/** GET /push/subscriptions — how many of the caregiver's devices get urgent alerts */
+export async function getPushDevices(getToken) {
+  return apiRequest("/push/subscriptions", { getToken });
+}
+
+/** POST /push/subscriptions — this device gets urgent alerts */
+export async function savePushSubscription(getToken, body) {
+  return apiRequest("/push/subscriptions", { getToken, method: "POST", body });
+}
+
+/** DELETE /push/subscriptions — this device no longer gets urgent alerts */
+export async function removePushSubscription(getToken, endpoint) {
+  return apiRequest("/push/subscriptions", { getToken, method: "DELETE", body: { endpoint } });
+}
+
 /** PUT /children/:id/sound — the child's sounds on or off: {on} */
 export async function setSound(getToken, childId, on) {
   return apiRequest(`/children/${childId}/sound`, { getToken, method: "PUT", body: { on } });

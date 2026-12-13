@@ -15,6 +15,7 @@ from app.api.alert_routes import router as alert_router
 from app.api.memory_routes import router as memory_router
 from app.api.insight_routes import router as insight_router
 from app.api.notification_routes import router as notification_router
+from app.api.push_routes import router as push_router
 from app.api.progress_routes import router as progress_router
 from app.api.device_routes import router as device_router
 from app.api.telemetry_routes import router as telemetry_router
@@ -53,6 +54,7 @@ app.include_router(alert_router)
 app.include_router(memory_router)
 app.include_router(insight_router)
 app.include_router(notification_router)
+app.include_router(push_router)
 app.include_router(progress_router)  # Enabled: progress summaries and streaks
 # Keep this disabled until the device module is ready for integration.
 # app.include_router(device_router)

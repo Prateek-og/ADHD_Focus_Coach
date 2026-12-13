@@ -3,8 +3,9 @@ Alerts about what the child typed (app/models/child_text_alert.py).
 
 An urgent alert also gets an in-app notification to the caregiver, written
 straight to the database (not through the Redis queue, CLAUDE.md known issue
-18), so it works locally. Email or push for urgent alerts is a Phase 7 launch
-item.
+18), so it works locally. Since Phase 6 an urgent alert also goes out as web push
+(fixed text, never the child's words or name) to the caregiver's devices that turned
+alerts on (app/services/push_service.py), once the alert is committed.
 """
 
 from datetime import datetime
@@ -17,7 +18,7 @@ from app.models.child_text_alert import AlertStatus, ChildTextAlert, SafetyFalse
 from app.models.notification import Notification, NotificationStatus, NotificationType
 from app.models.user import User
 from app.safety.child_text import URGENT
-from app.services import notification_text
+from app.services import notification_text, push_service
 
 
 def add_alert(
@@ -60,6 +61,7 @@ def add_alert(
             scheduled_at=datetime.utcnow(),
             status=NotificationStatus.SENT,
         ))
+        push_service.send_urgent_after_commit(db, child.caregiver_id)
     return alert
 
 

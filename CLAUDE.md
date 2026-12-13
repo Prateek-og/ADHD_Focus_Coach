@@ -80,9 +80,9 @@ npm install                                  # first time only
 npm run dev                                  # http://localhost:3000
 
 # Tests
-cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 676 passed
-cd frontend; npm test; npm run check:i18n                    # 201 passed; language check
-cd frontend; npm run test:e2e    # 31 browser tests (Playwright, about 13 minutes; screenshots in
+cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 697 passed
+cd frontend; npm test; npm run check:i18n                    # 209 passed; language check
+cd frontend; npm run test:e2e    # 33 browser tests (Playwright, about 13 minutes; screenshots in
                                  # e2e/screenshots/, not committed); needs both servers running. Run it from
                                  # PowerShell: from Git Bash the browser fails to start ("spawn UNKNOWN").
 # Browser tests sign in with Clerk's testing support (@clerk/testing: Testing Token + sign-in ticket,
@@ -115,6 +115,8 @@ Don't run `npm run build` while `npm run dev` is running (they share `.next`).
 | `AI_TIMEOUT_SECONDS` | no | Default 12, minimum 10 (Gemini's own). Longest wait for one AI call; then the fallback lines are used. |
 | `SAFETY_RECHECK_SECONDS` | no | Default 60. How often open safety checks are tried again (thread in the API process); 0 = off. |
 | `AI_BREAKDOWN_DAILY_LIMIT`, `AI_PROMPT_VERSION`, `AI_RESPONSE_CACHE_TTL_SECONDS` | no | |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | for push | Web push for urgent notes. Made by `scripts/make_vapid_keys.py` (writes them into `.env`; `--print` for a server). Keep one pair per deployment: new keys orphan every subscription. Without them push is off. |
+| `VAPID_SUBJECT` | production, for push | `mailto:…` or an https URL. Development falls back to `https://localhost`; production has no fallback (push stays off). |
 | `PG_SUPERUSER_PASSWORD` | local only | Password of the local `postgres` superuser (ignored by the app). |
 
 `frontend/.env.local` (gitignored): `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`,
@@ -241,6 +243,21 @@ moved to the API once and then removed.
 - `e2e/pwa.spec.mjs` runs Chrome's own install check (`Page.getInstallabilityErrors`, a non-incognito profile).
   Real phones need the https site: Android Chrome "Install app"; iPhone Safari Share → "Add to Home Screen".
 
+### 6.3 Web push for URGENT notes only
+
+- `push_subscriptions` (migration `d4e5f6a7b8c0`): endpoint + browser keys per caregiver device, nothing else.
+  `GET /push/key`, `GET|POST|DELETE /push/subscriptions` (caregiver only). Endpoints must be a known push service
+  (FCM, Mozilla, Windows, Apple; `push_service.endpoint_allowed`); development also allows http://127.0.0.1 or
+  localhost for the e2e fake.
+- `child_alerts.add_alert` (URGENT only) → `push_service.send_urgent_after_commit`: after the commit, a thread sends
+  the fixed text `notification_text.URGENT_PUSH` in the caregiver's language ("Focus Buddy: please open the app.
+  There is an important note." / आप in Hindi), never the child's words or name. 404/410 removes the device at once,
+  5 other failures in a row too. The in-app banner is unchanged.
+- Settings → "Urgent alerts on this device" (`AlertsCard`, `src/lib/push.js`): turn on/off per device. iPhone/iPad
+  Safari outside the Home Screen app gets the "add to Home Screen" line; blocked or unsupported browsers say so.
+- `e2e/push.spec.mjs`: a fake push service on 127.0.0.1 and a fake PushManager (headless Chromium can't subscribe);
+  the test decrypts what the API sent (RFC 8291) and checks the text.
+
 ## Phase 7 launch checklist
 
 - Decision: Gemini stays on the free tier. Before launch, the privacy notice must tell caregivers that
@@ -249,8 +266,8 @@ moved to the API once and then removed.
   more fallback lines under load because of free-tier rate limits. (Decided 2026-12-13, replacing the
   billing item; see `docs/ai-provider-decision.md`.) Done in Phase 6 as a **draft**: have `/privacy` reviewed,
   add the contact details, then drop "draft" (and change `NOTICE_VERSION` if the meaning changes).
-- Urgent child-text alerts must also reach the caregiver by email or push before launch
-  (Phase 4 alerts are in-app only).
+- Urgent child-text alerts by push: done in Phase 6. Render needs `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and
+  `VAPID_SUBJECT`; try it once on a real Android phone and an iPhone (Home Screen app) on the https site.
 - The Render backend sets the same `GEMINI_MODEL` as local (see Environment variables).
 - Reminders need a real Redis (Upstash): known issue 18.
 - Back up the Supabase database before the first deploy of this branch; the B2 migration deletes

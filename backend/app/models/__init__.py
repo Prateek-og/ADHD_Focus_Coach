@@ -22,8 +22,10 @@ from app.models.buddy_line_pack import BuddyLinePack
 from app.models.child_text_alert import ChildTextAlert, SafetyFalseAlarm
 from app.models.buddy_memory import BuddyMemory
 from app.models.caregiver_insight import CaregiverInsight
+from app.models.push_subscription import PushSubscription
 
 __all__ = [
+    "PushSubscription",
     "TelemetryEvent",
     "TelemetryEventType",
     "User",

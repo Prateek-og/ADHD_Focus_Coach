@@ -530,5 +530,21 @@ const en = {
   'offline.title': 'You’re offline',
   'offline.body': 'Focus Buddy needs the internet. Check the Wi-Fi or mobile data, then try again.',
   'offline.retry': 'Try again',
+  // ── Settings: urgent alerts on this device (web push, Phase 6) ──
+  'alerts.title': 'Urgent alerts on this device',
+  'alerts.body': 'Get a message on this phone or computer when a note from your child looks urgent. It never shows your child’s words or name.',
+  'alerts.isOn': 'Alerts are on for this device.',
+  'alerts.isOff': 'Alerts are off for this device.',
+  'alerts.turnOn': 'Turn on alerts',
+  'alerts.turningOn': 'Turning on…',
+  'alerts.turnOff': 'Turn off alerts',
+  'alerts.devices': 'Devices with alerts: {count}',
+  'alerts.iosInstall': 'On iPhone and iPad, add Focus Buddy to the Home Screen first: tap Share, then “Add to Home Screen”. Open it from there to turn alerts on.',
+  'alerts.unsupported': 'This browser can’t show alerts. Urgent notes still show at the top of the Overview.',
+  'alerts.blocked': 'Notifications for Focus Buddy are blocked in this browser. Allow them in the browser’s settings, then come back here.',
+  'alerts.serverOff': 'Alerts are not available right now. Urgent notes still show at the top of the Overview.',
+  'alerts.notAllowed': 'Alerts were not allowed. Tap “Turn on alerts” again to allow them.',
+  'alerts.onFailed': 'Alerts could not be turned on. Please try again.',
+  'alerts.offFailed': 'Alerts could not be turned off. Please try again.',
 };
 export default en;

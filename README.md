@@ -140,11 +140,11 @@ uvicorn, so the Supabase schema is migrated before the API accepts traffic.
 cd ADHD_Focus_Coach\backend
 $env:PYTHONIOENCODING='utf-8'
 .\.venv\Scripts\python.exe -m pytest tests -q
-# expected: 676 passed
+# expected: 697 passed
 
 # Frontend
 cd ..\frontend
-npm test          # expected: 201 passed
+npm test          # expected: 209 passed
 npm run test:e2e  # browser tests (PIN, lock screen, Phase 4); need the backend and npm run dev running
 npm run check:i18n  # expected: language check passed (English and formal Hindi only)
 npm run lint      # expected: no errors
