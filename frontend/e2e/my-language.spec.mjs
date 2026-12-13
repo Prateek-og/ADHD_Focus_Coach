@@ -1,9 +1,9 @@
 // The caregiver's own language vs. the child's app language.
 //
-// - The English | हिन्दी switch in the grown-up sidebar (the top bar on phones) changes this page at
-//   once and saves users.language; the child's language stays as it was.
+// - Only the Settings card "Your language" changes it: the page changes at once and users.language is
+//   saved; the child's language stays as it was.
 // - The Overview card "Language of [child]'s app" changes only the child's language; this page stays.
-// - The sidebar still fits the window (no scrolling) with the switch in it.
+// - There is no language switch in the sidebar or the phone top bar; the sidebar fits the window.
 // Both languages are put back afterwards.
 import { test, expect } from '@playwright/test';
 import { SCREENSHOTS, api, backendUp, clerkSecret, hindiProblems, say, signInAs } from './helpers.mjs';
@@ -14,8 +14,10 @@ const before = { me: null, child: null, childLang: null, childName: null };
 let page;
 
 const sidebar = () => page.locator('.gnav');
-const mySwitch = (where) => page.locator(`.my-lang--${where} .g-langs`);
-const myButton = (where, lang) => mySwitch(where).locator(`.g-lang[lang="${lang}"]`);
+// The Settings card "Your language" (its buttons are a group named after the card).
+const myCard = (lang) => page.locator('.gmain').getByRole('group', { name: say(lang, 'dash.myLang.title') });
+const myButton = (cardLang, lang) => myCard(cardLang).locator(`.g-lang[lang="${lang}"]`);
+const noSwitchIn = async (bar) => expect(page.locator(bar).locator('.g-langs, select'), `no language switch in ${bar}`).toHaveCount(0);
 const me = async () => (await api(page, 'GET', '/auth/me')).json;
 const childLanguage = async () => (await api(page, 'GET', `/children/${before.child}`)).json.language;
 
@@ -45,25 +47,30 @@ test.afterAll(async () => {
   await page.context().close();
 });
 
-test('the sidebar switch changes the Overview at once and saves my language, not the child\'s', async () => {
+test('the Settings card changes the page at once and saves my language, not the child\'s', async () => {
   test.setTimeout(90_000);
   await page.goto('/');
   const overview = sidebar().getByRole('link', { name: say('en', 'grown.nav.overview') });
   await expect(overview).toBeVisible();
-  await expect(mySwitch('nav')).toHaveAttribute('aria-label', say('en', 'dash.myLang.title'));
-  await expect(myButton('nav', 'en')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText(say('en', 'grown.childLang', { name: before.childName }))).toBeVisible();
   await expect(page.getByText(say('en', 'grown.childLangNote', { name: before.childName }))).toBeVisible();
 
-  await myButton('nav', 'hi').click();
-  // The page changes at once, sidebar and Overview alike.
-  await expect(sidebar().getByRole('link', { name: say('hi', 'grown.nav.overview') })).toBeVisible();
+  await sidebar().getByRole('link', { name: say('en', 'grown.nav.settings') }).click();
+  await expect(myButton('en', 'en')).toHaveAttribute('aria-pressed', 'true');
+  await myButton('en', 'hi').click();
+  // The page changes at once, sidebar and card alike.
+  await expect(sidebar().getByRole('link', { name: say('hi', 'grown.nav.settings') })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
-  await expect(page.getByText(say('hi', 'grown.childLang', { name: before.childName }))).toBeVisible();
-  await expect(page.getByText(say('hi', 'grown.childLangNote', { name: before.childName }))).toBeVisible();
-  await expect(myButton('nav', 'hi')).toHaveAttribute('aria-pressed', 'true');
+  await expect(myButton('hi', 'hi')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText(say('hi', 'grown.myLang.saved', { lang: 'हिन्दी' }))).toBeAttached();
   await expect.poll(async () => (await me()).language).toBe('hi');
   expect(await childLanguage(), 'the child\'s language is untouched').toBe(before.childLang);
+
+  // Saved: the Overview is in Hindi after a reload.
+  await page.goto('/');
+  await expect(sidebar().getByRole('link', { name: say('hi', 'grown.nav.overview') })).toBeVisible();
+  await expect(page.getByText(say('hi', 'grown.childLang', { name: before.childName }))).toBeVisible();
+  await expect(page.getByText(say('hi', 'grown.childLangNote', { name: before.childName }))).toBeVisible();
   await expect(page.locator('.g-week li').first()).toBeVisible();
   // The caregiver's own words: task titles, also those quoted in reminders (other children, deleted tasks).
   const titles = (await api(page, 'GET', '/tasks')).json.map((x) => x.title);
@@ -72,12 +79,9 @@ test('the sidebar switch changes the Overview at once and saves my language, not
   expect(await hindiProblems(page, 'caregiver', [before.childName, ...typed])).toEqual([]);
   await page.screenshot({ path: `${SCREENSHOTS}my-language-hi.png` });
 
-  // Saved: still Hindi after a reload, and on the other grown-up pages.
-  await page.reload();
-  await expect(sidebar().getByRole('link', { name: say('hi', 'grown.nav.overview') })).toBeVisible();
+  // And back to English from the card.
   await sidebar().getByRole('link', { name: say('hi', 'grown.nav.settings') }).click();
-  await expect(myButton('nav', 'hi')).toHaveAttribute('aria-pressed', 'true');
-  await myButton('nav', 'en').click();
+  await myButton('hi', 'en').click();
   await expect(sidebar().getByRole('link', { name: say('en', 'grown.nav.settings') })).toBeVisible();
   await expect.poll(async () => (await me()).language).toBe('en');
 });
@@ -95,34 +99,35 @@ test('the Overview card changes only the child\'s app language; this page stays'
   // This page is still in English; my language is still English.
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(sidebar().getByRole('link', { name: say('en', 'grown.nav.overview') })).toBeVisible();
-  await expect(myButton('nav', 'en')).toHaveAttribute('aria-pressed', 'true');
   expect((await me()).language).toBe('en');
   await card.locator(`.g-lang[lang="${before.childLang}"]`).click();
   await expect.poll(childLanguage).toBe(before.childLang);
 });
 
-test('the switch is in the phone top bar too; the sidebar fits without scrolling', async () => {
+test('no language switch in the sidebar or the phone top bar; the sidebar fits; the card works on a phone', async () => {
   test.setTimeout(90_000);
   for (const size of [{ width: 1024, height: 640 }, { width: 1366, height: 768 }]) {
     await page.setViewportSize(size);
     await page.goto('/');
-    await expect(myButton('nav', 'en')).toBeVisible();
+    await expect(sidebar().getByRole('link', { name: say('en', 'grown.nav.overview') })).toBeVisible();
+    await noSwitchIn('.gnav');
     const fits = await sidebar().evaluate((n) => n.scrollHeight <= n.clientHeight + 1);
     expect(fits, `sidebar fits at ${size.width}x${size.height}`).toBe(true);
     const lock = await page.locator('.gnav-lock').boundingBox();
     expect(lock.y + lock.height, 'Lock and exit inside the window').toBeLessThanOrEqual(size.height);
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
-  await expect(myButton('nav', 'en')).toBeHidden();
-  await expect(myButton('head', 'en')).toBeVisible();
-  await myButton('head', 'hi').click();
-  await expect(page.locator('.gpill', { hasText: say('hi', 'grown.nav.overview') })).toBeVisible();
+  await page.goto('/settings');
+  await expect(page.locator('.ghead')).toBeVisible();
+  await noSwitchIn('.ghead');
+  await noSwitchIn('.gtabs');
+  await myButton('en', 'hi').click();
+  await expect(page.locator('.gtab', { hasText: say('hi', 'grown.nav.overview') })).toBeVisible();
   await expect.poll(async () => (await me()).language).toBe('hi');
   const wide = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   expect(wide, 'no sideways scrolling on a phone').toBe(true);
   await page.screenshot({ path: `${SCREENSHOTS}my-language-phone-hi.png` });
-  await myButton('head', 'en').click();
+  await myButton('hi', 'en').click();
   await expect.poll(async () => (await me()).language).toBe('en');
   await page.setViewportSize({ width: 1366, height: 768 });
 });

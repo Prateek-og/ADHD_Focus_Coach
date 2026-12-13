@@ -42,9 +42,14 @@ Hindi in Devanagari script.**
 
 Frontend map (Phase 3, v2 design in `docs/design/v2/`): routes in `src/app/(app)/` behind `AppProvider`
 (one data loader) and `AppGate` (role check). Child screens are in `src/components/{today,focus,done,me,market,lock}`,
-the caregiver's Grown-up area (Overview `/`, Tasks, Settings) in `src/components/grownups`; its sidebar (top bar on phones)
-has the caregiver's OWN English | हिन्दी switch (`MyLanguage.js`, `users.language`); the Overview card sets only the child's app language. One `Buddy` component
-(`src/components/buddy/Buddy.js`, Rive since Phase 5a: see Phase 5 notes). Laptop layout at 1024 px and wider, mobile layout below.
+the caregiver's Grown-up area (Overview `/`, Tasks, Settings) in `src/components/grownups`. The caregiver's OWN language
+(`MyLanguage.js`, `users.language`) is changed only in Settings ("Your language" card), not in the sidebar or top bar; the
+Overview card sets only the child's app language. One `Buddy` component
+(`src/components/buddy/Buddy.js`, Rive since Phase 5a: see Phase 5 notes). Laptop layout (sidebar) at 1024 px and wider;
+below that the mobile layout: on tablets (768 to 1023 px) the grown-ups' top bar has the sections as pills and the child has
+bottom tabs; on phones (under 768 px) both have a slim top bar (logo, title, Lock: `.ctop` / `.ghead`) and the sections as a
+bottom tab bar fixed to the window (`.ctabs` / `.gtabs`, iPhone safe areas via `viewportFit: 'cover'`). Focus, Done, Lock
+and the privacy notice have no bars.
 Phase 4 additions: Buddy's lines per task (`src/lib/buddyLines.js`; the API sends Rive mood numbers,
 which `Buddy` uses as they are), the Done note box and "What helped?"
 (`src/lib/doneScreen.js`), and on the Overview the urgent-note banner, "Worth a look" and "What your buddy
@@ -81,8 +86,8 @@ npm run dev                                  # http://localhost:3000
 
 # Tests
 cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 705 passed
-cd frontend; npm test; npm run check:i18n                    # 214 passed; language check
-cd frontend; npm run test:e2e    # 36 browser tests (Playwright, about 14 minutes; screenshots in
+cd frontend; npm test; npm run check:i18n                    # 215 passed; language check
+cd frontend; npm run test:e2e    # 37 browser tests (Playwright, about 20 minutes; screenshots in
                                  # e2e/screenshots/, not committed); needs both servers running. Run it from
                                  # PowerShell: from Git Bash the browser fails to start ("spawn UNKNOWN").
 # Browser tests sign in with Clerk's testing support (@clerk/testing: Testing Token + sign-in ticket,
@@ -272,10 +277,13 @@ settings (`settings.production_warnings()`). The Docker image defaults to `APP_E
 
 ### 6.5 Phone-size pass
 
-`e2e/phone.spec.mjs`: at 390 x 844 the child screens (Today, Focus, Done, Me, Market; English and Hindi child)
-and the caregiver's (Overview, Tasks, Settings, the notice; both languages, put back afterwards) must not scroll
-sideways; a failure names the element that sticks out. On phones the notice link is in Settings → Your data
-(the phone top bar has no room for it).
+`e2e/phone.spec.mjs`: at 320 x 568, 360 x 640, 375 x 667, 390 x 844 and 412 x 915, the child screens (Today, Focus,
+Done, Me, Market, Lock; English and Hindi child) and the caregiver's (Overview, Tasks, Settings, the PIN form, the notice;
+both languages, put back afterwards), with a screenshot of each (`phone-<size>-<screen>-<lang>.png`). On each: nothing
+sticks out, scrolls or is cut off sideways; tap targets are at least 44 x 44 px (links in running text excepted); in
+the frames a top bar no higher than 72 px and a fixed tab bar that the end of the page clears; at 320 px, very long
+words added to headings and names wrap (`overflow-wrap: anywhere` on the body). A failure names the element. The Me
+closet wraps into rows instead of scrolling sideways. On phones the notice link is in Settings → Your data.
 
 ## Phase 7 launch checklist
 

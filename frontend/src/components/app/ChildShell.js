@@ -1,8 +1,10 @@
 'use client';
 /**
  * The child's frame: a sidebar with words at 1024 px and up, bottom tabs below
- * (docs/design/v2). Both are in the page; CSS shows one. Focus and Done don't
- * use this frame: they hide all navigation.
+ * (docs/design/v2); on phones (under 768 px) also a slim top bar (logo, name,
+ * the way to the grown-ups' Lock screen) and the tabs fixed to the bottom.
+ * All are in the page; CSS shows the right ones. Focus and Done don't use
+ * this frame: they hide all navigation.
  */
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -43,6 +45,10 @@ export default function ChildShell({ children }) {
         </Link>
       </nav>
       <div className="cmain-wrap">
+        <header className="ctop">
+          <Link href="/" className="ctop-brand"><Buddy size={32} still /><span>{t('app.name')}</span></Link>
+          <Link href="/lock" className="ctop-lock"><Icon name="lock" size={18} />{t('nav.grownups')}</Link>
+        </header>
         <main className="cmain" id="main">{children}</main>
         <nav className="ctabs" aria-label={t('nav.main')}>
           {CHILD_NAV.map((n) => {

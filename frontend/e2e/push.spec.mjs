@@ -203,13 +203,14 @@ test.describe('urgent-note push', () => {
       expect((await api(page, 'GET', '/push/subscriptions')).json.devices).toBe(0);
 
       // Hindi (आप), no Latin letters.
-      await page.locator('.my-lang--nav .g-lang[lang="hi"]').click();
+      // The caregiver's own language: the Settings card "Your language".
+      await page.getByRole('group', { name: L('dash.myLang.title') }).locator('.g-lang[lang="hi"]').click();
       await expect(page.getByRole('heading', { name: text.hi['alerts.title'] })).toBeVisible({ timeout: 10_000 });
       await expect(page.locator('[data-alerts="off"]')).toHaveText(text.hi['alerts.isOff']);
       await page.locator('.alerts-state, .alerts-line').first().scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${SCREENSHOTS}alerts-hi.png` });
       expect(await hindiProblems(page, 'caregiver', [T.childName])).toEqual([]); // the child's name is theirs
-      await page.locator('.my-lang--nav .g-lang[lang="en"]').click();
+      await page.getByRole('group', { name: text.hi['dash.myLang.title'] }).locator('.g-lang[lang="en"]').click();
       await expect(card.getByRole('heading', { name: L('alerts.title') })).toBeVisible();
     } finally {
       push.close();

@@ -105,20 +105,35 @@ test('the caregiver\'s language is saved on the backend and survives a child usi
   assert.match(mine, /setLanguage\(before\)/); // a failed save puts the page back
   assert.doesNotMatch(mine, /localStorage/);
   const settings = read('../src/components/grownups/SettingsScreen.js');
-  assert.match(settings, /useMyLanguage\(\)/); // the Settings card and the sidebar switch save the same way
+  assert.match(settings, /useMyLanguage\(\)/); // the Settings card is the only place that changes it
   assert.doesNotMatch(settings, /localStorage|updateMe/);
 });
 
-test('the caregiver\'s own language switch is on every grown-up page (sidebar and phone top bar)', () => {
+test('the caregiver\'s own language is changed only in Settings, not in the sidebar or the top bar', () => {
   const shell = read('../src/components/grownups/GrownShell.js');
-  assert.match(shell, /<MyLanguageSwitch where="nav" \/>/);
-  assert.match(shell, /<MyLanguageSwitch where="head" \/>/);
+  assert.doesNotMatch(shell, /MyLanguage|LanguageButtons|LanguageSwitch/);
   const mine = read('../src/components/grownups/MyLanguage.js');
-  assert.match(mine, /t\('dash\.myLang\.title'\)/);
+  assert.doesNotMatch(mine, /MyLanguageSwitch/);
+  assert.match(mine, /ok \? translate\(l, 'grown\.myLang\.saved'/); // the message is in the new language
   assert.doesNotMatch(mine, /updateChild/); // never the child's language
+  const settings = read('../src/components/grownups/SettingsScreen.js');
+  assert.match(settings, /<Card title=\{t\('dash\.myLang\.title'\)\}>/);
+  assert.doesNotMatch(read('../src/app/globals.css'), /\.my-lang/);
+});
+
+test('phones (under 768 px): slim top bar and a fixed bottom tab bar, child and grown-ups alike', () => {
+  const shell = read('../src/components/grownups/GrownShell.js');
+  assert.match(shell, /<nav className="gtabs"/);
+  const child = read('../src/components/app/ChildShell.js');
+  assert.match(child, /<header className="ctop">/);
+  assert.match(child, /href="\/lock" className="ctop-lock"/);
   const css = read('../src/app/globals.css');
-  assert.match(css, /\.my-lang--head \{ display: none; \}/);
-  assert.match(css, /\.my-lang--head \{ display: flex; \}/);
+  const phone = css.slice(css.indexOf('@media (max-width: 767.98px)'));
+  assert.match(phone, /\.ctabs, \.gtabs \{\s*position: fixed;/);
+  assert.match(phone, /\.cmain-wrap \{ padding-bottom: calc\(var\(--tabbar\) \+ var\(--safe-b\)\); \}/);
+  assert.match(phone, /\.gmain \{ padding-bottom: calc\(var\(--tabbar\) \+ var\(--safe-b\)\); \}/);
+  assert.match(css, /--safe-b: env\(safe-area-inset-bottom/);
+  assert.match(read('../src/app/layout.js'), /viewportFit: 'cover'/);
 });
 
 test('the Overview card says it changes the child\'s app, not this page', () => {

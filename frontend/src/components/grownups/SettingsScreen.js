@@ -168,7 +168,7 @@ function PinCard({ say }) {
 function MyLanguageCard({ say }) {
   const t = useT();
   const { lang, pick: save } = useMyLanguage();
-  // The same as the switch in the sidebar (users.language).
+  // The caregiver's own language (users.language): changed only here.
   const pick = async (l) => say(savedText(t, await save(l), l));
   return (
     <Card title={t('dash.myLang.title')}>

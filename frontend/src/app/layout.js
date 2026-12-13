@@ -30,7 +30,8 @@ export const metadata = {
   formatDetection: { telephone: false },
 };
 
-export const viewport = { themeColor: THEME };
+// viewport-fit=cover: the phone bars pad themselves with the iPhone safe areas (globals.css).
+export const viewport = { themeColor: THEME, viewportFit: 'cover' };
 
 export default function RootLayout({ children }) {
   // Font variables sit on <html> so the :root tokens in globals.css can use them.

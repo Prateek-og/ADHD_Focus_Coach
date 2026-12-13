@@ -2,11 +2,12 @@
 /**
  * The caregiver's frame (docs/design/v2 Laptop-Grownups / Mobile-Grownups):
  * a dark sidebar at 1024 px and up; below that a dark header with a Lock
- * button and the sections as pills. Both are in the page; CSS shows one.
- * "Lock and exit" hands the device to a child (a PIN is created first if
- * there is none). After "Forgot PIN?" on the child's Lock screen and the
- * password sign-in, it asks for a new PIN once. The caregiver's own language
- * (English | हिन्दी) is switched here, on every grown-up page.
+ * button, with the sections as pills on tablets (768 to 1023 px) and as a
+ * fixed bottom tab bar on phones (under 768 px). All are in the page; CSS
+ * shows the right ones. "Lock and exit" hands the device to a child (a PIN is
+ * created first if there is none). After "Forgot PIN?" on the child's Lock
+ * screen and the password sign-in, it asks for a new PIN once. The caregiver's
+ * own language is changed only in Settings ("Your language").
  */
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -17,7 +18,6 @@ import Buddy from '@/components/buddy/Buddy';
 import GrownData, { useGrown } from './GrownData';
 import { takePinReset } from '@/lib/accountSwitch';
 import { HandOverDialog, PinDialog } from './GrownDialogs';
-import { MyLanguageSwitch } from './MyLanguage';
 import ConsentDialog from './ConsentDialog';
 import { useApp } from '@/components/app/AppProvider';
 import { consentNeeded } from '@/lib/privacy';
@@ -48,16 +48,14 @@ function Frame({ children }) {
         ))}
         <div className="grow" />
         <Link href="/privacy" className="gnav-small" target="_blank" rel="noopener"><Icon name="shield" size={20} />{t('privacy.link')}</Link>
-        <MyLanguageSwitch where="nav" />
         <button type="button" className="gnav-lock" onClick={lock}><Icon name="lock" size={22} />{t('grown.lockExit')}</button>
       </nav>
       <div className="gmain-wrap">
         <header className="ghead">
           <div className="ghead-row">
-            <div className="ghead-brand"><Buddy size={36} still /><span>{t('grown.area')}</span></div>
+            <div className="ghead-brand"><Buddy size={32} still /><span>{t('grown.area')}</span></div>
             <button type="button" className="ghead-lock" onClick={lock}><Icon name="lock" size={18} />{t('grown.lock')}</button>
           </div>
-          <MyLanguageSwitch where="head" />
           <nav className="gpills" aria-label={t('grown.area')}>
             {GROWN_NAV.map((n) => (
               <Link key={n.href} href={n.href} className="gpill" aria-current={path === n.href ? 'page' : undefined}>{t(n.key)}</Link>
@@ -65,6 +63,13 @@ function Frame({ children }) {
           </nav>
         </header>
         <main className="gmain" id="main">{children}</main>
+        <nav className="gtabs" aria-label={t('grown.area')}>
+          {GROWN_NAV.map((n) => (
+            <Link key={n.href} href={n.href} className="gtab" aria-current={path === n.href ? 'page' : undefined}>
+              <Icon name={n.icon} size={24} /><span>{t(n.key)}</span>
+            </Link>
+          ))}
+        </nav>
       </div>
       <HandOverDialog open={dialog === 'handover'} onClose={() => setDialog(null)} />
       <PinDialog open={dialog === 'reset' && !consentNeeded(app.consent)} mode="reset" onClose={() => setDialog(null)} onSaved={grown.loadPin} />

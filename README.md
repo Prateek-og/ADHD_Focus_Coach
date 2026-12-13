@@ -144,7 +144,7 @@ $env:PYTHONIOENCODING='utf-8'
 
 # Frontend
 cd ..\frontend
-npm test          # expected: 214 passed
+npm test          # expected: 215 passed
 npm run test:e2e  # browser tests (PIN, lock screen, Phase 4); need the backend and npm run dev running
 npm run check:i18n  # expected: language check passed (English and formal Hindi only)
 npm run lint      # expected: no errors

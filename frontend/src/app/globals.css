@@ -41,6 +41,8 @@ body {
   font-weight: 600;
   font-size: 18px;
   line-height: 1.4;
+  /* Long names and long Hindi words break instead of pushing the page sideways. */
+  overflow-wrap: anywhere;
 }
 :lang(hi) body, body:lang(hi) { line-height: 1.55; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -458,14 +460,15 @@ a { color: inherit; text-decoration: none; }
 .me-buddy-sub { font-size: 15px; color: var(--deep-green); font-weight: 700; }
 .closet { display: flex; flex-direction: column; gap: 10px; }
 .closet--wide { gap: 14px; }
-.closet-row { display: flex; gap: 10px; overflow-x: auto; margin: 0 -20px; padding: 2px 20px 6px; }
-.closet--wide .closet-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 12px; margin: 0; padding: 0; overflow: visible; }
+/* Wraps into rows (no sideways scrolling on phones). */
+.closet-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 10px; }
+.closet--wide .closet-row { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 12px; }
 .closet-btn {
-  width: 108px; flex-shrink: 0; min-height: 96px; border-radius: 20px; border: 3px solid var(--edge); background: #fff;
+  min-width: 0; min-height: 96px; border-radius: 20px; border: 3px solid var(--edge); background: #fff;
   cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   font-size: 16px; font-weight: 800; color: var(--ink); padding: 6px;
 }
-.closet--wide .closet-btn { width: auto; min-height: 100px; }
+.closet--wide .closet-btn { min-height: 100px; }
 .closet-btn[aria-pressed="true"] { border-color: var(--green-edge); background: var(--soft-green); }
 .closet-more { align-self: flex-start; }
 /* Me: choose the buddy (four pictures, the same buttons as the closet) */
@@ -644,14 +647,6 @@ a { color: inherit; text-decoration: none; }
 .g-lang:disabled { cursor: default; opacity: .7; }
 .g-langs--sm { gap: 6px; }
 .g-langs--sm .g-lang { min-height: 40px; border-radius: 10px; font-size: 15px; }
-/* The caregiver's own language: in the sidebar above "Lock and exit", in the phone top bar under the brand. */
-.my-lang { display: flex; flex-direction: column; gap: 6px; }
-.my-lang--nav { padding: 0 2px 10px; }
-.my-lang-label { color: var(--g-nav-ink); font-size: 14px; font-weight: 800; padding: 0 6px; }
-.my-lang .g-lang { border-color: #4A5268; background: transparent; color: #fff; }
-.my-lang .g-lang--on { border-color: #fff; background: #fff; color: var(--slate); }
-.my-lang-error { margin: 0; color: #FFD9C2; font-size: 14px; font-weight: 800; }
-.my-lang--head { display: none; }
 .g-note--tight { margin: -4px 0 2px; }
 .g-safety { margin-top: 4px; font-size: 14px; font-weight: 800; color: #7A4E00; }
 .g-safety--bad { color: #9A3412; }
@@ -746,8 +741,6 @@ a { color: inherit; text-decoration: none; }
     padding: 16px 20px 14px; position: sticky; top: 0; z-index: 10;
   }
   .ghead-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .my-lang--head { display: flex; }
-  .my-lang--head .g-lang { min-height: 36px; }
   .ghead-brand { display: flex; align-items: center; gap: 10px; font-family: var(--f-head); font-weight: 700; font-size: 20px; }
   .ghead-lock {
     min-height: 44px; padding: 0 14px; border-radius: 12px; border: 0; background: #fff; color: var(--slate);
@@ -864,6 +857,10 @@ a { color: inherit; text-decoration: none; }
 .privacy-section h2 { font-family: var(--f-head); font-size: 22px; margin: 26px 0 8px; }
 .privacy-section ul { margin: 0; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 8px; font-size: 17px; }
 .privacy-back { display: inline-block; margin-top: 28px; }
+.lang-switch { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; }
+.lang-switch select {
+  min-height: 44px; padding: 0 10px; border-radius: 12px; border: 2px solid var(--edge); background: #fff; font-weight: 700;
+}
 .consent-check { display: flex; align-items: flex-start; gap: 10px; margin: 14px 0; font-size: 16px; font-weight: 700; cursor: pointer; }
 .consent-check input { width: 22px; height: 22px; margin: 2px 0 0; flex-shrink: 0; accent-color: var(--slate); }
 .consent-check--signup { max-width: 400px; margin: 0 auto 14px; text-align: start; }
@@ -880,3 +877,49 @@ a { color: inherit; text-decoration: none; }
 .alerts-line { font-weight: 700; color: var(--ink); }
 .alerts-devices { margin-top: 10px; }
 
+/* ---------- Phones (under 768 px) ----------
+   Child and grown-up screens alike: a slim top bar (logo, title, Lock) and the sections as a bottom tab bar
+   fixed to the window, with the iPhone safe areas (viewport-fit=cover in layout.js). The scrolling part
+   keeps room for the tab bar, so nothing hides behind it. */
+:root { --tabbar: 64px; --safe-b: env(safe-area-inset-bottom, 0px); }
+.ctop, .gtabs { display: none; }
+@media (max-width: 767.98px) {
+  .ctop {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    position: sticky; top: 0; z-index: 10; flex-shrink: 0; box-sizing: border-box; min-height: 56px;
+    padding: calc(4px + env(safe-area-inset-top, 0px)) 12px 4px;
+    background: #fff; border-bottom: 2px solid var(--line);
+  }
+  .ctop-brand { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; }
+  .ctop-brand span { min-width: 0; font-family: var(--f-head); font-weight: 700; font-size: 19px; line-height: 1.15; }
+  .ctop-lock {
+    display: flex; align-items: center; gap: 6px; flex-shrink: 0; min-height: 44px; padding: 0 12px; box-sizing: border-box;
+    border-radius: 12px; border: 2px solid var(--edge); background: #fff; font-size: 15px; font-weight: 800; line-height: 1.15;
+  }
+  .cmain-wrap { padding-bottom: calc(var(--tabbar) + var(--safe-b)); }
+  .cmain { padding: 14px 16px 20px; }
+  .ctabs, .gtabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; align-items: stretch; gap: 4px;
+    box-sizing: border-box; min-height: 0; height: calc(var(--tabbar) + var(--safe-b)); padding: 5px 6px calc(5px + var(--safe-b));
+  }
+  .ctab, .gtab {
+    flex: 1; min-width: 0; max-width: 120px; width: auto; min-height: 0; margin: 0 auto; border-radius: 14px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; text-align: center;
+  }
+  .ctab span, .gtab span { font-size: 13px; font-weight: 800; line-height: 1.15; }
+  .gtabs { background: var(--slate); }
+  .gtab { color: var(--g-nav-ink); }
+  .gtab[aria-current="page"] { background: var(--g-nav); color: #fff; }
+  .gtabs :focus-visible { outline-color: #fff; outline-offset: -3px; }
+  .ghead { gap: 0; min-height: 56px; box-sizing: border-box; justify-content: center; padding: calc(4px + env(safe-area-inset-top, 0px)) 12px 4px; }
+  .ghead-brand { min-width: 0; font-size: 18px; line-height: 1.15; }
+  .ghead-lock { flex-shrink: 0; }
+  .gpills { display: none; }
+  .gmain { padding-bottom: calc(var(--tabbar) + var(--safe-b)); }
+  .g-page { padding: 16px 12px 24px; }
+  .g-toast-wrap { bottom: calc(var(--tabbar) + var(--safe-b) + 12px); }
+  /* Screens without the bars keep clear of the iPhone home indicator. */
+  .focus--narrow, .done--narrow, .lock--narrow { padding-bottom: calc(20px + var(--safe-b)); }
+  .focus--narrow, .done--narrow { padding-left: 16px; padding-right: 16px; }
+  .privacy { padding-bottom: calc(36px + var(--safe-b)); }
+}
