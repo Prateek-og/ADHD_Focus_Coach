@@ -80,7 +80,7 @@ def create_app(s: Settings = settings) -> FastAPI:
 
     @app.get("/")
     def root():
-        return {"message": "ADHD Focus Coach API is running"}
+        return {"message": "Buddus API is running"}
 
     return app
 

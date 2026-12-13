@@ -361,11 +361,12 @@ Data / UI
     (the last one picked on the device is remembered).
 
 Setup / repo
-15. `requirements_win.txt` needs Python ≥ 3.12 (README says 3.11+). `google-genai` was missing (now pinned).
+15. `requirements_win.txt` needs Python ≥ 3.12 (`docs/development.md` says so). `google-genai` was missing (now pinned).
 16. The Alembic chain on a fresh DB lacked 10 model columns (fixed by migration `e1a2b3c4d5f6`).
     Legacy `feedback.task_step_id` is still in the DB but not the model, so `alembic check`
     reports it. Dropping it on Supabase needs a decision.
-17. README/RUNBOOK say "16 passed, 1 skipped": stale, see the counts above.
+17. ~~README/RUNBOOK test counts stale~~ Fixed: the README is now only the name and a short description; the
+    developer guide (run, test, build) is `docs/development.md`, and RUNBOOK.md is gone.
 18. Redis isn't really optional: see `REDIS_URL` above. `app/workers/queue.py` passes a TLS option that plain
     `redis://` rejects, so reminders are never queued with a local Redis. **For launch:** reminders
     need a real Redis (Upstash); not planned for local work.

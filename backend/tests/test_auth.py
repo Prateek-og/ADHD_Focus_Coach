@@ -14,7 +14,7 @@ def test_root_health_check(client: TestClient):
     """Verify application root endpoint is online and responsive."""
     response = client.get("/")
     assert response.status_code == 200
-    assert response.json() == {"message": "ADHD Focus Coach API is running"}
+    assert response.json() == {"message": "Buddus API is running"}
 
 
 def test_unauthenticated_request_returns_401(client: TestClient):
