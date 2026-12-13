@@ -36,3 +36,31 @@ export function uiRoleFor(backendRole) {
   if (r === 'CAREGIVER') return 'caregiver';
   return null;
 }
+
+/*
+ * "Forgot PIN?" on the child's Lock screen: the child is signed out, a
+ * grown-up signs in with their password, and the Grown-up area then asks for
+ * a new PIN. The mark lives in this tab only and lasts 15 minutes.
+ */
+const RESET_KEY = 'focus-buddy-pin-reset';
+export const PIN_RESET_MAX_AGE_MS = 15 * 60 * 1000;
+
+export function markPinReset(storage, now = Date.now()) {
+  try { storage.setItem(RESET_KEY, String(now)); } catch { /* the grown-up can still set a PIN in Settings */ }
+}
+
+/** True while a fresh mark is there; leaves it in place (the sign-in page shows a hint). */
+export function hasPinReset(storage, now = Date.now()) {
+  let raw = null;
+  try { raw = storage.getItem(RESET_KEY); } catch { return false; }
+  if (!raw || !/^[0-9]+$/.test(raw)) return false; // missing (null would read as time 0) or junk
+  const at = Number(raw);
+  return now - at >= 0 && now - at < PIN_RESET_MAX_AGE_MS;
+}
+
+/** True once for a fresh mark, and always clears it. */
+export function takePinReset(storage, now = Date.now()) {
+  const fresh = hasPinReset(storage, now);
+  try { storage.removeItem(RESET_KEY); } catch { /* ignore */ }
+  return fresh;
+}

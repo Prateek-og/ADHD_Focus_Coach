@@ -94,8 +94,35 @@ export function taskBody(form, current = null) {
   };
 }
 
-/** The backend's PIN rule (app/core/pin.py). */
+/** The backend's PIN rule (app/core/pin.py): 4 to 6 digits. */
 export const validPin = (pin) => /^[0-9]{4,6}$/.test(String(pin || ''));
+
+/**
+ * The PIN dialog's modes: "set" (Settings: 4 to 6 digits), "create" (before
+ * the first switch to a child) and "reset" (after "Forgot PIN?"), which ask
+ * for exactly 4 digits.
+ */
+export const PIN_MODES = {
+  set: { titleKey: 'dash.pin.setTitle', bodyKey: 'dash.pin.body', digits: [4, 6], errorKey: 'dash.pin.digits' },
+  create: { titleKey: 'pin.create.title', bodyKey: 'pin.create.body', digits: [4, 4], errorKey: 'pin.fourDigits' },
+  reset: { titleKey: 'pin.reset.title', bodyKey: 'pin.reset.body', digits: [4, 4], errorKey: 'pin.fourDigits' },
+};
+
+export const pinMode = (mode) => PIN_MODES[mode] || PIN_MODES.set;
+
+/** Whether a typed PIN fits the mode (and so the backend's rule). */
+export function pinFits(pin, mode) {
+  const [min, max] = pinMode(mode).digits;
+  const s = String(pin || '');
+  return validPin(s) && s.length >= min && s.length <= max;
+}
+
+/**
+ * Switching to a child: what to do first. "pin" when the caregiver has no PIN
+ * (or the backend said so with 409), "switch" otherwise. An unknown status
+ * (null) tries the switch: the backend refuses without a PIN.
+ */
+export const handOverStep = (pinStatus) => (pinStatus === false ? 'pin' : 'switch');
 
 /**
  * Phase 3 kept these in the browser; the backend has them now (read marks on

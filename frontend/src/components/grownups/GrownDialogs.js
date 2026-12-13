@@ -13,7 +13,8 @@ import { setCaregiverPin, getChildSignInTicket, createChild, resetChildPassword 
 import { savePendingTicket } from '@/lib/accountSwitch';
 import { generateChildPassword, makeChildUsername } from '@/lib/childLogin';
 import { isDev, backendErrorMessage } from '@/lib/devErrors';
-import { validPin } from '@/lib/grownups';
+import { handOverStep, pinFits, pinMode } from '@/lib/grownups';
+import { httpStatus } from '@/lib/devErrors';
 
 export function Field({ id, label, note, children }) {
   return (
@@ -29,82 +30,115 @@ export function ErrorLine({ text }) {
   return text ? <p className="g-error" role="alert">{text}</p> : null;
 }
 
-/** Set or change the caregiver PIN (4 to 6 digits, typed twice). */
-export function PinDialog({ open, onClose, onSaved }) {
+/**
+ * The PIN typed twice and saved. `mode` (src/lib/grownups.js PIN_MODES):
+ * "set" in Settings (4 to 6 digits), "create" before the first switch to a
+ * child and "reset" after "Forgot PIN?" (4 digits).
+ */
+function PinForm({ mode = 'set', onSaved, onCancel, cancelKey = 'common.cancel' }) {
   const t = useT();
   const app = useApp();
+  const m = pinMode(mode);
+  const max = m.digits[1];
   const [a, setA] = useState('');
   const [b, setB] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const close = () => { setA(''); setB(''); setError(''); onClose(); };
+  const digits = (v) => v.replace(/[^0-9]/g, '').slice(0, max);
   const save = async (e) => {
     e.preventDefault();
-    if (!validPin(a)) { setError(t('dash.pin.digits')); return; }
+    if (!pinFits(a, mode)) { setError(t(m.errorKey)); return; }
     if (a !== b) { setError(t('dash.pin.mismatch')); return; }
     setBusy(true);
     try {
       await setCaregiverPin(app.getToken, a);
       setA(''); setB(''); setError('');
-      onSaved?.();
-      onClose();
+      await onSaved?.();
     } catch (err) {
       console.error('PIN save failed:', err.message);
       setError(t('dash.pin.saveFailed'));
     } finally { setBusy(false); }
   };
+  const cancel = () => { setA(''); setB(''); setError(''); onCancel(); };
   return (
-    <Dialog open={open} onClose={close} title={t('dash.pin.setTitle')} tone="grown">
-      <form className="g-form" onSubmit={save}>
-        <p className="g-note">{t('dash.pin.body')}</p>
-        <Field id="pin-new" label={t('dash.pin.new')}>
-          <input id="pin-new" className="g-input" type="password" inputMode="numeric" autoComplete="new-password"
-            maxLength={6} value={a} onChange={(e) => setA(e.target.value.replace(/[^0-9]/g, ''))} autoFocus />
-        </Field>
-        <Field id="pin-again" label={t('dash.pin.again')}>
-          <input id="pin-again" className="g-input" type="password" inputMode="numeric" autoComplete="new-password"
-            maxLength={6} value={b} onChange={(e) => setB(e.target.value.replace(/[^0-9]/g, ''))} />
-        </Field>
-        <ErrorLine text={error} />
-        <div className="g-actions">
-          <button type="button" className="g-btn" onClick={close}>{t('common.cancel')}</button>
-          <button type="submit" className="g-btn g-btn--dark" disabled={busy}>{busy ? t('common.saving') : t('dash.pin.save')}</button>
-        </div>
-      </form>
+    <form className="g-form" onSubmit={save}>
+      <p className="g-note">{t(m.bodyKey)}</p>
+      <Field id="pin-new" label={t(max === 4 ? 'pin.new4' : 'dash.pin.new')}>
+        <input id="pin-new" className="g-input" type="password" inputMode="numeric" autoComplete="new-password"
+          maxLength={max} value={a} onChange={(e) => setA(digits(e.target.value))} autoFocus />
+      </Field>
+      <Field id="pin-again" label={t('dash.pin.again')}>
+        <input id="pin-again" className="g-input" type="password" inputMode="numeric" autoComplete="new-password"
+          maxLength={max} value={b} onChange={(e) => setB(digits(e.target.value))} />
+      </Field>
+      <ErrorLine text={error} />
+      <div className="g-actions">
+        <button type="button" className="g-btn" onClick={cancel}>{t(cancelKey)}</button>
+        <button type="submit" className="g-btn g-btn--dark" disabled={busy}>{busy ? t('common.saving') : t('dash.pin.save')}</button>
+      </div>
+    </form>
+  );
+}
+
+/** Set or change the caregiver PIN in a dialog of its own (Settings, Overview, after "Forgot PIN?"). */
+export function PinDialog({ open, onClose, onSaved, mode = 'set' }) {
+  const t = useT();
+  return (
+    <Dialog open={open} onClose={onClose} title={t(pinMode(mode).titleKey)} tone="grown">
+      {open && <PinForm mode={mode} onCancel={onClose} onSaved={async () => { await onSaved?.(); onClose(); }} />}
     </Dialog>
   );
 }
 
-/** "Lock and exit": sign out and sign the chosen child in on this device. */
-export function HandOverDialog({ open, onClose, onSetPin }) {
+/**
+ * "Lock and exit": sign out and sign the chosen child in on this device.
+ * Without a PIN the caregiver could not come back, so one is created first
+ * ("create" step) and the switch only goes on once it is saved. The backend
+ * refuses the switch without a PIN too (409), which leads to the same step.
+ */
+export function HandOverDialog({ open, onClose }) {
   const t = useT();
   const app = useApp();
   const grown = useGrown();
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState('');
+  const [needPin, setNeedPin] = useState(null); // the child to switch to once a PIN is saved
   const kids = app.children || [];
-  const hand = async (child) => {
-    setBusyId(child.id);
+  const close = () => { setError(''); setNeedPin(null); setBusyId(null); onClose(); };
+  // pinSaved: a PIN was saved just now (grown.pin in this render is still the old value).
+  const hand = async (child, pinSaved = false) => {
     setError('');
+    if (!pinSaved && handOverStep(grown?.pin) === 'pin') { setNeedPin(child); return; }
+    setBusyId(child.id);
     try {
       const { ticket } = await getChildSignInTicket(app.getToken, child.id);
       savePendingTicket(sessionStorage, ticket, 'child');
       await app.signOutTo('/login');
     } catch (err) {
+      setBusyId(null);
+      if (httpStatus(err) === 409) { setNeedPin(child); grown?.loadPin(); return; }
       console.error('Could not switch to the child account:', err.message);
       setError(t('dash.switch.failedBody'));
-      setBusyId(null);
     }
   };
+  const pinSaved = async () => {
+    const child = needPin;
+    await grown?.loadPin();
+    setNeedPin(null);
+    // The switch was only waiting for the PIN: go on without another tap.
+    if (child) await hand(child, true);
+  };
+  if (needPin) {
+    return (
+      <Dialog open={open} onClose={close} title={t('pin.create.title')} tone="grown">
+        <PinForm mode="create" onCancel={() => setNeedPin(null)} cancelKey="pin.create.back" onSaved={pinSaved} />
+      </Dialog>
+    );
+  }
   return (
-    <Dialog open={open} onClose={() => { setError(''); onClose(); }} title={t('grown.handover.title')} tone="grown">
+    <Dialog open={open} onClose={close} title={t('grown.handover.title')} tone="grown">
       <p className="g-note">{t('dash.switch.toChildBody')}</p>
-      {grown?.pin === false && (
-        <div className="g-warn">
-          <p>{t('grown.handover.noPin')}</p>
-          <button type="button" className="g-btn" onClick={onSetPin}>{t('grown.handover.setPinFirst')}</button>
-        </div>
-      )}
+      {grown?.pin === false && <p className="g-note">{t('pin.create.first')}</p>}
       {!kids.length && <p className="g-note">{t('grown.handover.noChild')}</p>}
       <div className="g-stack">
         {kids.map((c) => (
@@ -113,7 +147,7 @@ export function HandOverDialog({ open, onClose, onSetPin }) {
           </button>
         ))}
         <ErrorLine text={error} />
-        <button type="button" className="g-btn g-btn--block" onClick={onClose}>{t('grown.handover.stay')}</button>
+        <button type="button" className="g-btn g-btn--block" onClick={close}>{t('grown.handover.stay')}</button>
       </div>
     </Dialog>
   );

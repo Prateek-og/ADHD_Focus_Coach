@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useRef, Suspense } from "react";
 import { loginAction, AFTER_SIGN_UP_URL, AFTER_SIGN_IN_URL, SIGN_UP_URL, SIGN_IN_URL } from "@/lib/authFlow";
 import { onboardUser, getMe } from "@/lib/api";
-import { takePendingTicket } from "@/lib/accountSwitch";
+import { hasPinReset, takePendingTicket } from "@/lib/accountSwitch";
 import { useT, setLanguage } from "@/i18n";
 import LanguageSwitch from "@/i18n/LanguageSwitch";
 import Buddy from "@/components/buddy/Buddy";
@@ -30,6 +30,9 @@ function LoginContent({ defaultMode = "login" }) {
   const { signIn } = useSignIn();
   const action = loginAction({ isSignedIn, mode: authMode, justSignedUp });
   const [signingOut, setSigningOut] = useState(false);
+  // After "Forgot PIN?" on the child's Lock screen: say what comes next.
+  const [pinReset, setPinReset] = useState(false);
+  useEffect(() => { setPinReset(hasPinReset(window.sessionStorage)); }, []);
 
   // Keep the tab in step with the URL (Clerk's "Sign in"/"Sign up" links change it).
   useEffect(() => {
@@ -232,6 +235,7 @@ function LoginContent({ defaultMode = "login" }) {
           )}
 
           {/* Status & Error alerts */}
+          {pinReset && !status && <div className="auth-status" role="status">{t("login.pinResetHint")}</div>}
           {status && <div className="auth-status">{status}</div>}
           {error && <div className="auth-error">{error}</div>}
 

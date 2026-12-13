@@ -36,12 +36,15 @@ test('each backend answer has its own message', () => {
   assert.equal(unlockErrorKey(new Error('Failed to fetch')), 'lock.failed');
 });
 
-test('a right PIN switches with the one-time ticket; "Forgot PIN" signs out to the password', () => {
+test('a right PIN switches with the one-time ticket; "Forgot PIN" asks, marks a reset, signs out', () => {
   const screen = read('../src/components/lock/LockScreen.js');
   const send = screen.slice(screen.indexOf('const send = useCallback'), screen.indexOf('const press = useCallback'));
   assert.ok(send.indexOf('await caregiverUnlock(') < send.indexOf("savePendingTicket(sessionStorage, ticket, 'caregiver')"));
   assert.ok(send.indexOf('savePendingTicket(') < send.indexOf("await app.signOutTo('/login')"));
-  assert.match(screen, /const forgot = \(\) => \{ setBusy\(true\); app\.signOutTo\('\/login'\); \}/);
+  const forgot = screen.slice(screen.indexOf('const forgot = () =>'), screen.indexOf('const forgotDialog'));
+  assert.ok(forgot.indexOf('markPinReset(sessionStorage)') < forgot.indexOf("app.signOutTo('/login')"));
+  // The button only opens the question: a child's stray tap signs nobody out.
+  assert.match(screen, /className="lock-forgot" onClick=\{\(\) => setForgotOpen\(true\)\}/);
   // The PIN is never kept: cleared after a failed try, never stored.
   assert.match(send, /setPin\(''\)/);
   assert.doesNotMatch(screen, /localStorage/);

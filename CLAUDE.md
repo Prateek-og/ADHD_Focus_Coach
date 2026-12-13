@@ -79,8 +79,10 @@ npm install                                  # first time only
 npm run dev                                  # http://localhost:3000
 
 # Tests
-cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 629 passed
-cd frontend; npm test; npm run check:i18n                    # 145 passed; language check
+cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 630 passed
+cd frontend; npm test; npm run check:i18n                    # 152 passed; language check
+cd frontend; npm run test:e2e    # browser test (Playwright); needs both servers running. Run it from
+                                 # PowerShell: from Git Bash the browser fails to start ("spawn UNKNOWN").
 # One-time: sh scripts/install-hooks.sh  -> the pre-commit hook runs scripts/verify.sh
 # (backend + frontend tests, language check, lint) and blocks the commit on failure.
 ```
@@ -128,10 +130,12 @@ down: reset a child's in the Grown-up area (Settings), the caregiver's in the Cl
   towards or … likely to be accessed by" under-18s. Ollama was removed from the
   project (not from the machine). Keep new providers behind `app/ai/registry.py`.
   Hindi quality test: `backend/scripts/hindi_eval.py`.
-- **Caregiver lock:** see `docs/caregiver-lock-options.md`. Recommended:
-  separate child and caregiver logins (what the backend already enforces),
-  optionally with a caregiver PIN that switches the Clerk session on shared
-  devices. To be implemented in Phase 2.
+- **Caregiver lock:** see `docs/caregiver-lock-options.md`. Separate child and caregiver logins; the
+  caregiver PIN switches the Clerk session on shared devices. **A PIN is required before child mode**
+  (decided 2026-12-13): "Lock and exit" first asks for a 4-digit PIN, and `POST /children/{id}/sign-in-ticket`
+  answers 409 without one. "Forgot PIN?" on the Lock screen signs the child out; after the password
+  sign-in the Grown-up area asks for a new PIN (`markPinReset` in `src/lib/accountSwitch.js`, this tab only,
+  15 minutes). Settings still changes the PIN with 4 to 6 digits, and an old 5- or 6-digit PIN keeps working.
 
 ## Working rules
 

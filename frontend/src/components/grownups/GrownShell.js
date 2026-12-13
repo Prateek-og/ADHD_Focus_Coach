@@ -3,15 +3,18 @@
  * The caregiver's frame (docs/design/v2 Laptop-Grownups / Mobile-Grownups):
  * a dark sidebar at 1024 px and up; below that a dark header with a Lock
  * button and the sections as pills. Both are in the page; CSS shows one.
- * "Lock and exit" hands the device to a child.
+ * "Lock and exit" hands the device to a child (a PIN is created first if
+ * there is none). After "Forgot PIN?" on the child's Lock screen and the
+ * password sign-in, it asks for a new PIN once.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useT } from '@/i18n';
 import Icon from '@/components/Icon';
 import Buddy from '@/components/buddy/Buddy';
 import GrownData, { useGrown } from './GrownData';
+import { takePinReset } from '@/lib/accountSwitch';
 import { HandOverDialog, PinDialog } from './GrownDialogs';
 
 export const GROWN_NAV = [
@@ -24,8 +27,10 @@ function Frame({ children }) {
   const t = useT();
   const path = usePathname() || '/';
   const grown = useGrown();
-  const [dialog, setDialog] = useState(null); // 'handover' | 'pin' | null
+  const [dialog, setDialog] = useState(null); // 'handover' | 'reset' | null
   const lock = () => setDialog('handover');
+  // Back from "Forgot PIN?": the grown-up has signed in with the password; now a new PIN.
+  useEffect(() => { if (takePinReset(sessionStorage)) setDialog('reset'); }, []);
   return (
     <div className="gshell">
       <nav className="gnav" aria-label={t('grown.area')}>
@@ -52,8 +57,8 @@ function Frame({ children }) {
         </header>
         <main className="gmain" id="main">{children}</main>
       </div>
-      <HandOverDialog open={dialog === 'handover'} onClose={() => setDialog(null)} onSetPin={() => setDialog('pin')} />
-      <PinDialog open={dialog === 'pin'} onClose={() => setDialog(null)} onSaved={grown.loadPin} />
+      <HandOverDialog open={dialog === 'handover'} onClose={() => setDialog(null)} />
+      <PinDialog open={dialog === 'reset'} mode="reset" onClose={() => setDialog(null)} onSaved={grown.loadPin} />
     </div>
   );
 }

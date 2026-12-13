@@ -3,8 +3,9 @@
  * Lock (docs/design/v2 Laptop-Lock / Mobile-Lock): the way from the child's
  * account to the caregiver's. The caregiver types their PIN; the backend
  * answers with a one-time sign-in ticket, this device signs the child out,
- * and /login signs the caregiver in with it. "Forgot PIN?" signs out to the
- * normal password sign-in.
+ * and /login signs the caregiver in with it. "Forgot PIN?" asks first, then
+ * signs out to the normal password sign-in; after it the Grown-up area asks
+ * for a new PIN (src/lib/accountSwitch.js markPinReset).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -13,7 +14,8 @@ import { useApp } from '@/components/app/AppProvider';
 import Icon from '@/components/Icon';
 import Buddy from '@/components/buddy/Buddy';
 import { caregiverUnlock } from '@/lib/api';
-import { savePendingTicket } from '@/lib/accountSwitch';
+import { markPinReset, savePendingTicket } from '@/lib/accountSwitch';
+import Dialog from '@/components/ui/Dialog';
 import { useWide } from '@/lib/useMedia';
 import { useAvatar, wornLook } from '@/lib/avatar';
 import { PIN_MAX, canSend, dotCount, pressKey, unlockErrorKey } from '@/lib/pinPad';
@@ -30,6 +32,7 @@ export default function LockScreen() {
   const [msg, setMsg] = useState({ key: 'lock.enter', error: false });
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
   const busyRef = useRef(false);
 
   const send = useCallback(async (value) => {
@@ -77,7 +80,19 @@ export default function LockScreen() {
   }, [press]);
 
   const back = () => { if (window.history.length > 1) router.back(); else router.push('/'); };
-  const forgot = () => { setBusy(true); app.signOutTo('/login'); };
+  const forgot = () => {
+    setForgotOpen(false);
+    setBusy(true);
+    markPinReset(sessionStorage);
+    app.signOutTo('/login');
+  };
+  const forgotDialog = (
+    <Dialog open={forgotOpen} onClose={() => setForgotOpen(false)} title={t('lock.forgotTitle')}>
+      <p className="dlg-text">{t('lock.forgotBody')}</p>
+      <button type="button" className="cta cta-primary cta--60 w100" onClick={forgot}>{t('lock.forgotGo')}</button>
+      <button type="button" className="cta cta-secondary cta--56 w100" onClick={() => setForgotOpen(false)} autoFocus>{t('common.cancel')}</button>
+    </Dialog>
+  );
 
   const dots = (
     <div className="pin-dots" role="img" aria-label={t('lock.typed', { n: pin.length })}>
@@ -109,7 +124,7 @@ export default function LockScreen() {
   );
   const status = <div className={`lock-msg${msg.error ? ' lock-msg--error' : ''}`} role="status">{t(msg.key)}</div>;
   const forgotBtn = (
-    <button type="button" className="lock-forgot" onClick={forgot} disabled={busy}>
+    <button type="button" className="lock-forgot" onClick={() => setForgotOpen(true)} disabled={busy}>
       {wide ? t('lock.forgot') : t('lock.forgotShort')}
     </button>
   );
@@ -138,6 +153,7 @@ export default function LockScreen() {
             {forgotBtn}
           </div>
         </section>
+        {forgotDialog}
       </main>
     );
   }
@@ -156,6 +172,7 @@ export default function LockScreen() {
       <div className="grow" />
       {pad}
       {forgotBtn}
+      {forgotDialog}
     </main>
   );
 }

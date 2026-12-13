@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.models.child import Child
 from app.models.task import Task, TaskStatus, FocusState
 from app.models.user import User
+from app.core import pin as pin_policy
 from tests.conftest import make_auth_header
 
 
@@ -264,14 +265,28 @@ def test_reset_child_password_rejects_short_password(client: TestClient, caregiv
 # Switching the device to the child's own account (sign-in ticket)
 # ---------------------------------------------------------------------------
 
-def test_caregiver_gets_sign_in_ticket_for_own_child(client: TestClient, caregiver: User, child: Child, child_user: User):
+def _give_pin(db: Session, user: User, pin: str = "1234") -> None:
+    user.caregiver_pin_hash = pin_policy.hash_pin(pin)
+    db.commit()
+
+
+def test_sign_in_ticket_needs_a_caregiver_pin(client: TestClient, caregiver: User, child: Child, child_user: User):
+    response = client.post(f"/children/{child.id}/sign-in-ticket", headers=make_auth_header(caregiver.clerk_user_id))
+    assert response.status_code == 409
+    assert "PIN" in response.json()["detail"]
+
+
+def test_caregiver_gets_sign_in_ticket_for_own_child(client: TestClient, caregiver: User, child: Child,
+                                                     child_user: User, db: Session):
+    _give_pin(db, caregiver)
     response = client.post(f"/children/{child.id}/sign-in-ticket", headers=make_auth_header(caregiver.clerk_user_id))
     assert response.status_code == 200
     # The ticket is for the CHILD's Clerk account, never the caregiver's.
     assert response.json() == {"ticket": f"ticket_for_{child_user.clerk_user_id}"}
 
 
-def test_sign_in_ticket_denied_for_other_caregiver(client: TestClient, caregiver2: User, child: Child):
+def test_sign_in_ticket_denied_for_other_caregiver(client: TestClient, caregiver2: User, child: Child, db: Session):
+    _give_pin(db, caregiver2)  # a PIN never opens another caregiver's child
     response = client.post(f"/children/{child.id}/sign-in-ticket", headers=make_auth_header(caregiver2.clerk_user_id))
     assert response.status_code == 404
 
@@ -282,6 +297,7 @@ def test_sign_in_ticket_denied_for_child_role(client: TestClient, child_user: Us
 
 
 def test_sign_in_ticket_for_child_without_login_is_404(client: TestClient, caregiver: User, db: Session):
+    _give_pin(db, caregiver)
     orphan = Child(caregiver_id=caregiver.id, user_id=None, name="No Login", age=7, class_name="2")
     db.add(orphan); db.commit(); db.refresh(orphan)
     response = client.post(f"/children/{orphan.id}/sign-in-ticket", headers=make_auth_header(caregiver.clerk_user_id))

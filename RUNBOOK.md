@@ -131,7 +131,7 @@ $env:PYTHONIOENCODING='utf-8'
 .\.venv\Scripts\python.exe -m pytest tests -q
 ```
 
-Expected: **629 passed**.
+Expected: **630 passed**.
 
 `tests/conftest.py` stubs:
 - `app.services.ai_service.get_ai_provider` → deterministic offline provider
@@ -244,4 +244,4 @@ Forbidden combinations:
 7. Overlay each allowed accessory and confirm alignment.
 8. Verify restrictions: Snek = none, Robo = no glasses, Sobo = no cap.
 9. Open Progress: summaries/streaks come from the backend, not mock data.
-10. Run §5 commands; expect green lint, green build, 629 passed.
+10. Run §5 commands; expect green lint, green build, 630 passed.
