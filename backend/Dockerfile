@@ -21,6 +21,9 @@ COPY alembic.ini ./
 COPY alembic/ ./alembic/
 
 # Expose the API port
+# The image is for deployments: production unless the platform says otherwise (no /docs, generic errors).
+ENV APP_ENV=production
+
 EXPOSE 8000
 
 # Apply pending schema migrations (Supabase), then start FastAPI

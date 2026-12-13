@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     VAPID_PRIVATE_KEY: str = ""
     VAPID_SUBJECT: str = ""
 
+    # Production: the API's own host names (comma-separated, e.g. "focus-buddy-api.onrender.com").
+    # When set, requests with another Host header get 400. Empty: no host check.
+    ALLOWED_HOSTS: str = ""
+
     @property
     def ai_provider(self) -> str:
         """Normalised provider name, validated against app/ai/registry.py."""
@@ -74,6 +78,28 @@ class Settings(BaseSettings):
         # Development only (push services want mailto: or an https address without a port).
         # Production must set VAPID_SUBJECT, or push stays off.
         return "https://localhost" if self.is_dev else ""
+
+    @property
+    def allowed_hosts(self) -> list[str]:
+        return [h.strip().lower() for h in self.ALLOWED_HOSTS.split(",") if h.strip()]
+
+    def production_warnings(self) -> list[str]:
+        """Settings that are fine locally but risky in production (logged at start-up)."""
+        if self.is_dev:
+            return []
+        out = []
+        local = [o for o in self.cors_origins if not o.startswith("https://") or "localhost" in o or "127.0.0.1" in o]
+        if "*" in self.cors_origins:
+            out.append("FRONTEND_URL contains '*': set the web app's https origin(s)")
+        elif local:
+            out.append(f"FRONTEND_URL has local or non-https origins: {', '.join(local)}")
+        if not self.allowed_hosts:
+            out.append("ALLOWED_HOSTS is empty: any Host header is accepted")
+        if (self.VAPID_PUBLIC_KEY or self.VAPID_PRIVATE_KEY) and not self.push_enabled:
+            out.append("web push is off: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT are all needed")
+        elif not self.push_enabled:
+            out.append("web push is off (no VAPID keys): urgent alerts reach caregivers in the app only")
+        return out
 
     @property
     def cors_origins(self) -> list[str]:

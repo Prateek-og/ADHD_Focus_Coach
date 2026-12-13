@@ -140,11 +140,11 @@ uvicorn, so the Supabase schema is migrated before the API accepts traffic.
 cd ADHD_Focus_Coach\backend
 $env:PYTHONIOENCODING='utf-8'
 .\.venv\Scripts\python.exe -m pytest tests -q
-# expected: 697 passed
+# expected: 705 passed
 
 # Frontend
 cd ..\frontend
-npm test          # expected: 209 passed
+npm test          # expected: 214 passed
 npm run test:e2e  # browser tests (PIN, lock screen, Phase 4); need the backend and npm run dev running
 npm run check:i18n  # expected: language check passed (English and formal Hindi only)
 npm run lint      # expected: no errors
@@ -181,10 +181,9 @@ ADHD_Focus_Coach/
 ## 6. Good to know
 
 - Backend API version: `1.1`. The `device_router` is disabled on purpose.
-- Accessories: Cap and Bow are free; Glasses unlock at 200 pts, Scarf at 300.
-  Snek allows no accessories, Robo no glasses, Sobo no cap.
-- Selecting a Rive buddy replaces the SVG dog as the main avatar; accessories
-  are SVG overlays on top.
+- Buddies: Buddy, Momo, Tara and Golu (Rive, all free); accessories are part of the
+  Rive files (see CLAUDE.md, Phase 5a).
+- Production notes (env variables, migrations, secret scan): [docs/production.md](docs/production.md).
 - Clerk uses the Next.js 16 `proxy.js` convention, so the build is warning-free.
 
 Full operational details are in [RUNBOOK.md](RUNBOOK.md).

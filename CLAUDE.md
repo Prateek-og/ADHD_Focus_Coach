@@ -80,8 +80,8 @@ npm install                                  # first time only
 npm run dev                                  # http://localhost:3000
 
 # Tests
-cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 697 passed
-cd frontend; npm test; npm run check:i18n                    # 209 passed; language check
+cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 705 passed
+cd frontend; npm test; npm run check:i18n                    # 214 passed; language check
 cd frontend; npm run test:e2e    # 33 browser tests (Playwright, about 13 minutes; screenshots in
                                  # e2e/screenshots/, not committed); needs both servers running. Run it from
                                  # PowerShell: from Git Bash the browser fails to start ("spawn UNKNOWN").
@@ -96,7 +96,8 @@ cd frontend; npm run test:e2e    # 33 browser tests (Playwright, about 13 minute
 # (backend + frontend tests, language check, lint) and blocks the commit on failure.
 ```
 
-Don't run `npm run build` while `npm run dev` is running (they share `.next`).
+Don't run `npm run build` while `npm run dev` is running (they share `.next`); for a production build next to
+it use another folder: `NEXT_DIST_DIR=.next-prod npm run build`, then `NEXT_DIST_DIR=.next-prod npx next start -p 3100`.
 
 ## Environment variables
 
@@ -110,7 +111,8 @@ Don't run `npm run build` while `npm run dev` is running (they share `.next`).
 | `CLERK_JWKS_URL` | yes | `https://<instance>.clerk.accounts.dev/.well-known/jwks.json`. App refuses to import without it. |
 | `AI_PROVIDER` | no | `gemini` (default and only registered provider; `openai` = legacy alias). **Generation and the guardrails safety check both use it.** |
 | `GEMINI_API_KEY` / `GEMINI_MODEL` | yes / no | Model default `gemini-3.5-flash-lite` (since 2026-12-10). **At launch, the Render backend's environment must set the same model.** `OPENAI_API_KEY` is still read as a fallback key for old `.env` files. |
-| `APP_ENV` | no | `development` (default) puts the real cause into AI/safety 503 errors; set `production` for generic messages. |
+| `APP_ENV` | no | `development` (default locally) puts the real cause into AI/safety 503 errors and serves `/docs`; `production` (the Docker image's default) gives generic messages and no `/docs`, `/redoc`, `/openapi.json`. |
+| `ALLOWED_HOSTS` | no | Production: the API's host name(s); other Host headers get 400. Empty: no check (a start-up warning in production). |
 | `FRONTEND_URL` | no | Comma-separated CORS origins. Default `http://localhost:3000,http://127.0.0.1:3000`. |
 | `AI_TIMEOUT_SECONDS` | no | Default 12, minimum 10 (Gemini's own). Longest wait for one AI call; then the fallback lines are used. |
 | `SAFETY_RECHECK_SECONDS` | no | Default 60. How often open safety checks are tried again (thread in the API process); 0 = off. |
@@ -257,6 +259,16 @@ moved to the API once and then removed.
   Safari outside the Home Screen app gets the "add to Home Screen" line; blocked or unsupported browsers say so.
 - `e2e/push.spec.mjs`: a fake push service on 127.0.0.1 and a fake PushManager (headless Chromium can't subscribe);
   the test decrypts what the API sent (RFC 8291) and checks the text.
+
+### 6.4 Production readiness
+
+Details, the secret-scan result, the env variables for Render and Vercel and the 17 migrations of the first
+deploy: `docs/production.md`. In short: no secrets in the git history (gitleaks + a `git grep` pass; only the
+public Clerk `pk_test_` key and placeholders). Dev-only pages are `page.dev.js` (only `next dev` knows the
+extension), so `/dev/buddy` is not in production builds. The API has `create_app(settings)`: no docs routes outside
+development, optional `ALLOWED_HOSTS`, CORS from `FRONTEND_URL` only, start-up warnings for risky production
+settings (`settings.production_warnings()`). The Docker image defaults to `APP_ENV=production` and runs
+`alembic upgrade head &&` before uvicorn.
 
 ## Phase 7 launch checklist
 
