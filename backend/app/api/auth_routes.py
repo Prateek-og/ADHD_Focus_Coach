@@ -5,16 +5,24 @@ Authentication routes.
 POST /auth/onboard -> Create the application user after Clerk authentication.
 GET  /auth/me      -> Return the current application user.
 GET/PUT/DELETE /auth/caregiver-pin -> Caregiver manages an optional switch-back PIN.
+POST   /auth/consent   -> The caregiver agrees to the current privacy notice (needed before adding a child).
+GET    /auth/me/export -> The caregiver's and their children's data, as JSON.
+DELETE /auth/me        -> The caregiver deletes their account and all their children's data for good.
 POST /auth/caregiver-unlock -> From a child session: PIN -> caregiver sign-in ticket.
 """
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core import clerk_tickets
 from app.core import pin as pin_policy
+from app.core import privacy
 from app.core.database import get_db
 from app.core.security import (
     get_clerk_identity,
@@ -24,6 +32,7 @@ from app.core.security import (
 )
 from app.models.child import Child
 from app.models.user import User
+from app.services import account_service
 from app.schemas.user import (
     CaregiverPinSet,
     CaregiverPinStatus,
@@ -114,6 +123,13 @@ def get_me(
         # The caregiver's own language (a child's is in "child" below).
         "language": current_user.language or "en",
     }
+    if str(current_user.role).endswith("CAREGIVER"):
+        me["consent"] = {
+            "version": current_user.consent_version,
+            "at": current_user.consent_at.isoformat() if current_user.consent_at else None,
+            "current": privacy.NOTICE_VERSION,
+            "needed": privacy.consent_needed(current_user),
+        }
     # A child account also gets its own profile basics, so the app can show
     # the child's language without caregiver-only endpoints.
     child = db.execute(
@@ -223,3 +239,53 @@ def caregiver_unlock(
         caregiver.caregiver_pin_hash = pin_policy.hash_pin(data.pin)
     db.commit()
     return CaregiverUnlockResponse(ticket=clerk_tickets.create_sign_in_ticket(caregiver.clerk_user_id))
+
+
+# ─── Privacy: consent, export, deleting the account ──────────────────
+
+class ConsentRequest(BaseModel):
+    version: str
+
+
+@router.post("/consent")
+def give_consent(
+    data: ConsentRequest,
+    db: Session = Depends(get_db),
+    caregiver: User = Depends(require_caregiver),
+):
+    """The caregiver agrees to the notice they were shown; it must be the current one."""
+    if data.version != privacy.NOTICE_VERSION:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="The privacy notice has changed; please read it again.")
+    caregiver.consent_version = privacy.NOTICE_VERSION
+    caregiver.consent_at = datetime.now(timezone.utc)
+    db.commit()
+    return {"version": caregiver.consent_version, "at": caregiver.consent_at.isoformat(), "needed": False}
+
+
+@router.get("/me/export")
+def export_my_data(
+    db: Session = Depends(get_db),
+    caregiver: User = Depends(require_caregiver),
+):
+    """Everything stored about the caregiver and their children (no PIN hash, no sign-in ids)."""
+    data = account_service.export_caregiver(db, caregiver)
+    return JSONResponse(data, headers={"Content-Disposition": 'attachment; filename="focus-buddy-data.json"'})
+
+
+class DeleteAccountRequest(BaseModel):
+    confirm: bool
+
+
+@router.delete("/me")
+def delete_my_account(
+    data: DeleteAccountRequest,
+    db: Session = Depends(get_db),
+    caregiver: User = Depends(require_caregiver),
+):
+    """Deletes the caregiver, all their children's data and their sign-in accounts, for good."""
+    if not data.confirm:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Confirm the deletion.")
+    result = account_service.delete_caregiver_account(db, caregiver)
+    failed = account_service.delete_clerk_users(result["clerk_user_ids"])
+    return {"deleted": True, "rows": result["counts"], "sign_in_accounts_not_removed": failed}
+

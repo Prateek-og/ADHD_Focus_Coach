@@ -80,9 +80,9 @@ npm install                                  # first time only
 npm run dev                                  # http://localhost:3000
 
 # Tests
-cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 666 passed
-cd frontend; npm test; npm run check:i18n                    # 187 passed; language check
-cd frontend; npm run test:e2e    # 23 browser tests (Playwright, about 13 minutes; screenshots in
+cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 676 passed
+cd frontend; npm test; npm run check:i18n                    # 197 passed; language check
+cd frontend; npm run test:e2e    # 26 browser tests (Playwright, about 13 minutes; screenshots in
                                  # e2e/screenshots/, not committed); needs both servers running. Run it from
                                  # PowerShell: from Git Bash the browser fails to start ("spawn UNKNOWN").
 # Browser tests sign in with Clerk's testing support (@clerk/testing: Testing Token + sign-in ticket,
@@ -213,13 +213,30 @@ moved to the API once and then removed.
   `b2c3d4e5f6a8`, on by default), `GET/PUT /children/{id}/sound` (the child or their caregiver), also in
   `/auth/me` and `GET /children`. A failed save puts the button back and says so.
 
+## Phase 6: launch must-haves (2026-12-13)
+
+### 6.1 Privacy notice, consent, export and deletion
+
+- `/privacy` (public, `src/app/privacy/page.js`, text in `privacy.*`, Hindi with आप) is a **draft to be reviewed**
+  (says so in the code; contact details still missing). Its version is `NOTICE_VERSION` in `src/lib/privacy.js` and
+  `app/core/privacy.py` (a test keeps them equal); a new version asks every caregiver again.
+- Consent: `users.consent_at` / `consent_version` (migration `c3d4e5f6a7b9`); `POST /auth/consent {version}`;
+  `/auth/me` → `consent` for caregivers. Sign-up shows Clerk's form only after the box is ticked (saved after
+  onboarding); everyone else gets `ConsentDialog` (can't be closed) in the Grown-up area. **`POST /children` answers
+  403 `consent_required` without it.** The e2e helper agrees once for `test_caregiver`.
+- Settings → Your data (`DataCard`): `GET /auth/me/export` (JSON, no PIN hash or Clerk ids) and
+  `DELETE /auth/me {confirm: true}` after a confirm step: every row of the caregiver and their children
+  (`app/services/account_service.py`; a test fails if a new table refers to a family and is not covered) and
+  their Clerk users. The e2e tests use throwaway caregivers made on the Clerk development instance.
+
 ## Phase 7 launch checklist
 
 - Decision: Gemini stays on the free tier. Before launch, the privacy notice must tell caregivers that
   scrubbed AI text (no names, contact details or exact age) is sent to Google's Gemini free tier, which
   Google may use to improve its products and people may review, and caregivers must agree to it. Expect
   more fallback lines under load because of free-tier rate limits. (Decided 2026-12-13, replacing the
-  billing item; see `docs/ai-provider-decision.md`.)
+  billing item; see `docs/ai-provider-decision.md`.) Done in Phase 6 as a **draft**: have `/privacy` reviewed,
+  add the contact details, then drop "draft" (and change `NOTICE_VERSION` if the meaning changes).
 - Urgent child-text alerts must also reach the caregiver by email or push before launch
   (Phase 4 alerts are in-app only).
 - The Render backend sets the same `GEMINI_MODEL` as local (see Environment variables).

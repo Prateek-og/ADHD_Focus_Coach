@@ -178,7 +178,8 @@ test.describe('Rive buddies', () => {
     await openDev(page, 'golu');
     await expect(figure(page)).toHaveAttribute('data-showing', 'true', { timeout: 30_000 });
     await sampleIdle(page, 1, 0);
-    expect(await changedOver(page, 3000), 'moves while visible').toBeGreaterThan(0);
+    // Rive's watermark splash (known issue 23) is a still picture for up to 3.5 s: wait until Buddy moves.
+    await expect.poll(() => changedOver(page, 1000), { message: 'moves while visible', timeout: 15_000 }).toBeGreaterThan(0);
     const hide = (hidden) => page.evaluate((hidden) => {
       Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
       document.dispatchEvent(new Event('visibilitychange'));
@@ -187,7 +188,7 @@ test.describe('Rive buddies', () => {
     await page.waitForTimeout(300);
     expect(await changedOver(page, 3000), 'paused while hidden').toBe(0);
     await hide(false);
-    expect(await changedOver(page, 3000), 'moves again').toBeGreaterThan(0);
+    await expect.poll(() => changedOver(page, 1000), { message: 'moves again', timeout: 15_000 }).toBeGreaterThan(0);
   });
 
   test('the still picture shows while a .riv loads and stays when it fails', async ({ page }) => {

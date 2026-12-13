@@ -18,6 +18,9 @@ import GrownData, { useGrown } from './GrownData';
 import { takePinReset } from '@/lib/accountSwitch';
 import { HandOverDialog, PinDialog } from './GrownDialogs';
 import { MyLanguageSwitch } from './MyLanguage';
+import ConsentDialog from './ConsentDialog';
+import { useApp } from '@/components/app/AppProvider';
+import { consentNeeded } from '@/lib/privacy';
 
 export const GROWN_NAV = [
   { href: '/', key: 'grown.nav.overview', icon: 'home' },
@@ -29,6 +32,7 @@ function Frame({ children }) {
   const t = useT();
   const path = usePathname() || '/';
   const grown = useGrown();
+  const app = useApp();
   const [dialog, setDialog] = useState(null); // 'handover' | 'reset' | null
   const lock = () => setDialog('handover');
   // Back from "Forgot PIN?": the grown-up has signed in with the password; now a new PIN.
@@ -43,6 +47,7 @@ function Frame({ children }) {
           </Link>
         ))}
         <div className="grow" />
+        <Link href="/privacy" className="gnav-small" target="_blank" rel="noopener"><Icon name="shield" size={20} />{t('privacy.link')}</Link>
         <MyLanguageSwitch where="nav" />
         <button type="button" className="gnav-lock" onClick={lock}><Icon name="lock" size={22} />{t('grown.lockExit')}</button>
       </nav>
@@ -62,7 +67,8 @@ function Frame({ children }) {
         <main className="gmain" id="main">{children}</main>
       </div>
       <HandOverDialog open={dialog === 'handover'} onClose={() => setDialog(null)} />
-      <PinDialog open={dialog === 'reset'} mode="reset" onClose={() => setDialog(null)} onSaved={grown.loadPin} />
+      <PinDialog open={dialog === 'reset' && !consentNeeded(app.consent)} mode="reset" onClose={() => setDialog(null)} onSaved={grown.loadPin} />
+      <ConsentDialog />
     </div>
   );
 }

@@ -103,6 +103,7 @@ export default function AppProvider({ children }) {
     status: 'loading', // loading | ready | error
     role: null, // 'child' | 'caregiver'
     child: null, // {id, name, language, ...}
+    consent: null, // the caregiver's: {version, at, current, needed}
     children: [], // caregiver only
     tasks: [],
     todayIds: [], // ids of today's tasks (the same as `tasks` for a child)
@@ -170,7 +171,7 @@ export default function AppProvider({ children }) {
       // A look that did not load is shown as the default and can't be saved over.
       initAvatar(avatar, avatar && child ? (a) => saveAvatar(token, child.id, toApi(a)) : null);
       setState({
-        status: 'ready', role, child, children: kids, tasks, todayIds, steps, summary,
+        status: 'ready', role, child, children: kids, tasks, todayIds, steps, summary, consent: me?.consent || null,
         unlockLevels: market ? unlockLevels(market) : null,
       });
     } catch (err) {

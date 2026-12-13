@@ -341,6 +341,21 @@ export async function saveAvatar(getToken, childId, avatar) {
   return apiRequest(`/children/${childId}/avatar`, { getToken, method: "PUT", body: avatar });
 }
 
+/** POST /auth/consent — the caregiver agrees to this version of the privacy notice */
+export async function giveConsent(getToken, version) {
+  return apiRequest("/auth/consent", { getToken, method: "POST", body: { version } });
+}
+
+/** GET /auth/me/export — everything stored about the caregiver and their children */
+export async function exportMyData(getToken) {
+  return apiRequest("/auth/me/export", { getToken });
+}
+
+/** DELETE /auth/me — the caregiver's account and all their children's data, for good */
+export async function deleteMyAccount(getToken) {
+  return apiRequest("/auth/me", { getToken, method: "DELETE", body: { confirm: true } });
+}
+
 /** PUT /children/:id/sound — the child's sounds on or off: {on} */
 export async function setSound(getToken, childId, on) {
   return apiRequest(`/children/${childId}/sound`, { getToken, method: "PUT", body: { on } });

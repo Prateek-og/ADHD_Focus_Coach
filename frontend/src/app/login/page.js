@@ -4,7 +4,8 @@ import { SignIn, SignUp, useAuth, useSignIn, useUser } from "@clerk/nextjs";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useRef, Suspense } from "react";
 import { loginAction, AFTER_SIGN_UP_URL, AFTER_SIGN_IN_URL, SIGN_UP_URL, SIGN_IN_URL } from "@/lib/authFlow";
-import { onboardUser, getMe } from "@/lib/api";
+import { onboardUser, getMe, giveConsent } from "@/lib/api";
+import { rememberSignupConsent, takeSignupConsent } from "@/lib/privacy";
 import { hasPinReset, takePendingTicket } from "@/lib/accountSwitch";
 import { useT, setLanguage } from "@/i18n";
 import LanguageSwitch from "@/i18n/LanguageSwitch";
@@ -22,6 +23,8 @@ function LoginContent({ defaultMode = "login" }) {
   const { isSignedIn, isLoaded, getToken, signOut } = useAuth();
   const { user } = useUser();
   const t = useT();
+  const [agreed, setAgreed] = useState(false);
+  const deleted = searchParams?.get("deleted") === "1";
   const [authMode, setAuthMode] = useState(urlMode === "signup" ? "signup" : "login");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -96,6 +99,11 @@ function LoginContent({ defaultMode = "login" }) {
         if (!me) {
           await onboardUser(getToken, role);
           me = await getMe(getToken);
+        }
+        // The privacy box ticked on the sign-up form: saved now that the account exists.
+        const agreedVersion = takeSignupConsent(sessionStorage);
+        if (agreedVersion && me?.consent?.needed) {
+          try { await giveConsent(getToken, agreedVersion); } catch (e) { console.warn("Could not save the consent:", e.message); }
         }
         const userRole = String(me?.role || "")
           .split(".")
@@ -235,6 +243,7 @@ function LoginContent({ defaultMode = "login" }) {
           )}
 
           {/* Status & Error alerts */}
+          {deleted && !status && <div className="auth-status" role="status">{t("login.deleted")}</div>}
           {pinReset && !status && <div className="auth-status" role="status">{t("login.pinResetHint")}</div>}
           {status && <div className="auth-status">{status}</div>}
           {error && <div className="auth-error">{error}</div>}
@@ -261,11 +270,22 @@ function LoginContent({ defaultMode = "login" }) {
                 <button className="toggle-tab" onClick={() => openApp()}>{t("login.backToApp")}</button>
               </div>
             ) : action === "form" && authMode === "signup" ? (
-              <SignUp
-                routing="hash"
-                signInUrl={SIGN_IN_URL}
-                forceRedirectUrl={AFTER_SIGN_UP_URL}
-              />
+              <>
+                <label className="consent-check consent-check--signup">
+                  <input type="checkbox" checked={agreed} onChange={(e) => { setAgreed(e.target.checked); rememberSignupConsent(sessionStorage, e.target.checked); }} />
+                  <span>
+                    {t("consent.check")}{" "}
+                    <a className="g-link" href="/privacy" target="_blank" rel="noopener">{t("consent.read")}</a>
+                  </span>
+                </label>
+                {agreed ? (
+                  <SignUp
+                    routing="hash"
+                    signInUrl={SIGN_IN_URL}
+                    forceRedirectUrl={AFTER_SIGN_UP_URL}
+                  />
+                ) : <p className="auth-status" id="signup-needs-consent">{t("consent.signupHint")}</p>}
+              </>
             ) : action === "form" ? (
               <SignIn
                 routing="hash"

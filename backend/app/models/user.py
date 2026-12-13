@@ -46,3 +46,6 @@ class User(Base):
     language: Mapped[str] = mapped_column(
         String(2), nullable=False, default="en", server_default=text("'en'")
     )
+    # The caregiver's agreement to the privacy notice (app/core/privacy.py): when, and which version.
+    consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    consent_version: Mapped[str | None] = mapped_column(String(40), nullable=True)

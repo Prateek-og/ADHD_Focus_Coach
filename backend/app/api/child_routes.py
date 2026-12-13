@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.core import clerk_tickets
 from app.core import pin as pin_policy
+from app.core import privacy
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import (
@@ -181,7 +182,10 @@ def create_child(
     """
     Caregiver creates a child profile and a separate Clerk account.
     The password is sent to Clerk and is never stored in our database.
+    Needs the caregiver's agreement to the current privacy notice (403 consent_required).
     """
+    if privacy.consent_needed(caregiver):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="consent_required")
     username = data.username.strip()
 
     # Clerk usernames should not contain spaces.

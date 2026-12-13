@@ -12,6 +12,7 @@ Helper for the browser tests in frontend/e2e/ (local database only).
   cleanup      --snapshot FILE --tasks 1,2 --since ISO: removes the tests' own rows for good
                (their tasks, steps, feedback, alerts, memories, notifications, line packs, read
                marks made since the snapshot) and puts every saved row back exactly as it was.
+  account-rows --clerk-ids A,B --child ID: read only, how many rows of a deleted account are left
   remove-child --child ID: removes a throwaway test child for good, with its login user and
                every row that points at them. Only a child whose name starts with
                "E2E throwaway" (THROWAWAY_PREFIX), so never a real child.
@@ -212,6 +213,21 @@ def remove_child(child_id: int) -> dict:
     return {"removed": True, "clerk_user_id": clerk, **done}
 
 
+def account_rows(clerk_ids: list[str], child_id: int) -> dict:
+    """Read only: how many rows are left of an account (after "Delete my account")."""
+    from sqlalchemy import text
+
+    with _engine().connect() as c:
+        one = lambda sql, **p: c.execute(text(sql), p).scalar()  # noqa: E731
+        return {
+            "users": one("select count(*) from users where clerk_user_id = any(:ids)", ids=clerk_ids),
+            "children": one("select count(*) from children where id = :c", c=child_id),
+            "tasks": one("select count(*) from tasks where child_id = :c", c=child_id),
+            "feedback": one("select count(*) from feedback where child_id = :c", c=child_id),
+            "notifications": one("select count(*) from notifications where child_id = :c", c=child_id),
+        }
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -225,6 +241,9 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--since", required=True)
     r = sub.add_parser("remove-child")
     r.add_argument("--child", required=True, type=int)
+    a = sub.add_parser("account-rows")
+    a.add_argument("--clerk-ids", required=True)
+    a.add_argument("--child", required=True, type=int)
     args = ap.parse_args(argv)
 
     if args.cmd == "check-text":
@@ -233,6 +252,8 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.buffer.write(json.dumps(out, ensure_ascii=False).encode("utf-8"))
     elif args.cmd == "snapshot":
         snapshot(_ids(args.children), args.out)
+    elif args.cmd == "account-rows":
+        print(json.dumps(account_rows([v for v in args.clerk_ids.split(",") if v], args.child)))
     elif args.cmd == "remove-child":
         print(json.dumps(remove_child(args.child)))
     else:

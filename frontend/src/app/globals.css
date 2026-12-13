@@ -855,3 +855,22 @@ a { color: inherit; text-decoration: none; }
 .done { position: relative; }
 .done-sound { position: absolute; top: 16px; inset-inline-end: 16px; z-index: 2; }
 
+/* Privacy notice (Phase 6). */
+.privacy { max-width: 760px; margin: 0 auto; padding: 32px 24px 48px; color: var(--ink); line-height: 1.55; }
+.privacy-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.privacy-h1 { margin: 0; font-family: var(--f-head); font-size: 32px; line-height: 1.15; }
+.privacy-version { color: var(--muted); font-size: 14px; }
+.privacy-intro { font-size: 18px; }
+.privacy-section h2 { font-family: var(--f-head); font-size: 22px; margin: 26px 0 8px; }
+.privacy-section ul { margin: 0; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 8px; font-size: 17px; }
+.privacy-back { display: inline-block; margin-top: 28px; }
+.consent-check { display: flex; align-items: flex-start; gap: 10px; margin: 14px 0; font-size: 16px; font-weight: 700; cursor: pointer; }
+.consent-check input { width: 22px; height: 22px; margin: 2px 0 0; flex-shrink: 0; accent-color: var(--slate); }
+.consent-check--signup { max-width: 400px; margin: 0 auto 14px; text-align: start; }
+.gnav-small {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; border-radius: 12px;
+  color: var(--g-nav-ink); font-size: 15px; font-weight: 800;
+}
+.gnav-small:hover { color: #fff; }
+@media (max-width: 600px) { .privacy { padding: 20px 16px 36px; } .privacy-h1 { font-size: 26px; } }
+

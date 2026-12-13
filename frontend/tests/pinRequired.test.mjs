@@ -91,7 +91,7 @@ test('switching to a child: no ticket is asked for until a PIN is saved; a 409 l
 test('after "Forgot PIN?" and the password sign-in, the Grown-up area asks for a new PIN once', () => {
   const shell = read('../src/components/grownups/GrownShell.js');
   assert.match(shell, /if \(takePinReset\(sessionStorage\)\) setDialog\('reset'\)/);
-  assert.match(shell, /<PinDialog open=\{dialog === 'reset'\} mode="reset"/);
+  assert.match(shell, /<PinDialog open=\{dialog === 'reset' && !consentNeeded\(app\.consent\)\} mode="reset"/);
   const login = read('../src/app/login/page.js');
   assert.match(login, /hasPinReset\(window\.sessionStorage\)/);
   assert.match(login, /login\.pinResetHint/);

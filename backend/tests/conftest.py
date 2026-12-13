@@ -22,6 +22,7 @@ from app.core.database import Base, get_db
 from app.main import app
 from app.models.child import Child
 from app.models.user import User, UserRole
+from app.core.privacy import NOTICE_VERSION
 
 
 # No background thread in tests: it would use the real database and Gemini.
@@ -356,7 +357,7 @@ def client(db: Session) -> Generator[TestClient, None, None]:
 @pytest.fixture
 def caregiver(db: Session) -> User:
     """Primary caregiver user."""
-    user = User(clerk_user_id="clerk_cg_primary", role=UserRole.CAREGIVER)
+    user = User(clerk_user_id="clerk_cg_primary", role=UserRole.CAREGIVER, consent_version=NOTICE_VERSION)
     db.add(user)
     db.commit()
     db.refresh(user)
@@ -366,7 +367,7 @@ def caregiver(db: Session) -> User:
 @pytest.fixture
 def caregiver2(db: Session) -> User:
     """Secondary caregiver user for isolation / ownership verification."""
-    user = User(clerk_user_id="clerk_cg_secondary", role=UserRole.CAREGIVER)
+    user = User(clerk_user_id="clerk_cg_secondary", role=UserRole.CAREGIVER, consent_version=NOTICE_VERSION)
     db.add(user)
     db.commit()
     db.refresh(user)

@@ -58,6 +58,21 @@ export async function signInAs(page, _secret, username) {
   await page.waitForURL((u) => u.pathname === '/', { timeout: 15_000 }).catch(() => page.goto('/'));
   await page.waitForLoadState('load');
   await page.waitForFunction(() => window.Clerk?.user, null, { timeout: 30_000 });
+  if (username === 'test_caregiver') await agreeToNoticeIfNeeded(page);
+}
+
+/**
+ * The test caregiver agrees to the current privacy notice once (as the person would in the
+ * consent dialog), so the other tests are not stopped by it. The dialog itself is tested with
+ * a throwaway caregiver in e2e/privacy.spec.mjs.
+ */
+async function agreeToNoticeIfNeeded(page) {
+  const me = (await api(page, 'GET', '/auth/me')).json;
+  if (!me?.consent?.needed) return;
+  const r = await api(page, 'POST', '/auth/consent', { version: me.consent.current });
+  if (r.status !== 200) throw new Error(`consent failed: ${r.status}`);
+  await page.reload();
+  await page.waitForFunction(() => window.Clerk?.user, null, { timeout: 30_000 });
 }
 
 /** Calls the API as the signed-in account (its Clerk session token). */
@@ -137,4 +152,12 @@ export async function clerkUserExists(username) {
   const backend = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY });
   const { data } = await backend.users.getUserList({ username: [username] });
   return Boolean(data?.length);
+}
+
+/** Makes a Clerk user on the development instance (for a throwaway caregiver); returns its id. */
+export async function createClerkUser(username, password) {
+  if (!loadClerkEnv()) throw new Error('Clerk development keys missing');
+  const backend = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY });
+  const user = await backend.users.createUser({ username, password });
+  return user.id;
 }
