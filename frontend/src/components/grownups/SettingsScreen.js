@@ -5,12 +5,13 @@
  * caregiver's own language, and sign-out. In the v2 Grown-ups style.
  */
 import { useEffect, useState } from 'react';
-import { useT, useLanguage, setLanguage, LANGUAGES, LANGUAGE_NAMES } from '@/i18n';
+import { useT, LANGUAGES, LANGUAGE_NAMES } from '@/i18n';
 import { useApp } from '@/components/app/AppProvider';
-import { updateChild, getChildLogin, removeCaregiverPin, updateMe } from '@/lib/api';
+import { updateChild, getChildLogin, removeCaregiverPin } from '@/lib/api';
 import { useGrown } from './GrownData';
 import { Field, ErrorLine, PinDialog, ResetPasswordDialog, CredentialsDialog, ConfirmDialog } from './GrownDialogs';
 import { Card, LanguageButtons, Announcer, useSay, AddChildFlow } from './GrownParts';
+import { savedText, useMyLanguage } from './MyLanguage';
 
 const profileOf = (c) => ({
   name: c?.name || '', age: String(c?.age ?? ''), klass: c?.class_name || '',
@@ -164,21 +165,9 @@ function PinCard({ say }) {
 
 function MyLanguageCard({ say }) {
   const t = useT();
-  const app = useApp();
-  const lang = useLanguage();
-  // Saved on the backend (users.language): weekly notes and alerts use it too.
-  const pick = async (l) => {
-    const before = lang;
-    setLanguage(l);
-    try {
-      await updateMe(app.getToken, { language: l });
-      say(t('grown.myLang.saved', { lang: LANGUAGE_NAMES[l] }));
-    } catch (err) {
-      console.warn('Could not save the language:', err.message);
-      setLanguage(before);
-      say(t('grown.myLang.failed'));
-    }
-  };
+  const { lang, pick: save } = useMyLanguage();
+  // The same as the switch in the sidebar (users.language).
+  const pick = async (l) => say(savedText(t, await save(l), l));
   return (
     <Card title={t('dash.myLang.title')}>
       <p className="g-note">{t('dash.myLang.body')}</p>

@@ -29,3 +29,11 @@ test('notes from a template are asked for once more; a failure keeps what was sh
   assert.match(card, /\[app\.getToken, childId, lang\]/);
   assert.match(read('../src/components/grownups/OverviewScreen.js'), /<WeeklyNotes \/>/);
 });
+
+test('notes in another language than the page are never shown; they are asked for again', () => {
+  const card = read('../src/components/grownups/WeeklyNotes.js');
+  assert.match(card, /export const notesFor = \(data, lang\) => \(data && data\.language && data\.language !== lang \? null : data\);/);
+  assert.match(card, /const data = notesFor\(state\.data, lang\);/);
+  assert.match(card, /setTimeout\(\(\) => load\(again, tries \+ 1\), LANGUAGE_RETRY_MS\)/);
+  assert.match(card, /\[app\.getToken, childId, lang\]/); // a language change loads them again
+});

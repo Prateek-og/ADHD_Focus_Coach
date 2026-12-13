@@ -4,7 +4,9 @@
  * the caregiver's language (backend app/api/insight_routes.py). They state
  * only what the numbers show. The backend never waits for AI: the first look
  * may get notes from a template while the AI ones are written, so a template
- * answer is asked for once more a little later.
+ * answer is asked for once more a little later. Notes in another language
+ * than the page are never shown: right after the caregiver switches language
+ * the backend may still answer in the old one, so it is asked again shortly.
  */
 import { useEffect, useState } from 'react';
 import { useT, useLanguage, dateLocale } from '@/i18n';
@@ -14,6 +16,11 @@ import { showDay } from '@/lib/dates';
 import { Card } from './GrownParts';
 
 export const RECHECK_MS = 8000;
+export const LANGUAGE_RETRY_MS = 1000;
+export const LANGUAGE_TRIES = 5;
+
+/** The notes to show: only those in the page's language. */
+export const notesFor = (data, lang) => (data && data.language && data.language !== lang ? null : data);
 
 export default function WeeklyNotes() {
   const t = useT();
@@ -26,10 +33,15 @@ export default function WeeklyNotes() {
     if (!childId) return undefined;
     let off = false;
     let timer = null;
-    const load = async (again) => {
+    const load = async (again, tries = 0) => {
       try {
         const data = await getInsights(app.getToken, childId);
         if (off) return;
+        if (!notesFor(data, lang)) { // the new language is still being saved
+          if (tries < LANGUAGE_TRIES) timer = setTimeout(() => load(again, tries + 1), LANGUAGE_RETRY_MS);
+          else setState({ status: 'error', data: null });
+          return;
+        }
         setState({ status: 'ready', data });
         if (again && data?.source === 'template') timer = setTimeout(() => load(false), RECHECK_MS);
       } catch (err) {
@@ -41,7 +53,7 @@ export default function WeeklyNotes() {
     return () => { off = true; clearTimeout(timer); };
   }, [app.getToken, childId, lang]);
 
-  const data = state.data;
+  const data = notesFor(state.data, lang);
   return (
     <Card
       title={t('grown.week.title')}

@@ -100,9 +100,36 @@ test('the caregiver\'s language is saved on the backend and survives a child usi
   const provider = read('../src/components/app/AppProvider.js');
   assert.match(provider, /setLanguage\(await caregiverLanguage\(token, me\)\)/);
   assert.match(provider, /updateMe\(token, \{ language: old \}\)/); // the one-time move
+  const mine = read('../src/components/grownups/MyLanguage.js');
+  assert.match(mine, /await updateMe\(app\.getToken, \{ language: l \}\)/);
+  assert.match(mine, /setLanguage\(before\)/); // a failed save puts the page back
+  assert.doesNotMatch(mine, /localStorage/);
   const settings = read('../src/components/grownups/SettingsScreen.js');
-  assert.match(settings, /await updateMe\(app\.getToken, \{ language: l \}\)/);
-  assert.doesNotMatch(settings, /localStorage/);
+  assert.match(settings, /useMyLanguage\(\)/); // the Settings card and the sidebar switch save the same way
+  assert.doesNotMatch(settings, /localStorage|updateMe/);
+});
+
+test('the caregiver\'s own language switch is on every grown-up page (sidebar and phone top bar)', () => {
+  const shell = read('../src/components/grownups/GrownShell.js');
+  assert.match(shell, /<MyLanguageSwitch where="nav" \/>/);
+  assert.match(shell, /<MyLanguageSwitch where="head" \/>/);
+  const mine = read('../src/components/grownups/MyLanguage.js');
+  assert.match(mine, /t\('dash\.myLang\.title'\)/);
+  assert.doesNotMatch(mine, /updateChild/); // never the child's language
+  const css = read('../src/app/globals.css');
+  assert.match(css, /\.my-lang--head \{ display: none; \}/);
+  assert.match(css, /\.my-lang--head \{ display: flex; \}/);
+});
+
+test('the Overview card says it changes the child\'s app, not this page', () => {
+  assert.equal(en['grown.childLang'], 'Language of {name}’s app');
+  assert.equal(en['grown.childLangNote'], 'This changes what {name} sees, not this page.');
+  assert.equal(hi['grown.childLang'], '{name} के ऐप की भाषा');
+  assert.equal(hi['grown.childLangNote'], 'इससे {name} को दिखने वाली भाषा बदलती है, यह पेज नहीं।');
+  const overview = read('../src/components/grownups/OverviewScreen.js');
+  assert.match(overview, /t\('grown\.childLangNote', \{ name: child\.name \}\)/);
+  assert.match(overview, /updateChild\(app\.getToken, child\.id, \{ language: lang \}\)/);
+  assert.doesNotMatch(overview, /setLanguage|updateMe/); // the page itself stays as it is
 });
 
 test('read marks, unlock levels and today\'s tasks come from the API', () => {

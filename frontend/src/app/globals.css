@@ -636,6 +636,17 @@ a { color: inherit; text-decoration: none; }
 }
 .g-lang--on { border-color: var(--slate); background: var(--slate); color: #fff; }
 .g-lang:disabled { cursor: default; opacity: .7; }
+.g-langs--sm { gap: 6px; }
+.g-langs--sm .g-lang { min-height: 40px; border-radius: 10px; font-size: 15px; }
+/* The caregiver's own language: in the sidebar above "Lock and exit", in the phone top bar under the brand. */
+.my-lang { display: flex; flex-direction: column; gap: 6px; }
+.my-lang--nav { padding: 0 2px 10px; }
+.my-lang-label { color: var(--g-nav-ink); font-size: 14px; font-weight: 800; padding: 0 6px; }
+.my-lang .g-lang { border-color: #4A5268; background: transparent; color: #fff; }
+.my-lang .g-lang--on { border-color: #fff; background: #fff; color: var(--slate); }
+.my-lang-error { margin: 0; color: #FFD9C2; font-size: 14px; font-weight: 800; }
+.my-lang--head { display: none; }
+.g-note--tight { margin: -4px 0 2px; }
 .g-safety { margin-top: 4px; font-size: 14px; font-weight: 800; color: #7A4E00; }
 .g-safety--bad { color: #9A3412; }
 .g-stats { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -729,6 +740,8 @@ a { color: inherit; text-decoration: none; }
     padding: 16px 20px 14px; position: sticky; top: 0; z-index: 10;
   }
   .ghead-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .my-lang--head { display: flex; }
+  .my-lang--head .g-lang { min-height: 36px; }
   .ghead-brand { display: flex; align-items: center; gap: 10px; font-family: var(--f-head); font-weight: 700; font-size: 20px; }
   .ghead-lock {
     min-height: 44px; padding: 0 14px; border-radius: 12px; border: 0; background: #fff; color: var(--slate);

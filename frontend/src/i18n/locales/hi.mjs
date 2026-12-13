@@ -383,6 +383,7 @@ const hi = {
   'grown.setPin': 'पिन लगाएँ',
   'grown.removePin': 'पिन हटाएँ',
   'grown.childLang': '{name} के ऐप की भाषा',
+  'grown.childLangNote': 'इससे {name} को दिखने वाली भाषा बदलती है, यह पेज नहीं।',
   'grown.langSaved': '{name} का ऐप अब {lang} में है।',
   'grown.langFailed': 'भाषा सहेजी नहीं जा सकी। कृपया फिर से कोशिश करें।',
   'grown.progress': 'प्रगति',

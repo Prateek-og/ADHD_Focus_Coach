@@ -27,9 +27,9 @@ export function SafetyNote({ status }) {
   return label ? <div className={`g-safety g-safety--${label.tone}`} data-safety={status}>{label.text}</div> : null;
 }
 
-export function LanguageButtons({ value, onPick, label, busy = false }) {
+export function LanguageButtons({ value, onPick, label, busy = false, size = 'md' }) {
   return (
-    <div className="g-langs" role="group" aria-label={label}>
+    <div className={`g-langs${size === 'sm' ? ' g-langs--sm' : ''}`} role="group" aria-label={label}>
       {LANGUAGES.map((l) => (
         <button key={l} type="button" lang={l} className={`g-lang${value === l ? ' g-lang--on' : ''}`}
           aria-pressed={value === l} onClick={() => onPick(l)} disabled={busy}>

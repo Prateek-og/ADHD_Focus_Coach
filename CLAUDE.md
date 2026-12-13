@@ -42,7 +42,8 @@ Hindi in Devanagari script.**
 
 Frontend map (Phase 3, v2 design in `docs/design/v2/`): routes in `src/app/(app)/` behind `AppProvider`
 (one data loader) and `AppGate` (role check). Child screens are in `src/components/{today,focus,done,me,market,lock}`,
-the caregiver's Grown-up area (Overview `/`, Tasks, Settings) in `src/components/grownups`. One `Buddy` component
+the caregiver's Grown-up area (Overview `/`, Tasks, Settings) in `src/components/grownups`; its sidebar (top bar on phones)
+has the caregiver's OWN English | हिन्दी switch (`MyLanguage.js`, `users.language`); the Overview card sets only the child's app language. One `Buddy` component
 (`src/components/buddy/Buddy.js`, `mood` prop). Laptop layout at 1024 px and wider, mobile layout below.
 Phase 4 additions: Buddy's lines per task (`src/lib/buddyLines.js`; the API sends Rive mood numbers,
 `svgMoodFor()` in `src/lib/buddyMoods.js` maps them to today's SVG moods), the Done note box and "What helped?"
@@ -80,8 +81,8 @@ npm run dev                                  # http://localhost:3000
 
 # Tests
 cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 641 passed
-cd frontend; npm test; npm run check:i18n                    # 153 passed; language check
-cd frontend; npm run test:e2e    # 7 browser tests (Playwright, about 6 minutes; screenshots in
+cd frontend; npm test; npm run check:i18n                    # 156 passed; language check
+cd frontend; npm run test:e2e    # 10 browser tests (Playwright, about 7 minutes; screenshots in
                                  # e2e/screenshots/, not committed); needs both servers running. Run it from
                                  # PowerShell: from Git Bash the browser fails to start ("spawn UNKNOWN").
 # Browser tests sign in with Clerk's testing support (@clerk/testing: Testing Token + sign-in ticket,

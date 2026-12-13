@@ -5,7 +5,8 @@
  * button and the sections as pills. Both are in the page; CSS shows one.
  * "Lock and exit" hands the device to a child (a PIN is created first if
  * there is none). After "Forgot PIN?" on the child's Lock screen and the
- * password sign-in, it asks for a new PIN once.
+ * password sign-in, it asks for a new PIN once. The caregiver's own language
+ * (English | हिन्दी) is switched here, on every grown-up page.
  */
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -16,6 +17,7 @@ import Buddy from '@/components/buddy/Buddy';
 import GrownData, { useGrown } from './GrownData';
 import { takePinReset } from '@/lib/accountSwitch';
 import { HandOverDialog, PinDialog } from './GrownDialogs';
+import { MyLanguageSwitch } from './MyLanguage';
 
 export const GROWN_NAV = [
   { href: '/', key: 'grown.nav.overview', icon: 'home' },
@@ -41,6 +43,7 @@ function Frame({ children }) {
           </Link>
         ))}
         <div className="grow" />
+        <MyLanguageSwitch where="nav" />
         <button type="button" className="gnav-lock" onClick={lock}><Icon name="lock" size={22} />{t('grown.lockExit')}</button>
       </nav>
       <div className="gmain-wrap">
@@ -49,6 +52,7 @@ function Frame({ children }) {
             <div className="ghead-brand"><Buddy size={36} /><span>{t('grown.area')}</span></div>
             <button type="button" className="ghead-lock" onClick={lock}><Icon name="lock" size={18} />{t('grown.lock')}</button>
           </div>
+          <MyLanguageSwitch where="head" />
           <nav className="gpills" aria-label={t('grown.area')}>
             {GROWN_NAV.map((n) => (
               <Link key={n.href} href={n.href} className="gpill" aria-current={path === n.href ? 'page' : undefined}>{t(n.key)}</Link>

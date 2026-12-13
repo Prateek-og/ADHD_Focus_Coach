@@ -72,10 +72,12 @@ export function ChildLanguage({ say }) {
       say(t('grown.langFailed'));
     } finally { setBusy(false); }
   };
+  // Only the child's screens change; this page stays in the caregiver's own language (the sidebar switch).
   const label = t('grown.childLang', { name: child.name });
   return (
     <>
-      <div className="g-label">{label}</div>
+      <div className="g-label" id="child-lang-label">{label}</div>
+      <p className="g-note g-note--tight" id="child-lang-note">{t('grown.childLangNote', { name: child.name })}</p>
       <LanguageButtons value={child.language || 'en'} onPick={pick} label={label} busy={busy} />
     </>
   );
