@@ -21,6 +21,7 @@
   },
   "devDependencies": {
     "@babel/parser": "7.29.9",
+    "@clerk/testing": "^2.3.19",
     "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4",
     "eslint": "^9",

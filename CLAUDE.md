@@ -79,11 +79,15 @@ npm install                                  # first time only
 npm run dev                                  # http://localhost:3000
 
 # Tests
-cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 632 passed
+cd backend; .\.venv\Scripts\python.exe -m pytest tests -q   # 641 passed
 cd frontend; npm test; npm run check:i18n                    # 153 passed; language check
-cd frontend; npm run test:e2e    # 4 browser tests (Playwright; screenshots in e2e/screenshots/, not
-                                 # committed); needs both servers running. Run it from
+cd frontend; npm run test:e2e    # 7 browser tests (Playwright, about 6 minutes; screenshots in
+                                 # e2e/screenshots/, not committed); needs both servers running. Run it from
                                  # PowerShell: from Git Bash the browser fails to start ("spawn UNKNOWN").
+# Browser tests sign in with Clerk's testing support (@clerk/testing: Testing Token + sign-in ticket,
+# development keys from .env.local only). e2e/phase4.spec.mjs makes its own tasks and afterwards removes
+# them for good and restores the accounts via backend/scripts/e2e_state.py (refuses a non-local database);
+# Hindi screens go through its check-text (Latin letters, तुम/आप). Re-run it after every phase.
 # One-time: sh scripts/install-hooks.sh  -> the pre-commit hook runs scripts/verify.sh
 # (backend + frontend tests, language check, lint) and blocks the commit on failure.
 ```
