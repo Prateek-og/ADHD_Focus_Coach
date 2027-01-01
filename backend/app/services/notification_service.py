@@ -13,26 +13,16 @@ from app.models.notification import (
     NotificationStatus,
     NotificationType,
 )
-from app.models.task import SafetyStatus, Task
+from app.models.task import Task
 from app.models.child import Child
 from app.models.user import User, UserRole
 from app.workers.queue import schedule_notification, cancel_notification_job
-from app.services import notification_text
 
 logger = logging.getLogger(__name__)
 
 EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
 DEVICE_NOT_REGISTERED = "DeviceNotRegistered"
 
-
-
-def _recipient_language(db: Session, child: Child, user_id: int | None) -> str:
-    """The language of the stored text: the child's, or the caregiver's own
-    (users.language). The web app shows the message code in the reader's language."""
-    if user_id is not None and user_id == child.user_id:
-        return child.language or "en"
-    user = db.get(User, user_id) if user_id is not None else None
-    return (user.language if user else None) or "en"
 
 class NotificationService:
     # ---------------------------------------------------------
@@ -148,11 +138,6 @@ class NotificationService:
         notification: Notification,
     ) -> bool:
         """Dispatch one pending notification to all active recipient devices."""
-        task = db.get(Task, notification.task_id) if notification.task_id else None
-        if task is not None and task.hidden_from_child:
-            logger.info("Notification %s not sent: its task is hidden", notification.id)
-            return False
-
         sent_count = NotificationService.send_to_user_devices(
             db,
             notification.user_id,
@@ -213,18 +198,16 @@ class NotificationService:
             return None
 
         target_user_id = child.user_id or child.caregiver_id
-        key, params, message = notification_text.task_reminder(
-            task.title, _recipient_language(db, child, target_user_id)
-        )
 
         notification = Notification(
             user_id=target_user_id,
             child_id=child.id,
             task_id=task.id,
             type=NotificationType.TASK_REMINDER,
-            message=message,
-            message_key=key,
-            message_params=params,
+            message=(
+                f"Reminder: '{task.title}' is scheduled for "
+                f"{task.scheduled_at.strftime('%H:%M')}"
+            ),
             scheduled_at=task.scheduled_at,
             status=NotificationStatus.PENDING,
         )
@@ -242,29 +225,6 @@ class NotificationService:
             )
 
         return notification
-
-    # ---------------------------------------------------------
-    # Task refused by the safety check
-    # ---------------------------------------------------------
-
-    @staticmethod
-    def add_task_blocked(db: Session, task: Task, child: Child) -> None:
-        """Tell the caregiver (in the app) that a task is now hidden. The caller commits."""
-        key, params, message = notification_text.task_blocked(
-            task.title, _recipient_language(db, child, child.caregiver_id)
-        )
-        db.add(Notification(
-            user_id=child.caregiver_id,
-            child_id=child.id,
-            task_id=task.id,
-            type=NotificationType.CAREGIVER_UPDATE,
-            message=message,
-            message_key=key,
-            message_params=params,
-            scheduled_at=datetime.utcnow(),
-            # Not PENDING: those are reminders, rewritten when the task's time changes.
-            status=NotificationStatus.SENT,
-        ))
 
     # ---------------------------------------------------------
     # Update task reminder
@@ -287,13 +247,11 @@ class NotificationService:
         if task.scheduled_at:
             if pending_notifs:
                 for notification in pending_notifs:
-                    key, params, message = notification_text.task_reminder(
-                        task.title, _recipient_language(db, child, notification.user_id)
-                    )
                     notification.scheduled_at = task.scheduled_at
-                    notification.message = message
-                    notification.message_key = key
-                    notification.message_params = params
+                    notification.message = (
+                        f"Reminder: '{task.title}' is scheduled for "
+                        f"{task.scheduled_at.strftime('%H:%M')}"
+                    )
 
                 db.commit()
 
@@ -362,14 +320,7 @@ class NotificationService:
         db: Session,
         user: User,
     ) -> list[Notification]:
-        """
-        Notifications the user may see, newest first. Reminders that are not due
-        yet or were cancelled (deleted task) are left out: they read "It's time for ...".
-        """
-        visible = (
-            Notification.status != NotificationStatus.CANCELLED,
-            Notification.scheduled_at <= datetime.utcnow(),
-        )
+        """Fetch notifications accessible to the authenticated user."""
         if user.role == UserRole.CAREGIVER:
             child_ids = db.execute(
                 select(Child.id).where(Child.caregiver_id == user.id)
@@ -380,23 +331,16 @@ class NotificationService:
                     select(Notification)
                     .where(
                         (Notification.user_id == user.id)
-                        | (Notification.child_id.in_(child_ids)),
-                        *visible,
+                        | (Notification.child_id.in_(child_ids))
                     )
                     .order_by(Notification.scheduled_at.desc())
                 ).scalars().all()
             )
 
-        # A reminder contains the task's title: leave out tasks hidden from the child.
-        hidden = select(Task.id).where(Task.safety_status.in_(SafetyStatus.HIDDEN))
         return list(
             db.execute(
                 select(Notification)
-                .where(
-                    Notification.user_id == user.id,
-                    Notification.task_id.is_(None) | Notification.task_id.notin_(hidden),
-                    *visible,
-                )
+                .where(Notification.user_id == user.id)
                 .order_by(Notification.scheduled_at.desc())
             ).scalars().all()
         )

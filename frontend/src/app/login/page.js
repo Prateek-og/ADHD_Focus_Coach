@@ -1,112 +1,52 @@
 'use client';
 
-import { SignIn, SignUp, useAuth, useSignIn, useUser } from "@clerk/nextjs";
+import { SignIn, SignUp, useAuth, useUser } from "@clerk/nextjs";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useRef, Suspense } from "react";
-import { loginAction, AFTER_SIGN_UP_URL, AFTER_SIGN_IN_URL, SIGN_UP_URL, SIGN_IN_URL } from "@/lib/authFlow";
-import { onboardUser, getMe, giveConsent } from "@/lib/api";
-import { rememberSignupConsent, takeSignupConsent } from "@/lib/privacy";
-import { hasPendingTicket, hasPinReset, takePendingTicket } from "@/lib/accountSwitch";
-import { useT, setLanguage } from "@/i18n";
-import LanguageSwitch from "@/i18n/LanguageSwitch";
-import Buddy, { MOOD } from "@/components/buddy/Buddy";
-import Icon from "@/components/Icon";
-// A full load, so the app starts with the account that just signed in.
-const openApp = () => window.location.replace('/');
+import { onboardUser, getMe } from "@/lib/api";
 
 function LoginContent({ defaultMode = "login" }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlMode = searchParams?.get("mode") || defaultMode;
 
-  const justSignedUp = searchParams?.get("done") === "1";
-  const { isSignedIn, isLoaded, getToken, signOut } = useAuth();
+  const { isSignedIn, isLoaded, getToken } = useAuth();
   const { user } = useUser();
-  const t = useT();
-  const [agreed, setAgreed] = useState(false);
-  const deleted = searchParams?.get("deleted") === "1";
   const [authMode, setAuthMode] = useState(urlMode === "signup" ? "signup" : "login");
+  const [signRole, setSignRole] = useState("caregiver"); // "caregiver" | "child"
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [syncing, setSyncing] = useState(false);
   const syncedRef = useRef(false);
-  const { signIn } = useSignIn();
-  const action = loginAction({ isSignedIn, mode: authMode, justSignedUp });
-  const [signingOut, setSigningOut] = useState(false);
-  // After "Forgot PIN?" on the child's Lock screen: say what comes next.
-  const [pinReset, setPinReset] = useState(false);
-  useEffect(() => { setPinReset(hasPinReset(window.sessionStorage)); }, []);
 
-  // Keep the tab in step with the URL (Clerk's "Sign in"/"Sign up" links change it).
+  // Clear broken Clerk hash loops (e.g. #/continue?redirect_url=...)
   useEffect(() => {
-    setAuthMode(urlMode === "signup" ? "signup" : "login");
-  }, [urlMode]);
-  const ticketTriedRef = useRef(false);
-  // An account switch (the child's Lock screen → the caregiver's PIN): from the moment the page knows
-  // about the ticket until the app opens, only a short "Switching account…" screen shows, never the
-  // sign-in page or Clerk's form. Read once Clerk has loaded (client only, so no hydration mismatch);
-  // the effect below takes the ticket and sets `switching` in one step.
-  const [switching, setSwitching] = useState(false);
-  const pendingSwitch = switching || (isLoaded && !isSignedIn && typeof window !== "undefined"
-    && hasPendingTicket(window.sessionStorage));
-
-  // Account switch on a shared device: the previous account stored a
-  // single-use ticket from the backend and signed out. Sign in with it.
-  useEffect(() => {
-    if (!isLoaded || isSignedIn || !signIn || ticketTriedRef.current) return;
-    ticketTriedRef.current = true;
-    const pending = takePendingTicket(window.sessionStorage);
-    if (!pending) return;
-    setSwitching(true);
-    const failed = (...why) => {
-      console.error("Account switch failed:", ...why);
-      setSwitching(false); // the normal sign-in page, with the reason
-      setStatus("");
-      setError(t("login.switchFailed"));
-    };
-    (async () => {
-      setStatus(t("login.switching"));
-      const { error: ticketError } = await signIn.ticket({ ticket: pending.ticket });
-      if (ticketError) return failed(ticketError.message || ticketError.code);
-      if (signIn.status !== "complete") return failed("sign-in status", signIn.status);
-      const { error: finalizeError } = await signIn.finalize();
-      if (finalizeError) return failed(finalizeError.message);
-      // Signed in: the sync below opens the app; this screen stays until then.
-      return undefined;
-    })();
-  }, [isLoaded, isSignedIn, signIn, t]);
+    if (typeof window !== "undefined" && window.location.hash) {
+      if (window.location.hash.includes("continue") || window.location.hash.includes("redirect_url")) {
+        window.history.replaceState(null, "", window.location.pathname);
+      }
+    }
+  }, []);
 
   // After Clerk sign-in completes, onboard and redirect
   useEffect(() => {
-    if (!isLoaded || action !== "sync" || syncedRef.current) return;
+    if (!isLoaded || !isSignedIn || syncedRef.current) return;
 
     async function syncWithBackend() {
       syncedRef.current = true;
       setSyncing(true);
       setError("");
-      setStatus(t("login.syncing"));
+      setStatus("Syncing with backend…");
 
       try {
-        // Existing accounts (including child accounts created by a caregiver)
-        // already have a role; only brand-new Clerk users need onboarding, and
-        // public sign-up is for caregivers only (children get their login from
-        // a caregiver, see docs/caregiver-lock-options.md).
-        const role = "CAREGIVER";
-        let me = null;
+        const role = signRole === "caregiver" ? "CAREGIVER" : "CHILD";
         try {
-          me = await getMe(getToken);
-        } catch (e) {
-          if (!/HTTP 403/.test(e.message)) throw e;
-        }
-        if (!me) {
           await onboardUser(getToken, role);
-          me = await getMe(getToken);
+        } catch (e) {
+          if (!/HTTP (400|409)/.test(e.message)) throw e;
         }
-        // The privacy box ticked on the sign-up form: saved now that the account exists.
-        const agreedVersion = takeSignupConsent(sessionStorage);
-        if (agreedVersion && me?.consent?.needed) {
-          try { await giveConsent(getToken, agreedVersion); } catch (e) { console.warn("Could not save the consent:", e.message); }
-        }
+
+        const me = await getMe(getToken);
         const userRole = String(me?.role || "")
           .split(".")
           .pop()
@@ -114,32 +54,29 @@ function LoginContent({ defaultMode = "login" }) {
 
         const sessionData = {
           email: user?.primaryEmailAddress?.emailAddress || "",
-          name: user?.firstName || user?.username || "",
+          name: user?.firstName || user?.username || "User",
           role: userRole === "CAREGIVER" ? "caregiver" : "child",
           userId: me?.id,
           clerkUserId: me?.clerk_user_id,
         };
         localStorage.setItem("focus-buddy-session", JSON.stringify(sessionData));
-        // A child account always uses the language its caregiver chose.
-        if (me?.child?.language) setLanguage(me.child.language);
 
         // The Family Profile form is a one-time step shown only right after a
         // new caregiver account is created. Store a per-user flag so existing
         // accounts never see it again.
-        const isNewCaregiver = justSignedUp && String(me?.role || "").toUpperCase().includes("CAREGIVER");
-        if (isNewCaregiver && user?.id) {
+        const wasSignup = authMode === "signup" || urlMode === "signup";
+        if (wasSignup && role === "CAREGIVER" && user?.id) {
           localStorage.setItem(
             `focus-buddy-needs-onboarding:${user.id}`,
             JSON.stringify({ at: Date.now() })
           );
         }
 
-        setStatus(t("login.welcome"));
-        openApp();
+        setStatus("Welcome! Redirecting…");
+        router.push("/");
       } catch (e) {
         syncedRef.current = false;
-        console.error("Sign-in sync with the backend failed:", e.message);
-        setError(t("login.syncFailed"));
+        setError(e.message);
         setStatus("");
       } finally {
         setSyncing(false);
@@ -147,71 +84,305 @@ function LoginContent({ defaultMode = "login" }) {
     }
 
     syncWithBackend();
-  }, [isLoaded, action, getToken, user, justSignedUp, router, t]);
+  }, [isLoaded, isSignedIn, getToken, user, signRole, authMode, urlMode, router]);
 
   // If already signed in and synced, redirect
   useEffect(() => {
-    if (isLoaded && action === "sync" && !syncing) {
+    if (isLoaded && isSignedIn && !syncing) {
       try {
         const sess = JSON.parse(localStorage.getItem("focus-buddy-session"));
         if (sess?.userId) {
-          openApp();
+          router.push("/");
         }
       } catch {}
     }
-  }, [isLoaded, action, syncing, router]);
+  }, [isLoaded, isSignedIn, syncing, router]);
 
   if (!isLoaded) {
     return (
-      <main className="status-page">
-        <p className="status-text" role="status">{t("login.loading")}</p>
-      </main>
-    );
-  }
-  if (pendingSwitch && !error) { // any failure shows the normal page with the reason
-    return (
-      <main className="status-page" data-switching="true">
-        <Buddy mood={MOOD.wave} size={110} still />
-        <p className="status-text" role="status">{status || t("login.switching")}</p>
+      <main style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100vh" }}>
+        <p style={{ fontWeight: 700, color: "#64748b" }}>Loading Focus Buddy…</p>
       </main>
     );
   }
 
   return (
     <main className="auth-page">
+      <style jsx>{`
+        .auth-page {
+          min-height: 100vh;
+          width: 100%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 32px 20px;
+          background: var(--bg-gradient, #0f172a);
+          overflow-y: auto;
+          box-sizing: border-box;
+        }
+
+        .auth-shell {
+          display: flex;
+          flex-direction: row;
+          align-items: flex-start;
+          justify-content: center;
+          gap: 64px;
+          width: 100%;
+          max-width: 1060px;
+          margin: auto;
+        }
+
+        .auth-brand {
+          flex: 1;
+          max-width: 440px;
+          position: sticky;
+          top: 32px;
+          display: flex;
+          flex-direction: column;
+        }
+
+        .brand-header {
+          margin-bottom: 24px;
+        }
+
+        .brand-title {
+          font-size: 2.75rem;
+          font-family: var(--f-head, system-ui);
+          font-weight: 800;
+          margin: 12px 0 6px;
+          line-height: 1.15;
+          background: linear-gradient(135deg, #6366f1, #f59e0b);
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+        }
+
+        .brand-subtitle {
+          color: #94a3b8;
+          font-size: 1.1rem;
+          font-weight: 600;
+          margin: 0;
+          line-height: 1.5;
+        }
+
+        .brand-features {
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+          margin-top: 12px;
+        }
+
+        .feature-card {
+          display: flex;
+          align-items: flex-start;
+          gap: 14px;
+          padding: 14px 18px;
+          border-radius: 16px;
+          background: rgba(255, 255, 255, 0.04);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          backdrop-filter: blur(8px);
+        }
+
+        .feature-icon {
+          font-size: 1.5rem;
+          line-height: 1;
+        }
+
+        .feature-head {
+          font-weight: 700;
+          font-size: 0.95rem;
+          color: #f8fafc;
+          margin-bottom: 2px;
+        }
+
+        .feature-desc {
+          font-size: 0.85rem;
+          color: #94a3b8;
+          line-height: 1.4;
+        }
+
+        .auth-panel {
+          flex: 1;
+          max-width: 440px;
+          width: 100%;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+        }
+
+        .auth-toggle-bar {
+          display: flex;
+          gap: 8px;
+          background: rgba(255, 255, 255, 0.05);
+          padding: 5px;
+          border-radius: 16px;
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          margin-bottom: 16px;
+          width: 100%;
+        }
+
+        .toggle-tab {
+          flex: 1;
+          padding: 10px 16px;
+          border-radius: 12px;
+          border: none;
+          background: transparent;
+          color: #94a3b8;
+          font-weight: 700;
+          font-size: 0.95rem;
+          cursor: pointer;
+          transition: all 0.2s ease;
+        }
+
+        .toggle-tab.active {
+          background: #6366f1;
+          color: white;
+          box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
+        }
+
+        .role-selector {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          margin-bottom: 16px;
+          width: 100%;
+          padding: 8px 12px;
+          border-radius: 12px;
+          background: rgba(99, 102, 241, 0.08);
+          border: 1px solid rgba(99, 102, 241, 0.2);
+        }
+
+        .role-label {
+          font-size: 0.85rem;
+          font-weight: 700;
+          color: #a5b4fc;
+        }
+
+        .role-tab {
+          flex: 1;
+          padding: 6px 12px;
+          border-radius: 8px;
+          border: 1px solid transparent;
+          background: transparent;
+          color: #94a3b8;
+          font-weight: 700;
+          font-size: 0.85rem;
+          cursor: pointer;
+        }
+
+        .role-tab.active {
+          background: #6366f1;
+          color: white;
+        }
+
+        .auth-status {
+          background: #eef2ff;
+          color: #3730a3;
+          padding: 10px 16px;
+          border-radius: 12px;
+          margin-bottom: 12px;
+          font-weight: 700;
+          width: 100%;
+          text-align: center;
+          box-sizing: border-box;
+        }
+
+        .auth-error {
+          background: #fff1f2;
+          color: #9f1239;
+          padding: 10px 16px;
+          border-radius: 12px;
+          margin-bottom: 12px;
+          font-weight: 700;
+          width: 100%;
+          text-align: center;
+          box-sizing: border-box;
+        }
+
+        .clerk-container {
+          width: 100%;
+        }
+
+        .auth-footer-note {
+          font-size: 0.8rem;
+          color: #64748b;
+          margin-top: 16px;
+          font-weight: 600;
+          text-align: center;
+        }
+
+        @media (max-width: 880px) {
+          .auth-page {
+            padding: 24px 16px;
+            align-items: flex-start;
+          }
+          .auth-shell {
+            flex-direction: column;
+            align-items: center;
+            gap: 24px;
+          }
+          .auth-brand {
+            position: static;
+            max-width: 440px;
+            text-align: center;
+            align-items: center;
+          }
+          .brand-title {
+            font-size: 2.2rem;
+          }
+          .brand-features {
+            display: none;
+          }
+        }
+      `}</style>
 
       <div className="auth-shell">
         {/* LEFT COLUMN: BRANDING (Sticky on desktop, never scrolls off) */}
         <div className="auth-brand">
           <div className="brand-header">
-            <Buddy mood={MOOD.wave} size={120} />
+            {/* Buddy SVG */}
+            <svg viewBox="0 0 120 120" width="100" height="100" aria-label="Buddy the Dog">
+              <ellipse cx="60" cy="112" rx="35" ry="6" fill="currentColor" opacity="0.1" />
+              <g>
+                <path d="M30 45C15 25 5 50 15 75Q25 65 35 60Z" fill="#f59e0b" />
+                <path d="M90 45C105 25 115 50 105 75Q95 65 85 60Z" fill="#f59e0b" />
+                <path d="M30 45C30 15 90 15 90 45 100 75 85 95 60 95 35 95 20 75 30 45Z" fill="#FFE4B5" />
+                <path d="M25 45C25 35 50 35 50 50 50 65 30 65 25 45Z" fill="#f59e0b" />
+                <circle cx="38" cy="48" r="5" fill="#451A03" />
+                <circle cx="82" cy="48" r="5" fill="#451A03" />
+                <circle cx="36.5" cy="46" r="1.5" fill="#fff" />
+                <circle cx="80.5" cy="46" r="1.5" fill="#fff" />
+                <ellipse cx="60" cy="72" rx="22" ry="16" fill="#FFF8DC" />
+                <path d="M52 65Q60 62 68 65C68 76 52 76 52 65" fill="#451A03" />
+                <path d="M50 78C55 86 65 86 70 78" stroke="#451A03" strokeWidth="2.5" strokeLinecap="round" fill="none" />
+              </g>
+            </svg>
 
-            <h1 className="brand-title">{t("app.name")}</h1>
+            <h1 className="brand-title">Focus Buddy</h1>
             <p className="brand-subtitle">
-              {t("login.subtitle")}
+              Your personal coaching dog for getting things done.
             </p>
           </div>
 
           <div className="brand-features">
             <div className="feature-card">
-              <span className="tile tile--44" style={{ background: "var(--soft-green)" }}><Icon name="focus" size={24} /></span>
+              <span className="feature-icon">🐾</span>
               <div>
-                <div className="feature-head">{t("login.feature1.head")}</div>
-                <div className="feature-desc">{t("login.feature1.desc")}</div>
+                <div className="feature-head">ADHD-Friendly Micro Steps</div>
+                <div className="feature-desc">Breaks big overwhelming tasks into simple, bite-sized actions.</div>
               </div>
             </div>
             <div className="feature-card">
-              <span className="tile tile--44" style={{ background: "var(--ice)" }}><Icon name="stuck" size={24} /></span>
+              <span className="feature-icon">🐶</span>
               <div>
-                <div className="feature-head">{t("login.feature2.head")}</div>
-                <div className="feature-desc">{t("login.feature2.desc")}</div>
+                <div className="feature-head">AI Mascot & Buddy Coach</div>
+                <div className="feature-desc">Provides instant help and gentle hints whenever you feel stuck.</div>
               </div>
             </div>
             <div className="feature-card">
-              <span className="tile tile--44" style={{ background: "var(--gold)" }}><Icon name="star" size={24} /></span>
+              <span className="feature-icon">🏆</span>
               <div>
-                <div className="feature-head">{t("login.feature3.head")}</div>
-                <div className="feature-desc">{t("login.feature3.desc")}</div>
+                <div className="feature-head">Streaks & Motivating Rewards</div>
+                <div className="feature-desc">Celebrates every small victory to keep focus and confidence high.</div>
               </div>
             </div>
           </div>
@@ -220,93 +391,71 @@ function LoginContent({ defaultMode = "login" }) {
         {/* RIGHT COLUMN: AUTH PANEL */}
         <div className="auth-panel">
           {/* Mode Switcher */}
-          <LanguageSwitch className="auth-lang" />
           <div className="auth-toggle-bar">
             <button
               onClick={() => {
                 if (typeof window !== "undefined" && window.location.hash) {
                   window.history.replaceState(null, "", window.location.pathname);
                 }
-                router.replace(SIGN_IN_URL);
+                setAuthMode("login");
               }}
               className={`toggle-tab ${authMode === "login" ? "active" : ""}`}
             >
-              {t("login.tab.login")}
+              Log in
             </button>
             <button
               onClick={() => {
                 if (typeof window !== "undefined" && window.location.hash) {
                   window.history.replaceState(null, "", window.location.pathname);
                 }
-                router.replace(SIGN_UP_URL);
+                setAuthMode("signup");
               }}
               className={`toggle-tab ${authMode === "signup" ? "active" : ""}`}
             >
-              {t("login.tab.signup")}
+              Create account
             </button>
           </div>
 
-          {authMode === "signup" && action === "form" && (
-            <div className="auth-status">
-              {t("login.signupNote")}
+          {/* Role selector on signup */}
+          {authMode === "signup" && (
+            <div className="role-selector">
+              <span className="role-label">I am a:</span>
+              <button
+                onClick={() => setSignRole("caregiver")}
+                className={`role-tab ${signRole === "caregiver" ? "active" : ""}`}
+              >
+                Caregiver / Parent
+              </button>
+              <button
+                onClick={() => setSignRole("child")}
+                className={`role-tab ${signRole === "child" ? "active" : ""}`}
+              >
+                Child
+              </button>
             </div>
           )}
 
           {/* Status & Error alerts */}
-          {deleted && !status && <div className="auth-status" role="status">{t("login.deleted")}</div>}
-          {pinReset && !status && <div className="auth-status" role="status">{t("login.pinResetHint")}</div>}
           {status && <div className="auth-status">{status}</div>}
           {error && <div className="auth-error">{error}</div>}
 
           {/* Clerk Component */}
           <div className="clerk-container">
-            {action === "notice" ? (
-              <div className="auth-status" id="signed-in-notice">
-                <p>
-                  {t("login.signedInAs", { name: user?.username || user?.primaryEmailAddress?.emailAddress || t("login.anotherAccount") })}
-                </p>
-                <button
-                  className="toggle-tab active"
-                  id="signout-to-signup"
-                  disabled={signingOut}
-                  onClick={async () => {
-                    setSigningOut(true);
-                    try { localStorage.removeItem("focus-buddy-session"); } catch {}
-                    await signOut({ redirectUrl: SIGN_UP_URL });
-                  }}
-                >
-                  {signingOut ? t("login.signingOut") : t("login.signOutAndCreate")}
-                </button>
-                <button className="toggle-tab" onClick={() => openApp()}>{t("login.backToApp")}</button>
-              </div>
-            ) : action === "form" && authMode === "signup" ? (
-              <>
-                <label className="consent-check consent-check--signup">
-                  <input type="checkbox" checked={agreed} onChange={(e) => { setAgreed(e.target.checked); rememberSignupConsent(sessionStorage, e.target.checked); }} />
-                  <span>
-                    {t("consent.check")}{" "}
-                    <a className="g-link" href="/privacy" target="_blank" rel="noopener">{t("consent.read")}</a>
-                  </span>
-                </label>
-                {agreed ? (
-                  <SignUp
-                    routing="hash"
-                    signInUrl={SIGN_IN_URL}
-                    forceRedirectUrl={AFTER_SIGN_UP_URL}
-                  />
-                ) : <p className="auth-status" id="signup-needs-consent">{t("consent.signupHint")}</p>}
-              </>
-            ) : action === "form" ? (
+            {authMode === "signup" ? (
+              <SignUp
+                routing="hash"
+                fallbackRedirectUrl="/"
+              />
+            ) : (
               <SignIn
                 routing="hash"
-                signUpUrl={SIGN_UP_URL}
-                forceRedirectUrl={AFTER_SIGN_IN_URL}
+                fallbackRedirectUrl="/"
               />
-            ) : null}
+            )}
           </div>
 
           <p className="auth-footer-note">
-            {t("login.footer")}
+            Development mode · Passwords & security handled by Clerk
           </p>
         </div>
       </div>
@@ -314,14 +463,9 @@ function LoginContent({ defaultMode = "login" }) {
   );
 }
 
-function LoadingFallback() {
-  const t = useT();
-  return <main className="status-page"><p className="status-text" role="status">{t("common.loading")}</p></main>;
-}
-
 export default function LoginPage() {
   return (
-    <Suspense fallback={<LoadingFallback />}>
+    <Suspense fallback={<div style={{ padding: 40, textAlign: "center" }}>Loading…</div>}>
       <LoginContent defaultMode="login" />
     </Suspense>
   );

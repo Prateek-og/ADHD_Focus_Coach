@@ -3,8 +3,6 @@ Task, AI breakdown, and Focus Execution API routes.
 Follows authoritative contract in ADHD_Focus_Coach_API_Documentation_Corrected.pdf.
 """
 
-from datetime import date
-
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -29,11 +27,9 @@ from app.schemas.task import (
     StepStuckRequest,
     StepStuckResponse,
 )
-from app.services.task_service import TaskService, tasks_on_day
+from app.services.task_service import TaskService
 from app.services.ai_service import AIService
 from app.services.focus_service import FocusService
-from app.services import buddy_service
-from app.schemas.buddy import BuddyLinePackResponse
 
 router = APIRouter(prefix="/tasks", tags=["Tasks & Focus Execution"])
 
@@ -57,7 +53,6 @@ def create_task(
 @router.get("", response_model=list[TaskResponse])
 def list_tasks(
     child_id: int | None = None,
-    day: date | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[TaskResponse]:
@@ -65,11 +60,8 @@ def list_tasks(
     List tasks:
     Caregiver sees tasks for their children (optional child_id filter).
     Child sees only their own tasks.
-    day=YYYY-MM-DD (India day): only that day's tasks (task_service.tasks_on_day).
     """
     tasks = TaskService.get_tasks_for_user(db, current_user, child_id=child_id)
-    if day is not None:
-        tasks = tasks_on_day(tasks, day)
     return [TaskResponse.model_validate(t) for t in tasks]
 
 
@@ -278,25 +270,3 @@ def lets_go(
     task = verify_task_child_only(db, task_id, child_user)
     updated = FocusService.lets_go(db, task)
     return TaskResponse.model_validate(updated)
-
-
-@router.get("/{task_id}/buddy-lines", response_model=BuddyLinePackResponse)
-def get_buddy_lines(
-    task_id: int,
-    db: Session = Depends(get_db),
-    child_user: User = Depends(require_child_role),
-) -> BuddyLinePackResponse:
-    """
-    Buddy's lines for each moment of this task, with Rive moods. The app
-    fetches this in the background and shows its fixed lines until it arrives.
-    Never an error for AI problems: the fixed lines come back instead.
-    """
-    task = verify_task_child_only(db, task_id, child_user)
-    lines, source, language = buddy_service.line_pack(db, task)
-    return BuddyLinePackResponse(
-        task_id=task.id,
-        language=language,
-        source=source,
-        task_was_hard=buddy_service.task_was_hard(db, task),
-        lines=lines,
-    )

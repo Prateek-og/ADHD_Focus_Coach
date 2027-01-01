@@ -17,16 +17,11 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.core.config import settings
 from app.core.database import Base, get_db
 from app.main import app
 from app.models.child import Child
 from app.models.user import User, UserRole
-from app.core.privacy import NOTICE_VERSION
 
-
-# No background thread in tests: it would use the real database and Gemini.
-settings.SAFETY_RECHECK_SECONDS = 0
 
 # ---------------------------------------------------------------------------
 # In-memory Database setup
@@ -112,18 +107,6 @@ def mock_clerk_auth(monkeypatch):
         lambda username, password, name: f"clerk_created_{uuid.uuid4().hex[:10]}",
     )
     monkeypatch.setattr("app.api.child_routes._delete_clerk_user", lambda clerk_user_id: None)
-    monkeypatch.setattr(
-        "app.api.child_routes._get_clerk_username",
-        lambda clerk_user_id: f"user_of_{clerk_user_id}",
-    )
-    monkeypatch.setattr(
-        "app.core.clerk_tickets.create_sign_in_ticket",
-        lambda clerk_user_id: f"ticket_for_{clerk_user_id}",
-    )
-    monkeypatch.setattr(
-        "app.api.child_routes._set_clerk_password",
-        lambda clerk_user_id, password: f"user_of_{clerk_user_id}",
-    )
 
 
 # ---------------------------------------------------------------------------
@@ -184,46 +167,10 @@ def mock_redis_and_queues(monkeypatch):
 # AI Provider and Guardrails Mock
 # ---------------------------------------------------------------------------
 
-AI_BUDDY_LINES = {
-    "en": {
-        "task_start": [("You can do this, one bit at a time.", 1), ("Off we go!", 7), ("Small steps win.", 2)],
-        "step_done": [("Nice work on that step!", 2), ("One more done!", 2), ("Keep it up!", 1)],
-        "break": [("Breathe in, breathe out.", 6), ("Stretch your arms up high.", 6), ("Sip some water.", 6)],
-        "still_there": [("Hello again! I am still here.", 7), ("Whenever you are ready.", 5), ("One tiny part now.", 5)],
-        "task_done": [("Hooray, all finished!", 3), ("What a great effort!", 3), ("You finished it!", 2)],
-        "hard_day": [("Tough tasks take courage.", 5), ("You kept trying. Well done.", 5), ("Time to rest now.", 6)],
-    },
-    "hi": {
-        "task_start": [("धीरे-धीरे सब हो जाएगा।", 1), ("चलो, शुरू करो!", 7), ("छोटे कदम, बड़ी जीत।", 2)],
-        "step_done": [("उस कदम पर बढ़िया काम!", 2), ("एक और कदम पूरा!", 2), ("ऐसे ही आगे बढ़ो!", 1)],
-        "break": [("गहरी साँस लो।", 6), ("हाथ ऊपर करके खिंचाव करो।", 6), ("थोड़ा पानी पियो।", 6)],
-        "still_there": [("नमस्ते! मैं अभी भी यहीं हूँ।", 7), ("जब मन हो, तब शुरू करो।", 5), ("बस एक छोटा हिस्सा करो।", 5)],
-        "task_done": [("वाह, सब पूरा हुआ!", 3), ("बहुत अच्छी मेहनत!", 3), ("काम पूरा हो गया!", 2)],
-        "hard_day": [("मुश्किल काम में हिम्मत लगती है।", 5), ("कोशिश जारी रही। शाबाश!", 5), ("अब आराम का समय है।", 6)],
-    },
-}
-
-
-def ai_line_pack(language: str) -> dict:
-    return {moment: [{"text": t, "mood": m} for t, m in lines]
-            for moment, lines in AI_BUDDY_LINES[language].items()}
-
-
 class DeterministicAIProvider:
-    """Offline, deterministic AI provider for tests: no Gemini network calls."""
+    """Offline, deterministic AI provider for tests: no Ollama/OpenAI network calls."""
 
     def generate_json(self, system_prompt: str, user_prompt: str) -> dict:
-        if "You are Buddy" in system_prompt:
-            return ai_line_pack("hi" if "Devanagari" in system_prompt else "en")
-        if "weekly summary for a parent" in system_prompt:
-            if "Devanagari" in system_prompt:
-                return {"notes": ["इस हफ़्ते अच्छी प्रगति हुई।", "अगले हफ़्ते छोटे ब्रेक आज़माएँ।"]}
-            return {"notes": ["Good progress this week.", "Try short breaks next week."]}
-        if "remember useful things" in system_prompt:
-            if "dinosaur" in user_prompt.lower():
-                return {"memories": [{"kind": "likes", "en": "Likes dinosaurs.",
-                                      "hi": "उसे डायनासोर पसंद हैं।"}], "concern": False}
-            return {"memories": [], "concern": False}
         if "Simplify and clarify" in system_prompt or "refin" in system_prompt.lower():
             return {
                 "description": "Try one small, clear part of the step",
@@ -263,52 +210,6 @@ class FakeGuardrails:
 
 
 @pytest.fixture(autouse=True)
-def reset_ai_circuit():
-    """Each test starts with the Gemini circuit breaker closed (app/ai/circuit.py)."""
-    from app.ai import circuit
-    circuit.reset()
-    yield
-    circuit.reset()
-
-
-class RecordingProvider:
-    """Wraps a provider and keeps every prompt sent, for privacy tests."""
-
-    def __init__(self, inner=None, sent=None):
-        self.inner = inner or DeterministicAIProvider()
-        self.sent = sent if sent is not None else []
-        self.last_usage = (100, 50)
-
-    def generate_json(self, system_prompt: str, user_prompt: str) -> dict:
-        self.sent.append(system_prompt)
-        self.sent.append(user_prompt)
-        return self.inner.generate_json(system_prompt, user_prompt)
-
-
-class RecordingGuardrails:
-    """Allows everything and keeps every text the safety check saw."""
-
-    def __init__(self, sent):
-        self.sent = sent
-
-    def check(self, messages, rail_types):
-        self.sent.extend(m["content"] for m in messages)
-        return FakeGuardrails(blocked=False).check(messages, rail_types)
-
-
-@pytest.fixture
-def sent_to_ai(monkeypatch) -> list[str]:
-    """Every text that would have gone to Gemini (prompts and safety checks)."""
-    import app.services.ai_service as ai_service
-    import app.guardrails.guardrails_service as guardrails_mod
-
-    sent: list[str] = []
-    monkeypatch.setattr(ai_service, "get_ai_provider", lambda: RecordingProvider(sent=sent))
-    monkeypatch.setattr(guardrails_mod, "get_guardrails", lambda: RecordingGuardrails(sent))
-    return sent
-
-
-@pytest.fixture(autouse=True)
 def mock_ai_and_guardrails(monkeypatch):
     """Replace external LLM and NeMo Guardrails calls with offline deterministic stubs."""
     import app.services.ai_service as ai_service
@@ -332,22 +233,9 @@ def client(db: Session) -> Generator[TestClient, None, None]:
             pass
 
     app.dependency_overrides[get_db] = _override_get_db
-
-    # Background work (memory notes, insights) opens its own session:
-    # give it the test one. TestClient runs background tasks before returning.
-    from contextlib import contextmanager
-    import app.core.database as database
-
-    @contextmanager
-    def _test_session():
-        yield db
-
-    original_scope = database.background_session
-    database.background_session = _test_session
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
-    database.background_session = original_scope
 
 
 # ---------------------------------------------------------------------------
@@ -357,7 +245,7 @@ def client(db: Session) -> Generator[TestClient, None, None]:
 @pytest.fixture
 def caregiver(db: Session) -> User:
     """Primary caregiver user."""
-    user = User(clerk_user_id="clerk_cg_primary", role=UserRole.CAREGIVER, consent_version=NOTICE_VERSION)
+    user = User(clerk_user_id="clerk_cg_primary", role=UserRole.CAREGIVER)
     db.add(user)
     db.commit()
     db.refresh(user)
@@ -367,7 +255,7 @@ def caregiver(db: Session) -> User:
 @pytest.fixture
 def caregiver2(db: Session) -> User:
     """Secondary caregiver user for isolation / ownership verification."""
-    user = User(clerk_user_id="clerk_cg_secondary", role=UserRole.CAREGIVER, consent_version=NOTICE_VERSION)
+    user = User(clerk_user_id="clerk_cg_secondary", role=UserRole.CAREGIVER)
     db.add(user)
     db.commit()
     db.refresh(user)

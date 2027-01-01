@@ -1,5 +1,5 @@
 import enum
-from datetime import datetime, timezone
+from datetime import datetime
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
 from app.models.task import FocusState, TaskStatus
@@ -26,13 +26,6 @@ def _normalize_priority(value):
                 "Priority must be LOW, NORMAL, HIGH, or an integer"
             ) from exc
     return value
-
-
-def _to_utc_naive(value: datetime | None) -> datetime | None:
-    """The DB column has no zone and always holds UTC: convert, then drop the zone."""
-    if value is None or value.tzinfo is None:
-        return value
-    return value.astimezone(timezone.utc).replace(tzinfo=None)
 
 
 class TaskStepCreate(BaseModel):
@@ -77,11 +70,6 @@ class TaskCreate(BaseModel):
     def normalize_priority(cls, value):
         return _normalize_priority(value)
 
-    @field_validator("scheduled_at")
-    @classmethod
-    def scheduled_at_in_utc(cls, value):
-        return _to_utc_naive(value)
-
 
 class TaskUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
@@ -109,11 +97,6 @@ class TaskUpdate(BaseModel):
     @classmethod
     def normalize_priority(cls, value):
         return _normalize_priority(value)
-
-    @field_validator("scheduled_at")
-    @classmethod
-    def scheduled_at_in_utc(cls, value):
-        return _to_utc_naive(value)
 
     @field_validator("title", "priority", "status", mode="before")
     @classmethod
@@ -151,10 +134,6 @@ class TaskResponse(BaseModel):
     current_step_position: int | None
     focus_state: FocusState
     last_activity_at: datetime | None
-    steps_source: str | None = None
-    completed_at: datetime | None = None
-    # unchecked | pending | passed | blocked | held (app/models/task.py SafetyStatus)
-    safety_status: str = "unchecked"
 
 
 class TaskWithStepsResponse(TaskResponse):
@@ -190,7 +169,6 @@ class FocusStateResponse(BaseModel):
     inactivity_threshold_seconds: int
     break_started_at: datetime | None = None
     break_duration_seconds: int | None = None
-    breaks_left: int
 
 
 class StuckReasonEnum(str, enum.Enum):

@@ -14,7 +14,6 @@ import logging
 
 from fastapi import HTTPException, status
 from sqlalchemy import delete, select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.feedback import Feedback
@@ -22,9 +21,6 @@ from app.models.child_ai_context import ChildAIContext
 from app.models.task import Task
 from app.models.child import Child
 from app.schemas.feedback import FeedbackCreate
-from app.models.child_text_alert import AlertSource
-from app.safety import child_text
-from app.services import child_alerts, memory_store
 
 logger = logging.getLogger(__name__)
 
@@ -43,17 +39,6 @@ HELPED_BY_PREFERENCES = {
     # "Something else" is intentionally omitted: it does not identify
     # which alternative support was useful.
 }
-
-
-def preference_codes(preference_text: str | None) -> list[str]:
-    """
-    The helped_by codes behind a stored preference text, in the same order.
-    Lets the app show learned preferences in the child's language instead of
-    the English sentences kept for the AI prompt.
-    """
-    by_sentence = {sentence: code for code, sentence in HELPED_BY_PREFERENCES.items()}
-    parts = [p.strip() for p in (preference_text or "").split(";")]
-    return [by_sentence[p] for p in parts if p in by_sentence]
 
 
 def derive_preferences(feedback_rows: list[Feedback]) -> list[str]:
@@ -105,19 +90,12 @@ class FeedbackService:
         """
         Save feedback, prune history to the latest 10 rows, and recalculate
         the child's current preferences in one database transaction.
-
-        A note (comment) goes through the fixed word check first
-        (app/safety/child_text.py); a match stores an alert for the caregiver
-        in the same transaction. The result is on feedback.screen.
         """
         if task.child_id != child.id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Task does not belong to child",
             )
-        existing = FeedbackService.existing_feedback(db, child.id, task.id)
-        if existing is not None:
-            return existing
 
         try:
             # Serialize feedback submissions for this child. This prevents
@@ -144,18 +122,9 @@ class FeedbackService:
                 focus_level=data.focus_level,
                 when_stuck=data.when_stuck,
                 next_time=data.next_time,
-                comment=data.comment,
             )
             db.add(feedback)
             db.flush()  # Assign ID and make the new row visible to this transaction.
-
-            screen = child_text.screen(data.comment) if data.comment else child_text.Screen()
-            if screen.level:
-                child_alerts.add_alert(
-                    db, child,
-                    level=screen.level, category=screen.category, source=AlertSource.WORD_CHECK,
-                    text=data.comment, pattern=screen.pattern, feedback_id=feedback.id,
-                )
 
             latest_feedback = list(
                 db.execute(
@@ -180,9 +149,6 @@ class FeedbackService:
             )
 
             preferences = derive_preferences(latest_feedback)
-            memory_store.sync_answer_memories(
-                db, child.id, preference_codes("; ".join(preferences))
-            )
 
             context = db.execute(
                 select(ChildAIContext)
@@ -204,25 +170,11 @@ class FeedbackService:
 
             db.commit()
             db.refresh(feedback)
-            feedback.screen = screen
             return feedback
 
-        except IntegrityError:
-            # The same feedback arrived twice at the same moment.
-            db.rollback()
-            existing = FeedbackService.existing_feedback(db, child.id, task.id)
-            if existing is None:
-                raise
-            return existing
         except Exception:
             db.rollback()
             raise
-
-    @staticmethod
-    def existing_feedback(db: Session, child_id: int, task_id: int) -> Feedback | None:
-        return db.execute(
-            select(Feedback).where(Feedback.child_id == child_id, Feedback.task_id == task_id)
-        ).scalar_one_or_none()
 
     @staticmethod
     def get_feedback_for_child(

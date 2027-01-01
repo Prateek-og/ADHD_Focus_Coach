@@ -1,8 +1,7 @@
 
 from datetime import datetime
-from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict
 
 from app.models.user import UserRole
 
@@ -25,39 +24,3 @@ class UserResponse(BaseModel):
     clerk_user_id: str
     role: UserRole
     created_at: datetime
-
-
-class MeUpdate(BaseModel):
-    """The caregiver's own settings: app language and sounds in the grown-up area.
-    A child's language and sounds are set on the child."""
-
-    language: Literal["en", "hi"] | None = None
-    sound_on: bool | None = None
-
-    @model_validator(mode="after")
-    def _something(self):
-        if self.language is None and self.sound_on is None:
-            raise ValueError("Give language or sound_on.")
-        return self
-
-
-class CaregiverPinSet(BaseModel):
-    """Exactly 4 digits, used only to switch back from a child's session."""
-
-    pin: str
-
-
-class CaregiverPinStatus(BaseModel):
-    is_set: bool
-    # Set before the 4-digit rule (length unknown): a new PIN is needed before the next switch.
-    needs_new: bool = False
-
-
-class CaregiverUnlockRequest(BaseModel):
-    pin: str
-
-
-class CaregiverUnlockResponse(BaseModel):
-    """Single-use, 60-second Clerk ticket that signs the device in as the caregiver."""
-
-    ticket: str

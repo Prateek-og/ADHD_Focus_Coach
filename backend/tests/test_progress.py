@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta, timezone
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.algorithms.streak import calculate_streak, local_day
+from app.algorithms.streak import calculate_streak
 from app.models.child import Child
 from app.models.task import FocusState, Task, TaskStatus
 from app.models.task_step import TaskStep, TaskStepStatus
@@ -59,23 +59,6 @@ def test_streak_consecutive_days_and_gaps():
     past_streak = [today - timedelta(days=i) for i in range(20, 15, -1)]  # 5 days
     current_part = [today - timedelta(days=1), today]  # 2 days
     assert calculate_streak(past_streak + current_part, today=today) == (2, 5)
-
-
-def test_streak_days_are_indian_days_not_utc_days():
-    """00:00 to 05:30 in India is still the day before in UTC."""
-    utc = timezone.utc
-    early_10th = datetime(2026, 12, 9, 19, 0, tzinfo=utc)     # 10 Dec 00:30 in India
-    evening_10th = datetime(2026, 12, 10, 14, 0, tzinfo=utc)  # 10 Dec 19:30 in India
-    late_9th = datetime(2026, 12, 9, 18, 29, tzinfo=utc)      # 9 Dec 23:59 in India
-    today = date(2026, 12, 10)
-
-    # Both on the 10th: one day, although UTC has them on two.
-    assert calculate_streak([early_10th, evening_10th], today=today) == (1, 1)
-    # A minute before and half an hour after midnight: two days, one in UTC.
-    assert calculate_streak([late_9th, early_10th], today=today) == (2, 2)
-    # Times without a zone are UTC; times in any other zone give the same day.
-    assert local_day(early_10th.replace(tzinfo=None)) == today
-    assert local_day(early_10th.astimezone(timezone(timedelta(hours=-8)))) == today
 
 
 # ---------------------------------------------------------------------------
@@ -178,54 +161,3 @@ def test_progress_cross_caregiver_forbidden(
     headers = make_auth_header(caregiver2.clerk_user_id)
     response = client.get(f"/progress/summary?child_id={child.id}", headers=headers)
     assert response.status_code == 403
-
-
-def test_caregiver_without_child_gets_empty_progress_not_404(client: TestClient, caregiver: User):
-    """A caregiver who has not added a child yet sees an empty report, not an error."""
-    headers = make_auth_header(caregiver.clerk_user_id)
-    for path in ("/progress", "/progress/summary", "/progress/streak"):
-        response = client.get(path, headers=headers)
-        assert response.status_code == 200, (path, response.text)
-        body = response.json()
-        assert body["has_child"] is False and body["child_id"] is None
-        assert body["current_streak"] == 0
-    summary = client.get("/progress/summary", headers=headers).json()
-    assert summary["tasks_completed"] == 0 and summary["completion_rate"] == 0.0
-
-
-def test_caregiver_with_child_reports_has_child(client: TestClient, caregiver: User, child: Child):
-    headers = make_auth_header(caregiver.clerk_user_id)
-    body = client.get("/progress/summary", headers=headers).json()
-    assert body["has_child"] is True and body["child_id"] == child.id
-
-
-def test_points_count_steps_and_tasks_and_survive_deletion(
-    client: TestClient, child_user: User, child: Child, db: Session
-):
-    """10 per finished step, 40 per finished task; deleting the task keeps them."""
-    task = Task(child_id=child.id, title="Pack bag", status=TaskStatus.COMPLETED)
-    db.add(task)
-    db.commit()
-    for position in (1, 2):
-        db.add(TaskStep(task_id=task.id, position=position, description="Step",
-                        estimated_minutes=2, status=TaskStepStatus.COMPLETED))
-    db.commit()
-    headers = make_auth_header(child_user.clerk_user_id)
-    assert client.get("/progress/summary", headers=headers).json()["points"] == 60
-    task.is_deleted = True
-    db.commit()
-    assert client.get("/progress/summary", headers=headers).json()["points"] == 60
-
-
-def test_reward_points_count_only_for_finished_tasks(
-    client: TestClient, child_user: User, child: Child, db: Session
-):
-    """A finished task adds its reward points; an unfinished or rewardless one adds none."""
-    db.add_all([
-        Task(child_id=child.id, title="Pack bag", status=TaskStatus.COMPLETED, reward_points=25),
-        Task(child_id=child.id, title="Brush teeth", status=TaskStatus.COMPLETED),
-        Task(child_id=child.id, title="Read", status=TaskStatus.IN_PROGRESS, reward_points=50),
-    ])
-    db.commit()
-    headers = make_auth_header(child_user.clerk_user_id)
-    assert client.get("/progress/summary", headers=headers).json()["points"] == 40 + 25 + 40

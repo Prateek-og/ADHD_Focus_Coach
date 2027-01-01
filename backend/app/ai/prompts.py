@@ -50,9 +50,8 @@ BREAKDOWN_USER_PROMPT = """Break down the following task into 3 to 5 concrete mi
 
 Task title: {title}
 Task description: {description}
-Child age group: {age}
-What we know about this child: {preferences}
-Step size: {step_size}
+Child age: {age}
+Child preferences / context: {preferences}
 
 Important:
 - Base the steps on the task description, not just the title.
@@ -83,8 +82,8 @@ Do not wrap the JSON in markdown.
 REFINE_USER_PROMPT = """Original Step: {step_description}
 Estimated Minutes: {estimated_minutes}
 Stuck Reason: {reason}
-Child age group: {age}
-What we know about this child: {preferences}
+Child Age: {age}
+Child Preferences: {preferences}
 
 Provide an adapted, easier single step.
 """
@@ -123,8 +122,8 @@ Requirements:
 
 DECOMPOSE_USER_PROMPT = """Original Step: {step_description}
 Stuck Reason: {reason}
-Child age group: {age}
-What we know about this child: {preferences}
+Child Age: {age}
+Child Preferences: {preferences}
 
 Split this step into 2 smaller micro-steps.
 """

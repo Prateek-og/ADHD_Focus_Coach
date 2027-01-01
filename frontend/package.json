@@ -3,31 +3,22 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "predev": "node scripts/copy-rive-wasm.mjs && node scripts/make-offline-page.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/copy-rive-wasm.mjs && node scripts/make-offline-page.mjs",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
-    "test": "node --test \"tests/**/*.test.mjs\"",
-    "check:i18n": "node scripts/check-i18n.mjs",
-    "test:e2e": "playwright test"
+    "lint": "eslint"
   },
   "dependencies": {
-    "@clerk/localizations": "4.29.2",
     "@clerk/nextjs": "^7.9.26",
     "@rive-app/canvas": "^2.54.0",
-    "next": "16.5.1",
+    "next": "16.3.7",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },
   "devDependencies": {
-    "@babel/parser": "7.29.9",
-    "@clerk/testing": "^2.3.19",
-    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4",
     "eslint": "^9",
-    "eslint-config-next": "16.5.1",
+    "eslint-config-next": "16.3.7",
     "tailwindcss": "^4"
   }
 }

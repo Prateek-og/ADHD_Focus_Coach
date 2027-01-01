@@ -19,12 +19,6 @@ from app.models.telemetry import TelemetryEvent
 from app.models.device import Device
 from app.models.progress import ProgressSnapshot
 from app.models.ai_usage_daily import AIUsageDaily
-from app.models.ai_usage_child_daily import AIUsageChildDaily
-from app.models.notification_read import NotificationRead
-from app.models.buddy_line_pack import BuddyLinePack
-from app.models.child_text_alert import ChildTextAlert, SafetyFalseAlarm
-from app.models.buddy_memory import BuddyMemory
-from app.models.caregiver_insight import CaregiverInsight
 
 
 config = context.config

@@ -1,7 +1,7 @@
 from datetime import datetime
 import enum
 
-from sqlalchemy import Boolean, DateTime, Enum, Integer, String, text
+from sqlalchemy import DateTime, Enum, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -29,28 +29,4 @@ class User(Base):
         DateTime,
         default=datetime.utcnow,
         nullable=False,
-    )
-
-    # Optional caregiver PIN for switching back from a child's session on a
-    # shared device. Stored as a salted scrypt hash (see app/core/pin.py).
-    caregiver_pin_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    pin_failed_attempts: Mapped[int] = mapped_column(
-        Integer, default=0, server_default="0", nullable=False
-    )
-    pin_locked_until: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-
-    # The caregiver's own app language ("en" or "hi"). Used for AI insights,
-    # alerts and notification text. A child's language is children.language.
-    language: Mapped[str] = mapped_column(
-        String(2), nullable=False, default="en", server_default=text("'en'")
-    )
-    # The caregiver's agreement to the privacy notice (app/core/privacy.py): when, and which version.
-    consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    consent_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
-    # The caregiver's sounds in the grown-up area (taps, ding, pop, ping): on by default.
-    # A child's sounds are children.sound_on.
-    sound_on: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=True, server_default=text("true")
     )

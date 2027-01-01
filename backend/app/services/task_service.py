@@ -4,39 +4,19 @@ and notification hooks.
 """
 
 import logging
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
-from app.models.task import Task, TaskStatus, FocusState, SafetyStatus
+from app.models.task import Task, TaskStatus, FocusState
 from app.models.task_step import TaskStep, TaskStepStatus
 from app.models.child import Child
 from app.models.user import User, UserRole
 from app.schemas.task import TaskCreate, TaskUpdate
 from app.services.notification_service import NotificationService
 from app.core.security import verify_child_ownership
-from app.algorithms.streak import local_day
 
 logger = logging.getLogger(__name__)
-
-
-def tasks_on_day(tasks: list[Task], day: date) -> list[Task]:
-    """
-    The tasks for one India day: tasks finished that day, and unfinished tasks
-    due that day or earlier (carried over), or with no time at all. Tasks for a
-    later day and cancelled tasks are left out. `recurrence` is not used.
-    """
-    result = []
-    for task in tasks:
-        if task.status == TaskStatus.CANCELLED:
-            continue
-        if task.status == TaskStatus.COMPLETED:
-            finished = task.completed_at or task.last_activity_at
-            if finished is not None and local_day(finished) == day:
-                result.append(task)
-        elif task.scheduled_at is None or local_day(task.scheduled_at) <= day:
-            result.append(task)
-    return result
 
 
 class TaskService:
@@ -65,8 +45,6 @@ class TaskService:
             reward_points=data.reward_points,
             status=TaskStatus.PENDING,
             focus_state=FocusState.INITIATED,
-            # Checked by the AI breakdown, or else by app/services/safety_recheck.py.
-            safety_status=SafetyStatus.PENDING,
         )
         db.add(task)
         db.flush()
@@ -75,7 +53,6 @@ class TaskService:
         # task startable even when the AI provider is unavailable; callers that
         # omit them can still use POST /tasks/{id}/breakdown.
         if data.steps:
-            task.steps_source = "manual"
             for index, step_data in enumerate(data.steps, start=1):
                 db.add(
                     TaskStep(
@@ -157,8 +134,7 @@ class TaskService:
                     select(Task)
                     .where(
                         Task.child_id == child.id,
-                        Task.is_deleted.is_(False),
-                        Task.safety_status.notin_(SafetyStatus.HIDDEN),
+                        Task.is_deleted.is_(False)
                     )
                     .order_by(Task.priority.desc(), Task.id.asc())
                 ).scalars().all()
@@ -192,16 +168,12 @@ class TaskService:
         """
 
         scheduled_changed = False
-        old_text = (task.title, task.description)
 
         if data.title is not None:
             task.title = data.title
 
         if "description" in data.model_fields_set:
             task.description = data.description
-
-        if (task.title, task.description) != old_text:
-            task.reopen_safety_check()
 
         if data.priority is not None:
             task.priority = data.priority
@@ -216,11 +188,7 @@ class TaskService:
             task.reward_points = data.reward_points
 
         if data.status is not None:
-            if data.status == TaskStatus.COMPLETED:
-                task.mark_completed()
-            else:
-                task.status = data.status
-                task.completed_at = None
+            task.status = data.status
 
         if "scheduled_at" in data.model_fields_set:
             if task.scheduled_at != data.scheduled_at:
